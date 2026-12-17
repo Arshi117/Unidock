@@ -1,0 +1,1 @@
+# architecture — Architecture: tech stack, system split and decision records A-01…, each saying why it was chosen, what was rejected and when to revisit it; experiment conclusions in `prototype/` here.

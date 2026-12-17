@@ -1,0 +1,7 @@
+# Task index
+
+New task IDs are claimed with `python3 scripts/task_id.py claim --title … --slug …`, which appends a row to the table below. Never edit an ID or branch by hand; the status may be updated by hand.
+
+| ID | Title | Branch | Claimed | Status |
+|---|---|---|---|---|
+| UD-01 | Project init (init-project) | `main` | 2026-12-17 | in progress |

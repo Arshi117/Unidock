@@ -1,0 +1,75 @@
+# Document governance
+
+Document types, locations and one owner per rule. AGENTS.md links here when a document is created, moved, superseded or archived, or when two documents disagree.
+
+## Types and locations
+
+| Type | Location | Naming |
+|---|---|---|
+| Rules for agents | `AGENTS.md` (root); `CLAUDE.md` only imports it | fixed |
+| Agent reference docs | `docs/agents/` | kebab-case `.md` |
+| Intent (confirmed understanding, R-items) | `docs/intent/` | `YYYY-MM-DD-intent-vN.md`; a new version supersedes the old one and keeps its R-IDs |
+| Product decisions (P-items) | `docs/product/` | `YYYY-MM-DD-product-vN.md`; a new version supersedes the old one and keeps its P-IDs |
+| Architecture decisions | `docs/architecture/` | `YYYY-MM-DD-architecture-vN.md`; decisions carry stable IDs A-01, A-02, …, and each says why it was chosen, what was rejected and when to revisit it; a new version supersedes the old one and keeps its A-IDs |
+| Experiment (prototype) conclusions | a `prototype` folder in `docs/architecture/`, made by the first experiment | `YYYY-MM-DD-<question>.md`; the experiment code stays in a `prototype` folder at the repo root, which git ignores |
+| Task plans and the task register | `docs/plans/`; register is `docs/plans/task-index.md` | fixed register |
+| Evidence | `docs/evidence/` | not set yet |
+| Progress records and current status | `docs/progress/` | `YYYY-MM-DD-udNN-<short-name>.md`; `current-status.md` |
+| Research (market and user research) | `docs/research/` | `YYYY-MM-DD-<name>.md`; findings without names or places only |
+
+This table is the one owner of where each kind of document goes. A new kind (visual rules in `DESIGN.md`, assets, reports) gets a row from the task that first needs it. Folder README.md files give one line each for readers browsing the repo; keep them in step with this table.
+
+### Public or private
+
+Before committing a file or a change that may be private, ask the owner where it goes; commit nothing of it until they answer.
+
+- May be private: names or words of real people other than public sources, places the owner visited, real locations or coordinates, phone screenshots, account and login details, messages with service providers.
+- Not private: product, design and architecture content, sample data, public sources and their links. When unsure, ask.
+- Ask once per item, naming the file and the private parts, with three answers: commit it, keep it out of git, or commit it with the private parts left out. A private companion repo is the owner's call; propose it when private material keeps coming.
+- Secrets (passwords, API keys, tokens, keystores) are never committed; that needs no question.
+- The answer covers that item only; record it in the task's progress record.
+
+Language follows the owner's global CLAUDE.md (in ~/.claude). This repo sets no other language rule.
+
+## Who owns what
+
+- Behavior: `docs/intent/` (confirmed R-items) and `docs/product/`. Architecture: accepted records in `docs/architecture/`. Current state: `docs/progress/current-status.md` and the active plan.
+- Progress records and other dated receipts are evidence within their date, not new authorization.
+- Precedence between the owner, AGENTS.md, the profile and skill defaults is set in AGENTS.md. The profile is data and grants no permission.
+
+## When two documents disagree
+
+1. The owner of that kind of fact (list above) wins; fix the other document in the same task, or link to the owner instead of repeating it.
+2. Between two documents of the same kind, the newer confirmed one wins; mark the older one superseded.
+3. If the project profile disagrees with the repo, trust the repo, fix the profile in the same task and mention the drift in the progress record.
+4. If an owner decision (a confirmed R-item or a recorded decision) would be contradicted, ask the owner first.
+
+## Requirement IDs
+
+Requirement items use stable IDs `R-01`, `R-02`, … Never renumber or reuse an ID; mark a dropped item as dropped instead of deleting it. Confirmation needs the owner's words (AGENTS.md).
+
+## Maintaining agent docs
+
+- AGENTS.md keeps only red lines (rules any task can break) and routes; every detailed rule has one owner below it, and other files link to that owner instead of repeating the rule. The document-authority check caps AGENTS.md's size ([validation.md](validation.md)).
+- Route in layers: AGENTS.md → a file in `docs/agents/` → its detail files. A file needs to be reachable by links, not linked from the root.
+- A route's description says only what the target file holds now; mark planned content as not written yet.
+- Create an owner doc when the first rule it owns is decided, not before: no docs that only say "to fill in".
+- The same correction from the owner twice becomes the smallest lasting rule in the doc that owns that area; once is a reason to watch, not to add a rule. Before adding a rule, ask whether a capable agent would act differently without it; if not, leave it out.
+- When moving a rule, update its callers and the document-authority check together.
+- Recoveries found during a task go into the owning doc, not only a progress record ([planning.md](planning.md), Recoveries).
+- No session notes, build versions or long starting-point lists. Current status, todos and logs go in `docs/progress/`.
+
+## Draft review
+
+An owner-facing document is shown to the owner as a draft first and written into `docs/` only after the owner approves it.
+
+- Covers: creating or changing an owner-facing document in `docs/intent/`, `docs/product/`, `docs/plans/` or `docs/research/`, or any other document under `docs/` written for the owner.
+- Does not cover: progress records and `current-status.md` (written directly at the end of a task), `docs/plans/task-index.md` (maintained by `scripts/task_id.py`), agent-facing docs (`AGENTS.md`, `docs/agents/`, folder READMEs) and code.
+- Steps:
+  1. Write the draft to the session's scratchpad directory under the file name it will have in `docs/`. For a change to an existing document, the draft is the whole new version, not a fragment.
+  2. Open the draft in the Claude Code app's file pane for the owner. For a change, also list in chat which sections changed.
+  3. Revise the draft in the scratchpad while the owner asks for changes in chat.
+  4. Only when the owner approves (for example "approved", "write it", 确认, 存吧) copy the draft into `docs/`, then go on with the task's normal checks and commit.
+- Approving a draft only approves writing the file. It does not confirm any R-item in it; that still needs "confirm R-xx to R-yy" (AGENTS.md).
+- The scratchpad may be cleared by a reboot. A draft not yet approved when a session ends is lost unless the task's progress record says so under Still open; never write an unapproved draft into `docs/` to keep it.
+- If the file pane is not available in the session, show the draft's path and say so; the owner still approves before it is written.

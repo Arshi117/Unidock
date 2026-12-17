@@ -1,0 +1,47 @@
+# OS junk
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Editors
+.idea/
+*.swp
+*~
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+
+# Dependencies and caches
+node_modules/
+__pycache__/
+*.pyc
+.cache/
+.pytest_cache/
+*.log
+
+# Build output
+dist/
+build/
+out/
+coverage/
+
+# Large local generated files
+tmp/
+*.tmp
+*.mp4
+*.mov
+*.webm
+*.zip
+
+# Task worktrees made by scripts/task_id.py and the Claude app
+.claude/worktrees/
+
+# Throwaway experiment code; only the conclusion goes into docs/
+prototype/
