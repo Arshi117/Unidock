@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-17 (UD-01: project init)
+Updated: 2026-12-18 (UD-01: project init)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -14,9 +14,9 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Next steps
 
-1. Clarify what to build and write intent doc v1 in `docs/intent/` (clarify-intent).
-2. Decide what v1 promises and leaves out, in `docs/product/` (product-design).
-3. Choose the simplest stack that keeps those promises, in `docs/architecture/` (system-architecture); then scaffold it and add its checks to `scripts/check.py`.
+1. Decide which pre-UD-01 docs go into this public repo: intent (R-01 to R-14, confirmed), product (P-01 to P-13, approved), design references. The probe doc stays local (owner: "都忽略").
+2. Choose the simplest stack that keeps the product promises, in `docs/architecture/` (system-architecture); then scaffold it and add its checks to `scripts/check.py`.
+3. Rerun probe E6 (exam timetable) once exams are published, likely January 2027.
 
 ## Recent progress records
 

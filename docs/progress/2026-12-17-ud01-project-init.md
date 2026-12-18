@@ -11,11 +11,11 @@
 
 ## Problems met
 
-None.
+- The rendered `.gitignore` rule `prototype/` ignores both the root experiment-code folder and `docs/architecture/prototype/`, where probe conclusions live. Owner, 2026-12-18: "都忽略". So the probe doc [lms-access](../architecture/prototype/2026-12-17-lms-access.md) stays local only: no history, no GitHub copy, and links to it from other docs will not open on GitHub.
 
 ## Evidence / checks
 
-- `python3 scripts/check.py`: run before the first commit.
+- `python3 scripts/check.py` before the first commit: passed (document-authority: 58 references checked in 5 files).
 
 ## Still open
 
@@ -23,4 +23,4 @@ None.
 
 ## Next step
 
-Clarify what to build and write intent doc v1 (clarify-intent), in a task claimed with `scripts/task_id.py`.
+The intent doc (R-01 to R-14, confirmed) and product doc (P-01 to P-13, approved) were written before UD-01 and are not committed. Next: decide which of them go into this public repo (they hold probe details and the owner's study data), then write the architecture doc (system-architecture), each in a task claimed with `scripts/task_id.py`.
