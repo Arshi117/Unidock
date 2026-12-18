@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-18 (UD-03: auto cleanup on sign-off)
+Updated: 2026-12-18 (UD-03 done)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -10,7 +10,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Waiting on you
 
-- Whether UD-03 is done (branch `claude/ud-03-auto-cleanup-on-signoff`, not merged).
+- Nothing open.
 
 ## Next steps
 
