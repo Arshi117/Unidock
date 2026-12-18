@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-18 (UD-01: project init)
+Updated: 2026-12-18 (UD-02: repo hygiene and public files)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -11,6 +11,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 ## Waiting on you
 
 - Whether UD-01 is done.
+- Whether UD-02 is done (branch `claude/ud-02-repo-hygiene-and-public-files`, not merged).
 
 ## Next steps
 
@@ -22,4 +23,5 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-02 Repo hygiene and public files](2026-12-18-ud02-repo-hygiene-and-public-files.md)
 - [UD-01 Project init](2026-12-17-ud01-project-init.md)

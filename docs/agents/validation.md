@@ -28,6 +28,17 @@ Each check is listed as: name, command, what it proves, when to run it.
 - Static discovery evidence only: it does not prove that a host loads these files.
 - Run: after creating, moving, renaming or deleting a doc, after editing AGENTS.md or `docs/agents/`, and after updating `docs/progress/current-status.md`.
 
+### repo-hygiene
+
+- Command: `python3 scripts/check_repo_hygiene.py` (exit 0 = pass)
+- Scope: every file git would commit (tracked, plus untracked files that are not ignored).
+- Proves:
+  - no forbidden file types (env files, keys, certificates, logs, archives, browser captures, databases);
+  - no personal machine paths, private email addresses (GitHub noreply allowed), tokens or private keys;
+  - every relative Markdown link resolves and does not point at a git-ignored file (such a link works locally but breaks on GitHub).
+- Does not prove: that no private study data (grades, unit codes, names in plain words) is committed; that still needs the owner's answer ([document-governance.md](document-governance.md), Public or private).
+- Run: before every commit, and before committing any file written before UD-01.
+
 ## Not yet
 
 - Build, format, type and test checks: there is no app code (source: repo tree, 2026-12-17). Added when the stack is accepted in `docs/architecture/`.

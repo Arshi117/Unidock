@@ -17,7 +17,7 @@ Document types, locations and one owner per rule. AGENTS.md links here when a do
 | Progress records and current status | `docs/progress/` | `YYYY-MM-DD-udNN-<short-name>.md`; `current-status.md` |
 | Research (market and user research) | `docs/research/` | `YYYY-MM-DD-<name>.md`; findings without names or places only |
 
-This table is the one owner of where each kind of document goes. A new kind (visual rules in `DESIGN.md`, assets, reports) gets a row from the task that first needs it. Folder README.md files give one line each for readers browsing the repo; keep them in step with this table.
+This table is the one owner of where each kind of document goes. A new kind (visual rules in `DESIGN.md`, assets, reports) gets a row from the task that first needs it. Folder README.md files give one line each for readers browsing the repo; keep them in step with this table. [docs/README.md](../README.md) is the index of documents by question, each with its status (canonical, historical, local only); update it in the task that creates, moves, supersedes or commits a document.
 
 ### Public or private
 

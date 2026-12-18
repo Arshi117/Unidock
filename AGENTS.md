@@ -16,6 +16,17 @@ This file holds only red lines and routes. Every detailed rule has one owner bel
 - Owner-facing docs (intent, product, plans, research) are shown as drafts and written only after approval ([draft review](docs/agents/document-governance.md)).
 - Chat history from other sessions is not a handoff source.
 
+## Product invariants
+
+What Unidock itself must never do; the owning items are in `docs/intent/` and `docs/product/`. A change that breaks one needs the owner's word first.
+
+- Read-only: no request changes anything on Moodle, Ed or Allocate+ (R-09).
+- Never ask for, store or capture a Monash password or MFA code (N-02, PN-11).
+- Only the extension, in the student's own browser, signs in to or reads the platforms; our servers never do (R-11).
+- Student data stays on the student's device (P-02, R-10).
+- Learning content only: never fetch Ed threads, private messages, other discussion forums or participant lists (N-05).
+- Read and done marks are set only by the student (P-06).
+
 ## Routes
 
 | When | Read | Skip it and |
