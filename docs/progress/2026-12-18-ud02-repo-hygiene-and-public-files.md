@@ -20,6 +20,10 @@ Four practices borrowed from the public repo [Nongfsq/uac-maintenance-tray](http
 - Status: solved.
 - How it was solved: the link became a plain path. Run against the owner's main checkout, the check also flags the same link in the uncommitted intent and product docs; they must be fixed when those docs are committed.
 
+- Problem: after the merge, the check failed on `main` because it also scanned untracked local files: the uncommitted intent and product docs link to the git-ignored probe doc. Those links work locally and are not on GitHub, so nothing was broken yet.
+- Status: solved.
+- How it was solved: owner, 2026-12-18: "改检查，然后推送". The check now scans only tracked and staged files; the links are caught when those docs are staged for commit.
+
 ## Evidence / checks
 
 - `python3 scripts/check.py`: passed (document-authority; repo-hygiene).

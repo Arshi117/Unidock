@@ -31,7 +31,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### repo-hygiene
 
 - Command: `python3 scripts/check_repo_hygiene.py` (exit 0 = pass)
-- Scope: every file git would commit (tracked, plus untracked files that are not ignored).
+- Scope: tracked files plus staged new files. Untracked local files are skipped (an owner's uncommitted draft does not fail it), so stage a new file before running the check and committing it.
 - Proves:
   - no forbidden file types (env files, keys, certificates, logs, archives, browser captures, databases);
   - no personal machine paths, private email addresses (GitHub noreply allowed), tokens or private keys;
