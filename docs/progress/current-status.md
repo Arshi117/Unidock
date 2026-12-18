@@ -11,7 +11,6 @@ This records only the present, not history: at the end of a task, rewrite the af
 ## Waiting on you
 
 - Whether UD-01 is done.
-- Whether UD-02 is done (branch `claude/ud-02-repo-hygiene-and-public-files`, not merged).
 
 ## Next steps
 

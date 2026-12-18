@@ -1,7 +1,8 @@
 # UD-02 · Repo hygiene check, product invariants, docs index, public repo files
 
 - Date: 2026-12-18
-- Status: in progress
+- Status: done
+- Owner sign-off: "完成了" (2026-12-18)
 
 ## What was done
 
