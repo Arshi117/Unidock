@@ -4,5 +4,5 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 
 | ID | Title | Branch | Claimed | Status |
 |---|---|---|---|---|
-| UD-01 | Project init (init-project) | `main` | 2026-12-17 | in progress |
+| UD-01 | Project init (init-project) | `main` | 2026-12-17 | done |
 | UD-02 | Repo hygiene check, product invariants, docs index, public repo files | `claude/ud-02-repo-hygiene-and-public-files` | 2026-12-18 | done |

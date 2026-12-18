@@ -1,7 +1,8 @@
 # UD-01 · Project init
 
 - Date: 2026-12-17
-- Status: in progress
+- Status: done
+- Owner sign-off: "完成了" (2026-12-18)
 
 ## What was done
 
