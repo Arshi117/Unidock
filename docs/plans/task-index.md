@@ -7,3 +7,4 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 | UD-01 | Project init (init-project) | `main` | 2026-12-17 | done |
 | UD-02 | Repo hygiene check, product invariants, docs index, public repo files | `claude/ud-02-repo-hygiene-and-public-files` | 2026-12-18 | done |
 | UD-03 | Auto cleanup on task sign-off | `claude/ud-03-auto-cleanup-on-signoff` | 2026-12-18 | done |
+| UD-04 | Commit pre-init docs and fix prototype ignore | `claude/ud-04-commit-pre-init-docs` | 2026-12-18 | in progress |
