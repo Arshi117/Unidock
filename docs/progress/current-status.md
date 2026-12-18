@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-18 (UD-01 and UD-02 done)
+Updated: 2026-12-18 (UD-03: auto cleanup on sign-off)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -10,7 +10,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Waiting on you
 
-- Nothing open.
+- Whether UD-03 is done (branch `claude/ud-03-auto-cleanup-on-signoff`, not merged).
 
 ## Next steps
 
@@ -22,5 +22,6 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-03 Auto cleanup on sign-off](2026-12-18-ud03-auto-cleanup-on-signoff.md)
 - [UD-02 Repo hygiene and public files](2026-12-18-ud02-repo-hygiene-and-public-files.md)
 - [UD-01 Project init](2026-12-17-ud01-project-init.md)

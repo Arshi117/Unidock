@@ -17,7 +17,7 @@ How a task runs: its ID, branch, commits, progress record and the current-status
 
 ## Task lifecycle
 
-A task is done only when the owner says so; saying so also approves merging it into `main` and, once a remote exists, pushing `main`.
+A task is done only when the owner says so; saying so also approves merging it into `main`, pushing `main` once a remote exists, and removing the task's worktree and merged local branch. Do all of it without asking again.
 
 - Statuses: `in progress` and `done`. Approving a draft, confirming R items, approving a merge or a commit is not sign-off.
 - When the requested work is finished: commit locally, then ask the owner one question with two answers: keep changing, or the task is done. Do not mark it done, merge it or push it before the answer.
@@ -26,8 +26,9 @@ A task is done only when the owner says so; saying so also approves merging it i
   2. If `origin/main` has commits `main` lacks, merge it into `main`. Then merge the task branch into `main`, as a merge commit when it cannot fast-forward.
   3. Run the checks in [validation.md](validation.md) on `main`.
   4. If a remote exists, push `main` to `origin`. Push nothing else.
-  5. Tell the owner what was merged and pushed: the commit range, and any commits from other tasks that went with it.
-- Stop and ask instead of going on when a merge conflicts outside the task index and current status, a check fails, or the push is rejected.
+  5. Clean up: if the task's worktree has no uncommitted or untracked changes, `git worktree remove <path>`; then `git branch -d <task branch>` (`-d` refuses an unmerged branch). A task done on `main` itself has neither.
+  6. Tell the owner what was merged and pushed (the commit range, and any commits from other tasks that went with it) and what was removed.
+- Stop and ask instead of going on when a merge conflicts outside the task index and current status, a check fails, the push is rejected, or the worktree has uncommitted changes or the branch will not delete with `-d`. Never force a removal (`--force`, `-D`).
 - Do not commit after the push only to record it; the remote is the evidence.
 - Every other push (a task branch, deleting a remote branch, force push) still needs the owner's explicit approval each time.
 
@@ -38,7 +39,7 @@ A task is done only when the owner says so; saying so also approves merging it i
 - One worktree per task, made by the claim command; the task's work, checks and commits happen inside it. It sits inside the repo folder, so the Claude app's file pane can open its files.
 - The main checkout stays on `main`: several sessions share it, and switching its branch changes the files every one of them sees. Use it only to claim IDs and to merge a done task (Task lifecycle). If it is not on `main` or has uncommitted changes, ask the owner instead of switching it.
 - A change to AGENTS.md or `docs/agents/` made in a task's worktree reaches other sessions only after that branch is merged into `main`; say so when such a change matters now.
-- After a task is merged, ask the owner before removing its worktree (`git worktree remove`); removing it deletes the folder.
+- A task's worktree and branch are removed only as step 5 of Task lifecycle; removing any other worktree or branch needs the owner's word.
 
 ## Current status
 

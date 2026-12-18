@@ -8,7 +8,7 @@ This file holds only red lines and routes. Every detailed rule has one owner bel
 
 - Answer, review and research requests authorize inspection, not implementation. Authorized work continues through local edits, checks and commits without asking again for routine non-destructive steps.
 - Ask the owner each time before: git push, adding or changing a remote, deploying or publishing, deleting files, rewriting history (rebase, reset --hard, force push), global installs, CI setup, and signing up for or calling paid APIs. A local commit authorizes none of these.
-- Only the owner declares a task done; that sign-off also approves merging it into `main` and pushing `main` once a remote exists. Approving a draft, a merge or R-items is not sign-off ([planning](docs/agents/planning.md), Task lifecycle).
+- Only the owner declares a task done; that sign-off also approves merging it into `main`, pushing `main` once a remote exists, and removing that task's worktree and merged local branch. Approving a draft, a merge or R-items is not sign-off ([planning](docs/agents/planning.md), Task lifecycle).
 - Before committing anything that may be private (real people, real locations, account details, messages), ask the owner where it goes ([public or private](docs/agents/document-governance.md)). Never commit secrets (`.env`, API keys) or large generated files; extend `.gitignore` when a new kind appears.
 - Preserve unrelated changes and user data. Read a file you did not create in this task before overwriting it. Never create a git repo inside this one.
 - The stack and services are the accepted records in `docs/architecture/`. Do not add or change a language, framework, platform or external service yourself; propose it.
