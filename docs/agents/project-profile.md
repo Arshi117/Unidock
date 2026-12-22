@@ -1,6 +1,6 @@
 # Project profile
 
-verified: 60c27e7 (2026-12-22, UD-08)
+verified: 3fe3326 (2026-12-22, UD-06)
 
 Facts only, each with its source; what is not known yet goes under Unknowns. Rules live in AGENTS.md and the docs it routes to.
 
