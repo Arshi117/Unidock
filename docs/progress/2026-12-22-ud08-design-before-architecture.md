@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-22
 task: UD-08
 scope: Put finished mocks between the product doc and the architecture on the main path
@@ -8,6 +8,8 @@ topics: [docs, design, workflow]
 ---
 
 # UD-08 · Add the finished design step before architecture
+
+- Owner sign-off: "完成" (2026-12-22)
 
 ## What was done
 

@@ -11,4 +11,4 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 | UD-05 | Adopt doc frontmatter standard | `claude/ud-05-doc-frontmatter` | 2026-12-22 | done |
 | UD-06 | Fix outdated safety, profile and status lines | `claude/ud-06-fix-outdated-lines` | 2026-12-22 | done |
 | UD-07 | Product decisions for daily use and sync checks | `claude/ud-07-daily-use-and-sync-check` | 2026-12-22 | done |
-| UD-08 | Add the finished design step before architecture | `claude/ud-08-design-before-architecture` | 2026-12-22 | in progress |
+| UD-08 | Add the finished design step before architecture | `claude/ud-08-design-before-architecture` | 2026-12-22 | done |
