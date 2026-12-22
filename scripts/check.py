@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # (name, command). Commands run from the repo root.
 CHECKS = [
     ("document-authority", [sys.executable, "scripts/verify_ai_document_authority.py"]),
+    ("finished-docs", [sys.executable, "scripts/check_finished_docs.py"]),
     ("product-gates", [sys.executable, "scripts/check_product_gates.py"]),
     ("repo-hygiene", [sys.executable, "scripts/check_repo_hygiene.py"]),
 ]

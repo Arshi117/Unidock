@@ -13,7 +13,7 @@ This file holds only red lines and routes. Every detailed rule has one owner bel
 - Preserve unrelated changes and user data. Read a file you did not create in this task before overwriting it. Never create a git repo inside this one.
 - The stack and services are the accepted records in `docs/architecture/`. Do not add or change a language, framework, platform or external service yourself; propose it.
 - An R item is confirmed only when the owner says "confirm R-xx to R-yy" / "确认 R-xx 到 R-yy" or names the IDs; build nothing on a draft item.
-- Owner-facing docs (intent, product, plans, research) are shown as drafts and written only after approval ([draft review](docs/agents/document-governance.md)).
+- Owner-facing docs (intent, product, plans, research) are shown as drafts and written only after approval. A finished document is never edited: a change is a new version ([rules](docs/agents/document-governance.md)).
 - Chat history from other sessions is not a handoff source.
 
 ## Product invariants

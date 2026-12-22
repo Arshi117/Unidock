@@ -236,9 +236,10 @@ def frontmatter_failures():
         if status == "superseded" and not fields.get("superseded_by"):
             problems.append("status superseded needs superseded_by")
         for link in ("supersedes", "superseded_by"):
-            target = fields.get(link)
-            if isinstance(target, str) and target and not (path.parent / target).resolve().exists():
-                problems.append(f"{link} {target} does not exist")
+            targets = fields.get(link) or []
+            for target in [targets] if isinstance(targets, str) else targets:
+                if not (path.parent / target).resolve().exists():
+                    problems.append(f"{link} {target} does not exist")
         if kind == "progress" and task:
             heading = next((line for line in body if line.startswith("# ")), "")
             if not heading.startswith(f"# {task}"):

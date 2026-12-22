@@ -9,12 +9,12 @@ This records only the present, not history: at the end of a task, rewrite the af
 - Project home set up (UD-01): agent rules, docs folders, task IDs. Public-repo basics (UD-02): product invariants in AGENTS.md, document index `docs/README.md`, MIT license, README (en, zh-CN), SECURITY.md; `scripts/check.py` runs document-authority and repo-hygiene. Decision documents and progress records now start with frontmatter, checked by document-authority; documents written before UD-05 stay as they are (UD-05). No stack, no app code. Remote: public GitHub repo https://github.com/Arshi117/Unidock.
 - UD-04 committed the intent, product, probe-conclusion and design-reference docs, with the owner's study data taken out, and stopped `.gitignore` from hiding `docs/architecture/prototype/`. It also split the product doc (visual style and experience spec have their own files), gave architecture decisions D- IDs, and added the [terms and privacy check](../research/2026-12-19-terms-and-privacy.md): no rule read bans v1 by name, none clearly allows it. P-10's keep-alive stays (owner: no bypass); Monash is to be asked about it before a public release. On 2026-12-22 the owner confirmed changed scope: Ed staff announcements are in, and the student's own done and read marks sync with Moodle and Ed (R-09, P-14, P-15), based on probe E7.
 - UD-07 adds P-16 to P-22 ([product v1, daily use](../product/2026-12-22-product-v1-daily-use.md)): time zones, account change, units the student sorts into "This semester" and "Completed", storage, unread dates, a check after every sync that fetches missing items again, and a problem report the student copies. Probe E8 checked Moodle's dates on the real site. Test data rules are in [validation](../agents/validation.md).
-- UD-09, in progress: every product decision needs a record against the hard gates, and the check command refuses one without it. The records for P-01 to P-22 are a draft.
+- UD-09, in progress: every product decision needs a record against the hard gates, and a finished document is never edited, only replaced by a new version; the check command enforces both. Product doc v2 and experience spec v2 are drafts.
 - Design is the current stage: the style is approved (P-11), but no layout is chosen and no screen has a finished mock.
 
 ## Waiting on you
 
-- The UD-09 draft: hard gates H-01 to H-08, the records of P-01 to P-22, and a change to P-18 so that Ed deadlines in completed or hidden units are not missed.
+- The UD-09 drafts: product doc v2 (with hard gates H-01 to H-08) and experience spec v2.
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed it may not be reversible.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.

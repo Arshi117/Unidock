@@ -29,6 +29,13 @@ Each check is listed as: name, command, what it proves, when to run it.
 - Static discovery evidence only: it does not prove that a host loads these files.
 - Run: after creating, moving, renaming or deleting a doc, after editing AGENTS.md or `docs/agents/`, and after updating `docs/progress/current-status.md`.
 
+### finished-docs
+
+- Command: `python3 scripts/check_finished_docs.py` (exit 0 = pass)
+- Proves: no finished document in `docs/intent/`, `docs/product/`, `docs/architecture/`, `docs/research/` or `docs/progress/` was edited, deleted, moved or set back since it was finished, compared with `main` and with this branch's own commits; marking it superseded is allowed ([document-governance.md](document-governance.md), Finished documents).
+- Does not see: an edit already committed on `main`.
+- Run: after changing anything in those folders.
+
 ### product-gates
 
 - Command: `python3 scripts/check_product_gates.py` (exit 0 = pass)
