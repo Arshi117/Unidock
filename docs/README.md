@@ -9,10 +9,12 @@ Status: *canonical* is current and authoritative; *historical* is kept as a reco
 | What Unidock must do and must not do (R-, N-items) | [intent/2026-12-17-intent-v1.md](intent/2026-12-17-intent-v1.md) | canonical |
 | What v1 promises and leaves out (P-, PN-items) | [product/2026-12-17-product-v1.md](product/2026-12-17-product-v1.md) | canonical |
 | Which screens, actions, flows and states v1 has (S-, A-, F-, G-items) | [product/exp-spec/2026-12-17-v1-screens.md](product/exp-spec/2026-12-17-v1-screens.md) | canonical |
+| What v1 does about time zones, shared computers, completed units, storage, unread deadlines, checking each sync and problem reports (P-16 to P-22), and the states that show it | [product/2026-12-22-product-v1-daily-use.md](product/2026-12-22-product-v1-daily-use.md), [product/exp-spec/2026-12-22-v1-screens-daily-use.md](product/exp-spec/2026-12-22-v1-screens-daily-use.md) | canonical |
 | What v1 looks like (P-11) | [product/design-decisions/2026-12-17-visual-style.md](product/design-decisions/2026-12-17-visual-style.md) | canonical |
 | Whether Monash's rules, Ed's terms and privacy law allow v1, and what v1 must do (RA-02) | [research/2026-12-19-terms-and-privacy.md](research/2026-12-19-terms-and-privacy.md) | canonical |
 | Visual style references for P-11 | `docs/product/design-explorations/` | reference (sample data, unit codes invented) |
 | Can Moodle, Ed, Echo360 and Allocate+ be read, and how (probes E0–E7) | [architecture/prototype/2026-12-17-lms-access.md](architecture/prototype/2026-12-17-lms-access.md) | canonical (the owner's units shown as Unit A–G; grades and completion counts left out) |
+| Which time zone Moodle's dates use, and whether the calendar and the unit lists agree (probe E8) | [architecture/prototype/2026-12-22-moodle-dates.md](architecture/prototype/2026-12-22-moodle-dates.md) | canonical |
 | Stack, services and module split | none yet: [architecture/](architecture/README.md) | — |
 | Rules for agents | [AGENTS.md](../AGENTS.md) and [agents/](agents/) | canonical |
 | Where things stand now and what is next | [progress/current-status.md](progress/current-status.md) | canonical |

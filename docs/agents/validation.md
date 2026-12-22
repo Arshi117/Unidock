@@ -54,6 +54,14 @@ A check your change breaks is repaired in the same branch. Separate repair work 
 - Select evidence for the actual claim. Report checks that were not run and physical limits.
 - Do not turn simulated input, mocks or sample data into evidence of real-world behavior.
 
+## Test data
+
+Owner, 2026-12-22: made-up test data, and the owner's own account may be used too.
+
+- **Made-up set**: committed, and written before the first feature is built. It covers every case the experience spec's "Accepted by" columns name. Automated tests use only this set. Names, unit codes, texts and grades are invented, never copied from an account.
+- **Saved page layouts**: a parser test may keep the structure of a real Moodle page once every text, ID, link and token in it has been replaced.
+- **The owner's account**: for checks by hand on the real sites, read-only. What it returns stays on the owner's computer in a git-ignored place; records hold the result, not the data. Sending a done or read mark still needs the owner's yes each time.
+
 ## Working on failures
 
 - Persist toward the outcome, not a failing method. Retry only with changed evidence, state or hypothesis.
