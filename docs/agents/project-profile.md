@@ -1,6 +1,6 @@
 # Project profile
 
-verified: 3fe3326 (2026-12-22, UD-06)
+verified: 60c27e7 (2026-12-22, UD-08)
 
 Facts only, each with its source; what is not known yet goes under Unknowns. Rules live in AGENTS.md and the docs it routes to.
 
@@ -25,7 +25,7 @@ Facts only, each with its source; what is not known yet goes under Unknowns. Rul
 - license: MIT (source: owner's choice 2026-12-18, `LICENSE`); CI, release, deploy: none yet (source: repo tree 2026-12-18)
 
 ## Skill applicability
-- Main path, where these user-level skills are installed: clarify-intent → product-design → system-architecture (prototype for what only an experiment can settle). Small changes skip them.
+- Main path, where these user-level skills are installed: clarify-intent → product-design (product doc) → finished mocks of every screen and state, approved by the owner (product-design, last step) → system-architecture → code (prototype for what only an experiment can settle). Small changes skip them.
 
 ## Unknowns
 - Whether exam dates can be read from Allocate+: no exams were published to read (source: [probe](../architecture/prototype/2026-12-17-lms-access.md) E6)
