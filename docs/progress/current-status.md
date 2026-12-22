@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-22 (UD-04 and UD-05 done)
+Updated: 2026-12-22 (UD-06 in progress)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -12,19 +12,21 @@ This records only the present, not history: at the end of a task, rewrite the af
 ## Waiting on you
 
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed it may not be reversible.
+- Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
+- UD-06 (outdated lines in SECURITY.md, the project profile and this file): review, then say whether it is done.
 
 ## Next steps
 
 1. Choose the simplest stack that keeps the product promises, in `docs/architecture/` (system-architecture); then scaffold it and add its checks to `scripts/check.py`.
 2. Rerun probe E6 (exam timetable) once exams are published.
-3. Before any public release: ask Monash and Ed in writing, and read the terms listed as not read in the terms and privacy check.
+3. Before any public release: ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Change log in the [intent doc](../intent/2026-12-17-intent-v1.md)).
 
 ## Recent progress records
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-06 Fix outdated lines](2026-12-22-ud06-fix-outdated-lines.md)
 - [UD-05 Doc frontmatter](2026-12-22-ud05-doc-frontmatter.md)
 - [UD-04 Commit pre-init docs](2026-12-18-ud04-commit-pre-init-docs.md)
 - [UD-03 Auto cleanup on sign-off](2026-12-18-ud03-auto-cleanup-on-signoff.md)
 - [UD-02 Repo hygiene and public files](2026-12-18-ud02-repo-hygiene-and-public-files.md)
-- [UD-01 Project init](2026-12-17-ud01-project-init.md)

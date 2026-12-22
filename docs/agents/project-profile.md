@@ -1,6 +1,6 @@
 # Project profile
 
-verified: 2026-12-18 (UD-04)
+verified: 3fe3326 (2026-12-22, UD-06)
 
 Facts only, each with its source; what is not known yet goes under Unknowns. Rules live in AGENTS.md and the docs it routes to.
 
@@ -28,4 +28,7 @@ Facts only, each with its source; what is not known yet goes under Unknowns. Rul
 - Main path, where these user-level skills are installed: clarify-intent → product-design → system-architecture (prototype for what only an experiment can settle). Small changes skip them.
 
 ## Unknowns
-- None open.
+- Whether exam dates can be read from Allocate+: no exams were published to read (source: [probe](../architecture/prototype/2026-12-17-lms-access.md) E6)
+- Whether sending done and read marks works on Monash's Moodle and Ed: never tried (source: P-15, P-06 in [product v1](../product/2026-12-17-product-v1.md))
+- Whether a working Leganto reading list can be read: every link tried was unavailable (source: probe E7)
+- Whether Monash and Ed accept Unidock, and what the terms not yet read say (source: [terms and privacy check](../research/2026-12-19-terms-and-privacy.md))
