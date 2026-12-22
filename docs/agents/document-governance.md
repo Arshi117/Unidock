@@ -57,6 +57,20 @@ supersedes: 2026-11-30-product-v1.md
 - Documents written before UD-05 are listed in the check's baseline and keep their old form: a finished document is not edited only to add frontmatter (owner, 2026-12-22). Never add a new document to the list; an entry follows its file when it is renamed and goes when it is removed.
 - Add no other required key unless a capable agent would act differently without it (Maintaining agent docs).
 
+### Hard-gate record
+
+Every product decision (P-) has one row in a gate table in `docs/product/`, whether or not its options were scored (owner, 2026-12-22, UD-09: P-14 to P-22 had been approved without it). The product-gates check enforces the form ([validation.md](validation.md)).
+
+```markdown
+| ID | Intent | Safety | Privacy | Accessibility | Commitments | Feasibility |
+|---|---|---|---|---|---|---|
+| P-23 | pass: R-05a | pass: read only | pass: stays on the device (P-02) | pass: words as well as colour | pass: keeps P-06 | open: probe on the real site |
+```
+
+- `pass:` names the evidence: an ID, a probe, a source. `open:` names what would settle it. A decision that fails a gate does not stand; a failed option goes in its Rejected line with the gate's name.
+- When a decision changes, its row is judged again in the same task.
+- A draft shown to the owner says which gates are open and which steps of the product-design skill were skipped, so approving it never hides a gap.
+
 ### Public or private
 
 Before committing a file or a change that may be private, ask the owner where it goes; commit nothing of it until they answer. Ask in the task that finds it, and list it in current status under Waiting on you until they answer: a file in `docs/` that is neither committed nor git-ignored fails the repo-hygiene check.

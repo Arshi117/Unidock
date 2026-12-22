@@ -29,6 +29,13 @@ Each check is listed as: name, command, what it proves, when to run it.
 - Static discovery evidence only: it does not prove that a host loads these files.
 - Run: after creating, moving, renaming or deleting a doc, after editing AGENTS.md or `docs/agents/`, and after updating `docs/progress/current-status.md`.
 
+### product-gates
+
+- Command: `python3 scripts/check_product_gates.py` (exit 0 = pass)
+- Proves: every P- decision in `docs/product/` has exactly one row in a gate table, and each of the six gates says `pass:` or `open:` with something after it ([document-governance.md](document-governance.md), Hard-gate record). Decisions in its baseline are named in the output as having no record yet.
+- Does not prove: that a judgement is right, or that a changed decision was judged again; the owner sees those when approving.
+- Run: after adding or changing a product decision.
+
 ### repo-hygiene
 
 - Command: `python3 scripts/check_repo_hygiene.py` (exit 0 = pass)
