@@ -1,16 +1,16 @@
 # Current status
 
-Updated: 2026-12-18 (UD-03 done)
+Updated: 2026-12-22 (UD-05 in progress)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
 ## Where we are
 
-- Project home set up (UD-01): agent rules, docs folders, task IDs. Public-repo basics (UD-02): product invariants in AGENTS.md, document index `docs/README.md`, MIT license, README (en, zh-CN), SECURITY.md; `scripts/check.py` runs document-authority and repo-hygiene. No stack, no app code. Remote: public GitHub repo https://github.com/Arshi117/Unidock. The intent, product and probe docs written before UD-01 are in `docs/` but not committed yet.
+- Project home set up (UD-01): agent rules, docs folders, task IDs. Public-repo basics (UD-02): product invariants in AGENTS.md, document index `docs/README.md`, MIT license, README (en, zh-CN), SECURITY.md; `scripts/check.py` runs document-authority and repo-hygiene. Decision documents and progress records now start with frontmatter, checked by document-authority (UD-05). No stack, no app code. Remote: public GitHub repo https://github.com/Arshi117/Unidock. The intent, product and probe docs written before UD-01 are in `docs/` but not committed yet.
 
 ## Waiting on you
 
-- Nothing open.
+- UD-05 (doc frontmatter) on branch `claude/ud-05-doc-frontmatter`, not merged: sign-off, and whether to backfill frontmatter into the 10 baseline files.
 
 ## Next steps
 
@@ -22,6 +22,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-05 Doc frontmatter](2026-12-22-ud05-doc-frontmatter.md)
 - [UD-03 Auto cleanup on sign-off](2026-12-18-ud03-auto-cleanup-on-signoff.md)
 - [UD-02 Repo hygiene and public files](2026-12-18-ud02-repo-hygiene-and-public-files.md)
 - [UD-01 Project init](2026-12-17-ud01-project-init.md)

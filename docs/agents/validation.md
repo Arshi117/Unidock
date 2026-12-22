@@ -25,6 +25,7 @@ Each check is listed as: name, command, what it proves, when to run it.
   - AGENTS.md stays within its size cap (4500 bytes), so detailed rules move down instead of piling up in the root;
   - `docs/progress/current-status.md` stays a short snapshot (sections in order, line and item limits, links exist; rules in [planning.md](planning.md), Current status);
   - the project profile stays a fact sheet: at most 60 lines, with a `verified:` line.
+  - every decision document and progress record starts with valid frontmatter ([document-governance.md](document-governance.md), Frontmatter): its keys, type, status, date, task and supersedes links; files in its baseline (written before UD-05) are skipped.
 - Static discovery evidence only: it does not prove that a host loads these files.
 - Run: after creating, moving, renaming or deleting a doc, after editing AGENTS.md or `docs/agents/`, and after updating `docs/progress/current-status.md`.
 

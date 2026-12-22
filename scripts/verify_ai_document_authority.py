@@ -22,7 +22,15 @@ Checks:
    Recent progress records lists at most 5 records, and its relative links exist.
 6. docs/agents/project-profile.md stays a short fact sheet: at most 60 lines,
    with a `verified:` line naming when it was last checked against the repo.
+7. Every decision document and progress record (the folders in
+   FRONTMATTER_FOLDERS) starts with the frontmatter block in
+   docs/agents/document-governance.md (Frontmatter): required keys, a type
+   allowed in its folder, a status allowed for its type, an ISO date that
+   matches a dated file name, a task in the task index, existing supersedes
+   and superseded_by targets, and for a progress record a first heading
+   that starts with its task ID. Files in FRONTMATTER_BASELINE are skipped.
 
+Fenced code blocks are ignored when looking for references in 1.
 This is static discovery evidence, not a promise of host auto-loading.
 Exit code 0 when all checks pass, 1 otherwise.
 """
@@ -46,9 +54,48 @@ ITEM = re.compile(r"^(?:[-*]|\d+\.)\s")
 PROFILE = AGENT_DOCS / "project-profile.md"
 PROFILE_MAX_LINES = 60
 
+DOCS = ROOT / "docs"
+TASK_INDEX = DOCS / "plans" / "task-index.md"
+# Folder under docs/ -> types allowed there; subfolders included, the longest match wins.
+FRONTMATTER_FOLDERS = {
+    "intent": {"intent"},
+    "product": {"product", "product-spec"},
+    "architecture": {"architecture"},
+    "architecture/prototype": {"experiment"},
+    "progress": {"progress"},
+}
+FRONTMATTER_STATUSES = {
+    "intent": {"proposed", "confirmed", "compiled", "superseded"},
+    "product": {"proposed", "approved", "superseded"},
+    "product-spec": {"proposed", "approved", "superseded"},
+    "architecture": {"proposed", "accepted", "superseded"},
+    "experiment": {"supports", "refutes", "inconclusive", "not tested"},
+    "progress": {"in progress", "done"},
+}
+FRONTMATTER_REQUIRED = ["type", "status", "date", "task", "scope", "topics"]
+FRONTMATTER_SKIP_NAMES = {"README.md", "current-status.md"}
+# Repo-relative paths of documents written before this check existed. Only ever remove entries.
+FRONTMATTER_BASELINE = {
+    # On main when UD-05 was claimed.
+    "docs/progress/2026-12-17-ud01-project-init.md",
+    "docs/progress/2026-12-18-ud02-repo-hygiene-and-public-files.md",
+    "docs/progress/2026-12-18-ud03-auto-cleanup-on-signoff.md",
+    # Added by UD-04 (in progress when UD-05 was claimed).
+    "docs/architecture/prototype/2026-12-17-lms-access.md",
+    "docs/intent/2026-12-17-intent-v1.md",
+    "docs/product/2026-12-17-product-v1.md",
+    "docs/product/design-decisions/2026-12-17-visual-style.md",
+    "docs/product/exp-spec/2026-12-17-v1-screens.md",
+    "docs/progress/2026-12-18-ud04-commit-pre-init-docs.md",
+    # Untracked owner draft in the main checkout, renamed to intent-v1 by UD-04.
+    "docs/intent/2026-12-17-lms-hub.md",
+}
+ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 BACKTICK = re.compile(r"`([^`]+)`")
 PLACEHOLDER = re.compile(r"[<>*{}\s\\:…]")
+FENCE = re.compile(r"^```.*?^```[^\n]*$", re.S | re.M)
 
 
 def read(path):
@@ -57,7 +104,7 @@ def read(path):
 
 def references(path):
     """Yield (shown text, resolved path) for each file reference in path."""
-    text = read(path)
+    text = FENCE.sub("", read(path))
     for target in LINK.findall(text):
         if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
             continue
@@ -107,6 +154,98 @@ def status_failures():
     return failures
 
 
+def unquote(value):
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        return value[1:-1]
+    return value
+
+
+def parse_frontmatter(text):
+    """Return (fields, body) of a leading --- block; raise ValueError if absent or unreadable."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        raise ValueError("missing frontmatter: the file must start with a --- block")
+    fields, key = {}, None
+    for i, line in enumerate(lines[1:], start=1):
+        if line.strip() == "---":
+            return fields, lines[i + 1:]
+        if not line.strip():
+            continue
+        item = re.match(r"^\s*-\s+(.*)$", line)
+        if item and key and isinstance(fields.get(key), list):
+            fields[key].append(unquote(item.group(1)))
+            continue
+        pair = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
+        if not pair:
+            raise ValueError(f"unreadable frontmatter line {i + 1}: {line.strip()}")
+        key, value = pair.group(1), pair.group(2).strip()
+        if value.startswith("[") and value.endswith("]"):
+            fields[key] = [unquote(v) for v in value[1:-1].split(",") if v.strip()]
+        elif value == "":
+            fields[key] = []
+        else:
+            fields[key] = unquote(value)
+    raise ValueError("frontmatter is not closed by a --- line")
+
+
+def task_ids():
+    """Task IDs in the first column of the task index table."""
+    ids = set()
+    if TASK_INDEX.is_file():
+        for line in read(TASK_INDEX).splitlines():
+            if line.startswith("|"):
+                first = line.strip("|").split("|")[0].strip()
+                if first and first != "ID" and not set(first) <= set("-: "):
+                    ids.add(first)
+    return ids
+
+
+def frontmatter_failures():
+    """Check the frontmatter of decision documents and progress records."""
+    failures, known_tasks = [], task_ids()
+    folders = sorted(FRONTMATTER_FOLDERS, key=len, reverse=True)
+    for path in sorted(DOCS.rglob("*.md")) if DOCS.is_dir() else []:
+        rel = path.relative_to(ROOT).as_posix()
+        under = path.relative_to(DOCS).as_posix()
+        folder = next((f for f in folders if under.startswith(f + "/")), None)
+        if folder is None or path.name in FRONTMATTER_SKIP_NAMES or rel in FRONTMATTER_BASELINE:
+            continue
+        try:
+            fields, body = parse_frontmatter(read(path))
+        except ValueError as error:
+            failures.append(f"{rel}: {error}")
+            continue
+        problems = [f"missing key {k}" for k in FRONTMATTER_REQUIRED if not fields.get(k)]
+        kind, status, date, task = (fields.get(k) for k in ("type", "status", "date", "task"))
+        if kind and kind not in FRONTMATTER_FOLDERS[folder]:
+            problems.append(f"type {kind} not allowed in docs/{folder}/ (use {', '.join(sorted(FRONTMATTER_FOLDERS[folder]))})")
+        allowed = FRONTMATTER_STATUSES.get(kind, set())
+        if status and kind in FRONTMATTER_STATUSES and status not in allowed:
+            problems.append(f"status {status} not allowed for {kind} (use {', '.join(sorted(allowed))})")
+        if date and not (isinstance(date, str) and ISO_DATE.match(date)):
+            problems.append(f"date {date} is not YYYY-MM-DD")
+        named = re.match(r"^(\d{4}-\d{2}-\d{2})-", path.name)
+        if named and isinstance(date, str) and ISO_DATE.match(date) and named.group(1) != date:
+            problems.append(f"date {date} differs from the file name's {named.group(1)}")
+        if task and TASK_INDEX.is_file() and task not in known_tasks:
+            problems.append(f"task {task} is not in {TASK_INDEX.relative_to(ROOT).as_posix()}")
+        if fields.get("topics") and not isinstance(fields["topics"], list):
+            problems.append("topics must be a list, e.g. [setup]")
+        if status == "superseded" and not fields.get("superseded_by"):
+            problems.append("status superseded needs superseded_by")
+        for link in ("supersedes", "superseded_by"):
+            target = fields.get(link)
+            if isinstance(target, str) and target and not (path.parent / target).resolve().exists():
+                problems.append(f"{link} {target} does not exist")
+        if kind == "progress" and task:
+            heading = next((line for line in body if line.startswith("# ")), "")
+            if not heading.startswith(f"# {task}"):
+                problems.append(f"first heading must start with '# {task}'")
+        failures.extend(f"{rel}: {p}" for p in problems)
+    return failures
+
+
 def main():
     failures = []
     checked = 0
@@ -148,6 +287,7 @@ def main():
             failures.append(f"AGENTS.md is {size} bytes, limit {AGENTS_MAX_BYTES}: move detailed rules to their owner docs")
 
     failures.extend(status_failures())
+    failures.extend(frontmatter_failures())
 
     if PROFILE.is_file():
         lines = read(PROFILE).splitlines()

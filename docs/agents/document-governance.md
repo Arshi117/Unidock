@@ -19,6 +19,40 @@ Document types, locations and one owner per rule. AGENTS.md links here when a do
 
 This table is the one owner of where each kind of document goes. A new kind (visual rules in `DESIGN.md`, assets, reports) gets a row from the task that first needs it. Folder README.md files give one line each for readers browsing the repo; keep them in step with this table. [docs/README.md](../README.md) is the index of documents by question, each with its status (canonical, historical, local only); update it in the task that creates, moves, supersedes or commits a document.
 
+### Frontmatter
+
+Every decision document (intent, product, architecture, experiment conclusion) and every progress record starts with a frontmatter block, so one search for a task ID or a status finds the documents. The document-authority check enforces it ([validation.md](validation.md)).
+
+```yaml
+---
+type: product
+status: proposed
+date: 2026-12-22
+task: UD-07
+scope: What v1 promises, leaves out and shows on each screen
+topics: [onboarding, offline]
+supersedes: 2026-11-30-product-v1.md
+---
+```
+
+| type | Folder | status |
+|---|---|---|
+| intent | docs/intent | proposed, confirmed, compiled, superseded |
+| product, product-spec | docs/product, its subfolders included (design decisions: product; experience specs: product-spec) | proposed, approved, superseded |
+| architecture | docs/architecture | proposed, accepted, superseded |
+| experiment | docs/architecture/prototype | supports, refutes, inconclusive, not tested (the verdict) |
+| progress | docs/progress, except README.md and current-status.md | in progress, done (as in the task index) |
+
+- Required: `type`, `status`, `date`, `task`, `scope`, `topics`.
+- `date`: the day it was written (a progress record: the day it was completed), as YYYY-MM-DD, the same date as the file name when the name starts with one.
+- `task`: the task that wrote it, exactly as in the task index.
+- `scope`: one line saying what it decides or records. `topics`: at least one short lowercase word.
+- `supersedes`: the document it replaces, if any. `superseded_by`: required once `status` is `superseded`. Both are paths relative to the document's folder.
+- A progress record's first heading is `# <task> · <title as in the task index>`.
+- When a later document changes part of an accepted one without replacing it, the accepted text is not edited and its status stays; add one quoted line right under its frontmatter: `> <task> (<date>): <what changed>; see <link to the document that now holds it>.`
+- Documents written before UD-05 are listed in the check's baseline and keep their old form; the list only shrinks, when one of them is given frontmatter.
+- Add no other required key unless a capable agent would act differently without it (Maintaining agent docs).
+
 ### Public or private
 
 Before committing a file or a change that may be private, ask the owner where it goes; commit nothing of it until they answer.

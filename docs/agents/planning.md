@@ -22,7 +22,7 @@ A task is done only when the owner says so; saying so also approves merging it i
 - Statuses: `in progress` and `done`. Approving a draft, confirming R items, approving a merge or a commit is not sign-off.
 - When the requested work is finished: commit locally, then ask the owner one question with two answers: keep changing, or the task is done. Do not mark it done, merge it or push it before the answer.
 - On "done" (for example "完成", "UD-NN 完成", "done"), in order:
-  1. Set the status to `done` in the task index, the progress record (add an "Owner sign-off" line quoting the owner's words) and current status; commit.
+  1. Set the status to `done` in the task index, the progress record (its frontmatter `status`, plus an "Owner sign-off" line quoting the owner's words) and current status; commit.
   2. If `origin/main` has commits `main` lacks, merge it into `main`. Then merge the task branch into `main`, as a merge commit when it cannot fast-forward.
   3. Run the checks in [validation.md](validation.md) on `main`.
   4. If a remote exists, push `main` to `origin`. Push nothing else.
@@ -51,7 +51,7 @@ A task is done only when the owner says so; saying so also approves merging it i
 
 ## Progress records
 
-Every task ends with a progress record `docs/progress/YYYY-MM-DD-udNN-<short-name>.md` (completion date, kebab-case name). Owner-facing. Sections, in this order:
+Every task ends with a progress record `docs/progress/YYYY-MM-DD-udNN-<short-name>.md` (completion date, kebab-case name). Owner-facing. It starts with the frontmatter and first heading in [document-governance.md](document-governance.md) (Frontmatter); its `status` follows the task index. Sections, in this order:
 
 - What was done — what was done, with links.
 - Problems met — every problem met during the task, even ones solved on the spot. One block each:
