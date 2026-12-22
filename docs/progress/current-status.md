@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-22 (UD-07 in progress)
+Updated: 2026-12-22 (UD-07 done)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -13,7 +13,6 @@ This records only the present, not history: at the end of a task, rewrite the af
 ## Waiting on you
 
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed it may not be reversible.
-- UD-07 (daily-use decisions P-16 to P-22): committed on its branch; say whether it is done.
 
 ## Next steps
 

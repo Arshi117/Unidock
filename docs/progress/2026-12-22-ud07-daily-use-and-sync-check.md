@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-22
 task: UD-07
 scope: Add product decisions P-16 to P-22 and their screen states for daily use, sync checking and problem reports
@@ -8,6 +8,8 @@ topics: [product, sync, deadlines]
 ---
 
 # UD-07 · Product decisions for daily use and sync checks
+
+- Owner sign-off: "都完成" (2026-12-22)
 
 ## What was done
 
