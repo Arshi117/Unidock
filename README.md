@@ -14,10 +14,10 @@ One modern place to read your own university learning content: what is due, what
 
 ## What Unidock never does
 
-- It never posts, submits or changes anything on Moodle, Ed or the exam timetable: read-only.
+- It never posts, submits or answers anything on Moodle or Ed. The only thing it changes there is your own "done" and "read" marks, when you press them.
 - It never asks for, stores or captures your password or MFA code.
-- It never reads social content: Ed threads, private messages, discussion forums or participant lists.
-- It never marks anything read or done for you.
+- It never shows or keeps social content: student threads and replies, chat, private messages, discussion forums or participant lists. Staff announcements are included.
+- It never marks anything read or done just because you opened it.
 
 ## Not affiliated
 

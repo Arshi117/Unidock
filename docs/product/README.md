@@ -1,1 +1,1 @@
-# product — Product decisions P-01…: what the product does and does not do, behavior, acceptance criteria.
+# product — Product decisions P-01…: what the product does and does not do, behavior, acceptance criteria. Visual style in `design-decisions/`, screens and states in `exp-spec/`, style references in `design-explorations/`.

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unidock — visual directions for the Today screen (round 4)</title>
+<style>
+  :root { font-family: -apple-system, "Segoe UI", Roboto, system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9ecf1; color: #1a1a1a; padding: 28px 20px 60px; }
+  .page-head { max-width: 1240px; margin: 0 auto 24px; }
+  .page-head h1 { font-size: 22px; margin: 0 0 6px; }
+  .page-head p { margin: 4px 0; color: #4a5160; font-size: 14px; line-height: 1.5; }
+  .section-title { max-width: 1240px; margin: 34px auto 12px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #4a5160; }
+  .grid { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .tile { background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 14px rgba(20,30,60,.10); display: flex; flex-direction: column; }
+  .tile > .label { padding: 12px 16px; border-bottom: 1px solid #eef0f4; }
+  .tile > .label .n { font-weight: 700; font-size: 14px; }
+  .tile > .label .d { font-size: 12.5px; color: #5b6475; margin-top: 2px; line-height: 1.45; }
+  .tile > .label .ref { font-size: 11.5px; color: #8a93a5; margin-top: 4px; font-style: italic; }
+  .frame { height: 440px; overflow: hidden; position: relative; }
+  .frame > div { height: 100%; overflow: hidden; position: relative; }
+  .mini { font-size: 12px; }
+  .layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .on { position: relative; }
+
+  /* ================= round 4: style only ================= */
+
+  /* 22 Watercolour wash */
+  .d22 { background:#fbf8f1; color:#2b2b38; font-family: Georgia, serif; }
+  .d22 .on { padding:26px 30px; }
+  .d22 h1 { margin:0; font-size:28px; font-weight:400; font-style:italic; }
+  .d22 .sub { font-size:12px; color:#6b6878; margin:2px 0 18px; font-family:"Segoe UI",sans-serif; }
+  .d22 h2 { display:inline-block; position:relative; font-size:11px; letter-spacing:.16em; text-transform:uppercase; margin:6px 0 8px; font-family:"Segoe UI",sans-serif; font-weight:600; padding:3px 10px; }
+  .d22 h2 svg { position:absolute; left:-6px; top:-5px; width:calc(100% + 14px); height:calc(100% + 10px); z-index:-1; }
+  .d22 .r { display:flex; gap:12px; padding:7px 0; font-size:12.5px; font-family:"Segoe UI",sans-serif; border-bottom:1px solid rgba(43,43,56,.10); max-width:420px; }
+  .d22 .r .w { width:70px; flex:none; color:#6b6878; } .d22 .r .w.hot { color:#9b2c3c; font-weight:700; }
+  .d22 .blk { margin-bottom:16px; position:relative; z-index:0; }
+
+  /* 23 Risograph */
+  .d23 { background:#f3eee3; color:#1c2440; font-family: "Helvetica Neue", Arial, sans-serif; }
+  .d23 .grain { opacity:.5; mix-blend-mode:multiply; }
+  .d23 .on { padding:22px 24px; }
+  .d23 h1 { margin:0; font-size:40px; font-weight:800; letter-spacing:-.02em; color:#ff4fa3; text-shadow:3px 2px 0 rgba(0,120,191,.85); mix-blend-mode:multiply; }
+  .d23 .sub { font-size:12px; margin:4px 0 14px; color:#2d3557; }
+  .d23 .card { background-color:#fff7fb; background-image: radial-gradient(rgba(255,79,163,.22) 1px, transparent 1.3px); background-size:6px 6px; border:2px solid #1c2440; padding:10px 12px; margin-bottom:12px; max-width:430px; box-shadow:4px 4px 0 rgba(0,120,191,.55); }
+  .d23 .card.b { background-color:#f3f9ff; background-image: radial-gradient(rgba(0,120,191,.2) 1px, transparent 1.3px); box-shadow:4px 4px 0 rgba(255,79,163,.55); }
+  .d23 h2 { margin:0 0 6px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; }
+  .d23 .r { display:flex; gap:10px; font-size:12.5px; padding:4px 0; border-top:1px solid rgba(28,36,64,.25); }
+  .d23 .r:first-of-type { border-top:none; }
+  .d23 .r .w { width:68px; flex:none; font-weight:700; }
+  .d23 .r .w.hot { background:#1c2440; color:#fff7fb; padding:0 5px; width:auto; margin-right:4px; }
+
+  /* 24 Aurora glass (dark) */
+  .d24 { background:#0a0f1f; color:#e8ecf6; font-family: "Segoe UI", -apple-system, sans-serif; }
+  .d24 .glow { background:
+      radial-gradient(45% 35% at 20% 15%, rgba(56,214,170,.55), transparent 70%),
+      radial-gradient(40% 40% at 85% 25%, rgba(139,92,246,.55), transparent 70%),
+      radial-gradient(50% 35% at 60% 95%, rgba(59,130,246,.40), transparent 70%);
+      filter: blur(18px); }
+  .d24 .on { padding:24px 24px; }
+  .d24 h1 { margin:0; font-size:26px; font-weight:600; letter-spacing:-.01em; }
+  .d24 .sub { font-size:12px; color:#aeb8cf; margin:2px 0 16px; }
+  .d24 .glass { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); backdrop-filter: blur(14px); border-radius:16px; padding:12px 16px; margin-bottom:12px; max-width:420px; }
+  .d24 h2 { margin:0 0 6px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:#b9c3da; font-weight:600; }
+  .d24 .r { display:flex; gap:10px; font-size:12.5px; padding:5px 0; border-top:1px solid rgba(255,255,255,.08); }
+  .d24 .r:first-of-type { border-top:none; }
+  .d24 .r .w { width:68px; flex:none; color:#aeb8cf; } .d24 .r .w.hot { color:#7ef0c8; font-weight:700; }
+
+  /* 25 Art Deco */
+  .d25 { background:#0f3b33; color:#f3ead3; font-family: "Bodoni MT", Didot, Georgia, serif; padding:16px; }
+  .d25 .frm { height:100%; border:1px solid #c9a646; outline:1px solid #c9a646; outline-offset:-6px; padding:20px 26px; position:relative; }
+  .d25 .frm::before, .d25 .frm::after { content:""; position:absolute; width:34px; height:34px; border:1px solid #c9a646; top:12px; }
+  .d25 .frm::before { left:12px; border-right:none; border-bottom:none; } .d25 .frm::after { right:12px; border-left:none; border-bottom:none; }
+  .d25 h1 { text-align:center; margin:4px 0 0; font-size:28px; font-weight:400; letter-spacing:.28em; color:#e6c766; }
+  .d25 .sub { text-align:center; font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:#cdbf9a; margin:4px 0 6px; font-family:"Segoe UI",sans-serif; }
+  .d25 .rule { display:flex; align-items:center; gap:8px; justify-content:center; margin:8px 0 12px; }
+  .d25 .rule i { height:1px; width:70px; background:#c9a646; } .d25 .rule b { width:7px; height:7px; background:#c9a646; transform:rotate(45deg); }
+  .d25 h2 { font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:#e6c766; margin:10px 0 4px; font-weight:400; font-family:"Segoe UI",sans-serif; }
+  .d25 .r { display:flex; gap:12px; font-size:12.5px; padding:5px 0; border-bottom:1px solid rgba(201,166,70,.35); font-family:"Segoe UI",sans-serif; }
+  .d25 .r .w { width:70px; flex:none; color:#cdbf9a; } .d25 .r .w.hot { color:#f0d77e; font-weight:700; }
+
+  /* 26 Soft clay */
+  .d26 { background:#e8ebf1; color:#2d3446; font-family: "Segoe UI", -apple-system, sans-serif; padding:20px 22px; }
+  .d26 h1 { margin:0; font-size:24px; font-weight:700; }
+  .d26 .sub { font-size:12px; color:#5d6579; margin:2px 0 16px; }
+  .d26 .clay { background:#e8ebf1; border-radius:20px; padding:12px 16px; margin-bottom:14px; box-shadow: 8px 8px 16px #c8ccd6, -8px -8px 16px #ffffff; }
+  .d26 h2 { margin:0 0 6px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#5d6579; display:flex; }
+  .d26 h2 .c { margin-left:auto; background:#e8ebf1; border-radius:20px; padding:0 9px; box-shadow: inset 2px 2px 4px #c8ccd6, inset -2px -2px 4px #fff; color:#2d3446; letter-spacing:0; }
+  .d26 .r { display:flex; gap:10px; align-items:center; font-size:12.5px; padding:6px 0; }
+  .d26 .r .w { width:74px; flex:none; text-align:center; font-size:11px; border-radius:12px; padding:2px 0; box-shadow: inset 2px 2px 4px #c8ccd6, inset -2px -2px 4px #fff; color:#4a5268; }
+  .d26 .r .w.hot { color:#a3243a; font-weight:700; }
+
+  /* 27 Gallery caption */
+  .d27 { background:#fafaf7; color:#1d1d1b; font-family: "Helvetica Neue", Arial, sans-serif; padding:30px 34px; }
+  .d27 .top { display:flex; justify-content:space-between; font-size:11px; color:#6d6d68; border-bottom:1px solid #1d1d1b; padding-bottom:8px; margin-bottom:22px; }
+  .d27 .cap { display:grid; grid-template-columns:28px 1fr auto; column-gap:12px; margin-bottom:16px; }
+  .d27 .cap .no { font-size:11px; color:#6d6d68; padding-top:2px; }
+  .d27 .cap b { font-size:13px; display:block; } .d27 .cap i { font-family: Georgia, serif; font-size:13px; display:block; }
+  .d27 .cap span { font-size:11px; color:#6d6d68; display:block; margin-top:2px; }
+  .d27 .cap .w { font-size:11px; text-align:right; } .d27 .cap .w.hot { font-weight:700; }
+  .d27 h2 { font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:#6d6d68; margin:0 0 12px; font-weight:400; }
+
+  /* ================= kept ================= */
+
+  /* 16 Monet — water lilies, soft light */
+  .d16 { background:#9fbfb0; color:#24332d; font-family: Georgia, serif; }
+  .d16 .wash { background:
+      radial-gradient(40% 30% at 18% 22%, #d9c8e8 0%, transparent 70%),
+      radial-gradient(35% 28% at 80% 18%, #f3cfc8 0%, transparent 70%),
+      radial-gradient(45% 35% at 70% 75%, #8fb6cf 0%, transparent 70%),
+      radial-gradient(40% 30% at 20% 80%, #b9d6a3 0%, transparent 70%),
+      radial-gradient(30% 25% at 50% 50%, #e9e3c4 0%, transparent 70%),
+      #a9c6b7; filter: blur(6px); transform: scale(1.06); }
+  .d16 .pad { position:absolute; border-radius:50%; background:#6f9a6a; opacity:.55; filter: blur(1px); }
+  .d16 .pad::after { content:""; position:absolute; width:8px; height:8px; border-radius:50%; background:#f3b9c9; top:30%; left:40%; box-shadow: 0 0 6px #fff; }
+  .d16 .on { padding:24px 26px; }
+  .d16 h1 { margin:0; font-size:26px; font-style:italic; font-weight:400; color:#1f2d28; }
+  .d16 .sub { font-size:12px; color:#2f3f39; margin:2px 0 16px; }
+  .d16 .glass { background:rgba(255,255,255,.72); backdrop-filter: blur(8px); border-radius:16px; padding:12px 16px; margin-bottom:12px; box-shadow:0 4px 18px rgba(40,70,60,.12); }
+  .d16 .glass h2 { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:#4a5f57; margin:0 0 6px; font-family:"Segoe UI",sans-serif; font-weight:600; }
+  .d16 .r { display:flex; gap:10px; font-size:12.5px; padding:5px 0; font-family:"Segoe UI",sans-serif; }
+  .d16 .r .w { width:62px; flex:none; color:#3d554c; } .d16 .r .w.hot { color:#8a2f3f; font-weight:700; }
+
+  /* 19 Matisse — paper cut-outs */
+  .d19 { background:#f6f1e7; color:#141414; font-family: Georgia, serif; }
+  .d19 .cut { position:absolute; }
+  .d19 .c1 { width:170px; height:150px; right:-30px; top:-24px; background:#2346b8; border-radius: 62% 38% 55% 45% / 48% 62% 38% 52%; }
+  .d19 .c2 { width:120px; height:190px; left:-40px; bottom:-40px; background:#f06449;
+      clip-path: polygon(50% 0, 62% 18%, 85% 10%, 74% 34%, 100% 42%, 76% 55%, 92% 78%, 64% 72%, 55% 100%, 44% 74%, 14% 86%, 28% 60%, 0 48%, 26% 38%, 10% 14%, 38% 22%); }
+  .d19 .c3 { width:70px; height:70px; right:40px; bottom:30px; background:#2a9d6f; border-radius: 40% 60% 35% 65% / 55% 40% 60% 45%; }
+  .d19 .on { padding:24px 30px 0 34px; max-width:400px; }
+  .d19 h1 { margin:0; font-size:34px; color:#2346b8; font-style:italic; letter-spacing:-.01em; }
+  .d19 .sub { font-size:12px; color:#555; margin:2px 0 16px; font-family:"Segoe UI",sans-serif; }
+  .d19 h2 { font-size:11px; letter-spacing:.14em; text-transform:uppercase; margin:14px 0 6px; font-family:"Segoe UI",sans-serif; color:#b23b22; }
+  .d19 .r { background:#fff; border-radius:10px 22px 10px 22px; padding:8px 12px; margin-bottom:7px; font-family:"Segoe UI",sans-serif; font-size:12.5px; box-shadow:0 1px 0 rgba(0,0,0,.06); }
+  .d19 .r .w { font-weight:700; color:#2346b8; margin-right:8px; }
+
+  /* 10 Swiss (Müller-Brockmann) */
+  .d10 { background:#f7f6f2; color:#111; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; padding:22px 24px; display:grid; grid-template-columns: 1fr 2fr; column-gap:22px; }
+  .d10 .date { font-size:96px; font-weight:700; line-height:.8; letter-spacing:-.05em; color:#d0021b; }
+  .d10 .dl { font-size:12px; margin-top:12px; line-height:1.35; font-weight:700; }
+  .d10 .dl span { font-weight:400; display:block; color:#555; }
+  .d10 h2 { font-size:11px; font-weight:700; margin:0 0 8px; letter-spacing:.02em; }
+  .d10 .r { display:grid; grid-template-columns:62px 1fr; border-top:2px solid #111; padding:7px 0 10px; font-size:12.5px; }
+  .d10 .r .when { font-weight:700; } .d10 .r .when.hot { color:#b00018; }
+  .d10 .r span { display:block; color:#555; font-size:11.5px; margin-top:2px; }
+  .d10 .gap { height:14px; }
+
+  /* 11 Braun (Dieter Rams) */
+  .d11 { background:#e9e7e1; color:#2a2a28; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; padding:18px; }
+  .d11 .panel { background:#f6f5f1; border-radius:14px; padding:14px 16px; margin-bottom:12px; box-shadow: inset 0 0 0 1px #d8d5cc; }
+  .d11 .hd { display:flex; align-items:center; gap:8px; font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:#6b6a64; margin-bottom:8px; }
+  .d11 .dot { width:9px; height:9px; border-radius:50%; background:#e8590c; }
+  .d11 .hd .cnt { margin-left:auto; font-variant-numeric: tabular-nums; color:#2a2a28; font-weight:700; letter-spacing:0; font-size:12px; }
+  .d11 .row { display:flex; align-items:baseline; gap:10px; padding:7px 0; border-top:1px solid #e1ded6; font-size:12.5px; }
+  .d11 .row:first-of-type { border-top:none; }
+  .d11 .row .k { width:58px; flex:none; font-size:11px; color:#6b6a64; font-variant-numeric: tabular-nums; }
+  .d11 .row .k.hot { color:#b23f00; font-weight:700; }
+  .d11 .row .u { margin-left:auto; font-size:10.5px; border:1px solid #c9c5ba; border-radius:20px; padding:1px 8px; color:#555; }
+
+  /* 1 Calm minimal */
+  .d1 { background:#fcfcfa; color:#232323; padding:26px 28px; font-family: Georgia, "Times New Roman", serif; }
+  .d1 h2 { font-size:15px; font-weight:400; letter-spacing:.12em; text-transform:uppercase; color:#8a8370; margin:0 0 18px; }
+  .d1 .row { padding:12px 0; border-bottom:1px solid #ece7db; }
+  .d1 .row b { font-family:-apple-system,"Segoe UI",sans-serif; font-size:13px; }
+  .d1 .row span { display:block; color:#7a7360; font-size:12px; margin-top:3px; }
+  .d1 .sec { margin-top:22px; }
+
+  /* 2 Dense dashboard */
+  .d2 { background:#fbfcfe; padding:14px 16px; }
+  .d2 h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#64748b; margin:0 0 6px; border-bottom:2px solid #e2e8f0; padding-bottom:4px; }
+  .d2 table { width:100%; border-collapse:collapse; font-size:11.5px; }
+  .d2 td { padding:4px 6px; border-bottom:1px solid #eef2f7; }
+  .d2 .tag { font-size:10px; padding:1px 6px; border-radius:3px; background:#eef2f7; color:#475569; }
+  .d2 .due { color:#b42318; font-weight:600; }
+  .d2 .grp { margin-bottom:12px; }
+
+  /* 4 Timeline */
+  .d4 { background:#fff; padding:20px 22px; }
+  .d4 h2 { font-size:12px; color:#64748b; margin:0 0 14px; font-weight:700; }
+  .d4 .tl { position:relative; padding-left:20px; }
+  .d4 .tl::before { content:""; position:absolute; left:5px; top:4px; bottom:4px; width:2px; background:#e2e8f0; }
+  .d4 .ev { position:relative; margin-bottom:16px; }
+  .d4 .ev::before { content:""; position:absolute; left:-18px; top:3px; width:9px; height:9px; border-radius:50%; background:#2563eb; box-shadow:0 0 0 3px #dbe6fb; }
+  .d4 .ev .t { font-size:11px; color:#64748b; } .d4 .ev b { font-size:13px; display:block; margin:1px 0; } .d4 .ev span{font-size:11.5px;color:#64748b;}
+</style>
+</head>
+<body>
+<div class="page-head">
+  <h1>Unidock — "Today" screen, round 4</h1>
+  <p><b>Chosen 2026-12-17: 26 · Soft clay</b>, plus Apple-style glass and the timeline from 4 (product doc P-11, style only). This page is kept as the record of the options.</p>
+  <p>Removed 9, 15, 17, 18, 20, 21. Kept 16, 19, 10, 11, 1, 2, 4. Added 22–27: each is a <b>style</b> (texture, colour, type, surface feel) applied to the interface itself, with no painted pictures or motifs.</p>
+  <p>Same real content everywhere; status is always written in words.</p>
+  <p>回我编号，或混搭，例如"22 的质感 + 11 的面板"。</p>
+</div>
+
+<div class="section-title">New · style only</div>
+<div class="grid">
+
+  <!-- 22 -->
+  <div class="tile"><div class="label"><div class="n">22 · Watercolour</div><div class="d">Warm paper; section labels sit on soft, uneven washes of colour with bleeding edges. Hand-made, gentle, quiet.</div><div class="ref">Style: watercolour wash</div></div>
+  <div class="frame"><div class="d22 mini">
+    <svg width="0" height="0" style="position:absolute"><filter id="wc"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="5"/><feDisplacementMap in="SourceGraphic" scale="12"/><feGaussianBlur stdDeviation="1.6"/></filter></svg>
+    <div class="on">
+      <h1>Today</h1><div class="sub">Wednesday 17 December · updated 2 min ago</div>
+      <div class="blk"><h2><svg viewBox="0 0 100 30" preserveAspectRatio="none"><rect x="4" y="4" width="92" height="22" rx="10" fill="#e9a6a6" opacity=".55" filter="url(#wc)"/></svg>Due soon</h2>
+        <div class="r"><span class="w hot">Tomorrow</span><span><b>ABC1001</b> Assignment 3</span></div>
+        <div class="r"><span class="w">Thu</span><span><b>ABC1002</b> Exercise 8</span></div>
+        <div class="r"><span class="w">Fri</span><span><b>ABC1003</b> Prac submission</span></div></div>
+      <div class="blk"><h2><svg viewBox="0 0 100 30" preserveAspectRatio="none"><rect x="4" y="4" width="92" height="22" rx="10" fill="#9cc3d8" opacity=".6" filter="url(#wc)"/></svg>6 unread</h2>
+        <div class="r"><span class="w">2h</span><span><b>ABC1001</b> Exam consultation times</span></div>
+        <div class="r"><span class="w">5h</span><span><b>ABC1003</b> Week 12 recording up</span></div></div>
+      <div class="blk"><h2><svg viewBox="0 0 100 30" preserveAspectRatio="none"><rect x="4" y="4" width="92" height="22" rx="10" fill="#b8d3a6" opacity=".6" filter="url(#wc)"/></svg>New materials</h2>
+        <div class="r"><span class="w">Today</span><span><b>ABC1001</b> Lecture 23 slides.pdf</span></div></div>
+    </div>
+  </div></div></div>
+
+  <!-- 23 -->
+  <div class="tile"><div class="label"><div class="n">23 · Risograph</div><div class="d">Grainy paper, two soft inks (pink and blue) slightly off-register, halftone dots in the cards. Like an indie print zine.</div><div class="ref">Style: risograph print</div></div>
+  <div class="frame"><div class="d23 mini">
+    <svg class="layer grain" aria-hidden="true"><filter id="rg"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 0.2  0 0 0 0 0.2  0 0 0 0 0.3  0 0 0 0.45 0"/></filter><rect width="100%" height="100%" filter="url(#rg)"/></svg>
+    <div class="on">
+      <h1>Today</h1><div class="sub">Wednesday 17 December · updated 2 min ago</div>
+      <div class="card"><h2>Due soon</h2>
+        <div class="r"><span class="w hot">Tomorrow</span><span><b>ABC1001</b> Assignment 3</span></div>
+        <div class="r"><span class="w">Thu</span><span><b>ABC1002</b> Exercise 8</span></div>
+        <div class="r"><span class="w">Fri</span><span><b>ABC1003</b> Prac submission</span></div></div>
+      <div class="card b"><h2>6 unread</h2>
+        <div class="r"><span class="w">2h</span><span><b>ABC1001</b> Exam consultation times</span></div>
+        <div class="r"><span class="w">5h</span><span><b>ABC1003</b> Week 12 recording up</span></div></div>
+    </div>
+  </div></div></div>
+
+  <!-- 24 -->
+  <div class="tile"><div class="label"><div class="n">24 · Aurora glass</div><div class="d">Deep night background with slow green-violet light; frosted-glass panels with thin bright edges. Modern, calm, good at night.</div><div class="ref">Style: glassmorphism with aurora light</div></div>
+  <div class="frame"><div class="d24 mini">
+    <div class="layer glow"></div>
+    <div class="on">
+      <h1>Today</h1><div class="sub">Wednesday 17 December · updated 2 min ago</div>
+      <div class="glass"><h2>Due soon</h2>
+        <div class="r"><span class="w hot">Tomorrow</span><span><b>ABC1001</b> Assignment 3</span></div>
+        <div class="r"><span class="w">Thu</span><span><b>ABC1002</b> Exercise 8</span></div>
+        <div class="r"><span class="w">Fri</span><span><b>ABC1003</b> Prac submission</span></div></div>
+      <div class="glass"><h2>6 unread</h2>
+        <div class="r"><span class="w">2h</span><span><b>ABC1001</b> Exam consultation times</span></div>
+        <div class="r"><span class="w">5h</span><span><b>ABC1003</b> Week 12 recording up</span></div></div>
+    </div>
+  </div></div></div>
+
+  <!-- 25 -->
+  <div class="tile"><div class="label"><div class="n">25 · Art Deco</div><div class="d">Deep emerald, fine gold double lines, centred spaced-out serif title, diamond divider. Elegant, a little luxurious.</div><div class="ref">Style: Art Deco</div></div>
+  <div class="frame"><div class="d25 mini"><div class="frm">
+    <h1>TODAY</h1><div class="sub">Wednesday 17 December · updated 2 min ago</div>
+    <div class="rule"><i></i><b></b><i></i></div>
+    <h2>Due soon</h2>
+    <div class="r"><span class="w hot">Tomorrow</span><span>ABC1001 · Assignment 3</span></div>
+    <div class="r"><span class="w">Thu</span><span>ABC1002 · Exercise 8</span></div>
+    <div class="r"><span class="w">Fri</span><span>ABC1003 · Prac submission</span></div>
+    <h2>Six unread</h2>
+    <div class="r"><span class="w">2h</span><span>ABC1001 · Exam consultation times</span></div>
+    <div class="r"><span class="w">5h</span><span>ABC1003 · Week 12 recording up</span></div>
+  </div></div></div></div>
+
+  <!-- 26 -->
+  <div class="tile"><div class="label"><div class="n">26 · Soft clay</div><div class="d">Everything is one soft grey material; panels rise out of it, labels press into it. Tactile, quiet, very clean.</div><div class="ref">Style: soft UI (neumorphism)</div></div>
+  <div class="frame"><div class="d26 mini">
+    <h1>Today</h1><div class="sub">Wednesday 17 December · updated 2 min ago</div>
+    <div class="clay"><h2>Due soon<span class="c">3</span></h2>
+      <div class="r"><span class="w hot">Tomorrow</span><span><b>ABC1001</b> Assignment 3</span></div>
+      <div class="r"><span class="w">Thu</span><span><b>ABC1002</b> Exercise 8</span></div>
+      <div class="r"><span class="w">Fri</span><span><b>ABC1003</b> Prac submission</span></div></div>
+    <div class="clay"><h2>Unread<span class="c">6</span></h2>
+      <div class="r"><span class="w">2h</span><span><b>ABC1001</b> Exam consultation times</span></div>
+      <div class="r"><span class="w">5h</span><span><b>ABC1003</b> Week 12 recording up</span></div></div>
+  </div></div></div>
+
+  <!-- 27 -->
+  <div class="tile"><div class="label"><div class="n">27 · Gallery caption</div><div class="d">Each item set like a museum wall label: number, unit in bold, title in italic serif, details small. Lots of white wall. Cultured, unhurried.</div><div class="ref">Style: museum / gallery labels</div></div>
+  <div class="frame"><div class="d27 mini">
+    <div class="top"><span>Today · Wednesday 17 December</span><span>updated 2 min ago</span></div>
+    <h2>Due soon</h2>
+    <div class="cap"><span class="no">01</span><div><b>ABC1001</b><i>Assignment 3</i><span>Moodle · assignment</span></div><span class="w hot">Tomorrow<br>11:55pm</span></div>
+    <div class="cap"><span class="no">02</span><div><b>ABC1002</b><i>Exercise 8</i><span>Ed · quiz</span></div><span class="w">Thu</span></div>
+    <h2 style="margin-top:20px">New · 6 unread</h2>
+    <div class="cap"><span class="no">03</span><div><b>ABC1001</b><i>Exam consultation times</i><span>Announcement</span></div><span class="w">2h</span></div>
+    <div class="cap"><span class="no">04</span><div><b>ABC1003</b><i>Week 12 recording</i><span>Announcement</span></div><span class="w">5h</span></div>
+  </div></div></div>
+
+</div>
+
+<div class="section-title">Kept</div>
+<div class="grid">
+
+  <!-- 16 -->
+  <div class="tile"><div class="label"><div class="n">16 · Water lilies</div><div class="d">Blurred pond of lilac, rose, sage and sky-blue light with floating lily pads; frosted-glass panels on top. Soft, dreamy, calm.</div><div class="ref">Inspired by Claude Monet (Impressionism)</div></div>
+  <div class="frame"><div class="d16 mini">
+    <div class="layer wash"></div>
+    <i class="pad" style="width:70px;height:34px;left:62%;top:6%"></i>
+    <i class="pad" style="width:52px;height:24px;left:80%;top:40%"></i>
+    <i class="pad" style="width:90px;height:40px;left:68%;top:80%"></i>
+    <i class="pad" style="width:46px;height:22px;left:6%;top:90%"></i>
+    <div class="on">
+      <h1>Good afternoon</h1><div class="sub">Wednesday 17 December · updated 2 min ago</div>
+      <div class="glass" style="max-width:360px"><h2>Due soon</h2>
+        <div class="r"><span class="w hot">Tomorrow</span><span><b>ABC1001</b> Assignment 3</span></div>
+        <div class="r"><span class="w">Thu</span><span><b>ABC1002</b> Exercise 8</span></div>
+        <div class="r"><span class="w">Fri</span><span><b>ABC1003</b> Prac submission</span></div></div>
+      <div class="glass" style="max-width:360px"><h2>Unread · 6</h2>
+        <div class="r"><span class="w">2h</span><span><b>ABC1001</b> Exam consultation times</span></div>
+        <div class="r"><span class="w">5h</span><span><b>ABC1003</b> Week 12 recording up</span></div></div>
+    </div>
+  </div></div></div>
+
+  <!-- 19 -->
+  <div class="tile"><div class="label"><div class="n">19 · Cut-outs</div><div class="d">Warm paper with hand-cut shapes in cobalt, coral and green at the edges; soft leaf-shaped cards. Joyful but quiet.</div><div class="ref">Inspired by Henri Matisse's paper cut-outs</div></div>
+  <div class="frame"><div class="d19 mini">
+    <i class="cut c1"></i><i class="cut c2"></i><i class="cut c3"></i>
+    <div class="on">
+      <h1>Today</h1><div class="sub">Wednesday 17 December · updated 2 min ago</div>
+      <h2>Due soon</h2>
+      <div class="r"><span class="w">Tomorrow</span>ABC1001 · Assignment 3</div>
+      <div class="r"><span class="w">Thu</span>ABC1002 · Exercise 8</div>
+      <h2>New · 6 unread</h2>
+      <div class="r"><span class="w">2h</span>ABC1001 · Exam consultation times</div>
+      <div class="r"><span class="w">5h</span>ABC1003 · Week 12 recording up</div>
+    </div>
+  </div></div></div>
+
+  <!-- 10 -->
+  <div class="tile"><div class="label"><div class="n">10 · Swiss grid</div><div class="d">Asymmetric grid, huge date numeral, Helvetica flush left, thick rules, one red. Order and clarity.</div><div class="ref">Inspired by Josef Müller-Brockmann / International Typographic Style</div></div>
+  <div class="frame"><div class="d10 mini">
+    <div><div class="date">17</div><div class="dl">December<span>Wednesday</span></div><div class="dl" style="margin-top:22px">2 due<span>this week</span></div><div class="dl">6 unread<span>announcements</span></div></div>
+    <div>
+      <h2>Due soon</h2>
+      <div class="r"><div class="when hot">Tmrw</div><div>ABC1001 Assignment 3<span>11:55pm · Moodle</span></div></div>
+      <div class="r"><div class="when">Thu</div><div>ABC1002 Exercise 8<span>Quiz · Ed</span></div></div>
+      <div class="r"><div class="when">Fri</div><div>ABC1003 Prac submission<span>Moodle</span></div></div>
+      <div class="gap"></div>
+      <h2>Announcements</h2>
+      <div class="r"><div class="when">2h</div><div>ABC1001<span>Exam consultation times posted</span></div></div>
+      <div class="r"><div class="when">5h</div><div>ABC1003<span>Week 12 recording is up</span></div></div>
+    </div>
+  </div></div></div>
+
+  <!-- 11 -->
+  <div class="tile"><div class="label"><div class="n">11 · Quiet instrument</div><div class="d">Warm greys, rounded panels like a device face, tabular numbers, one orange dot. "Less, but better."</div><div class="ref">Inspired by Dieter Rams / Braun</div></div>
+  <div class="frame"><div class="d11 mini">
+    <div class="panel"><div class="hd"><i class="dot"></i>Due soon<span class="cnt">3</span></div>
+      <div class="row"><span class="k hot">Tmrw</span>Assignment 3<span class="u">ABC1001</span></div>
+      <div class="row"><span class="k">Thu</span>Exercise 8<span class="u">ABC1002</span></div>
+      <div class="row"><span class="k">Fri</span>Prac submission<span class="u">ABC1003</span></div></div>
+    <div class="panel"><div class="hd">Unread<span class="cnt">6</span></div>
+      <div class="row"><span class="k">2h</span>Exam consultation times<span class="u">ABC1001</span></div>
+      <div class="row"><span class="k">5h</span>Week 12 recording up<span class="u">ABC1003</span></div></div>
+    <div class="panel"><div class="hd">New materials<span class="cnt">4</span></div>
+      <div class="row"><span class="k">Today</span>Lecture 23 slides.pdf<span class="u">ABC1001</span></div></div>
+  </div></div></div>
+
+  <!-- 1 -->
+  <div class="tile"><div class="label"><div class="n">1 · Calm minimal</div><div class="d">Serif headings, lots of air, quiet lines. Feels like a well-set page.</div></div>
+  <div class="frame"><div class="d1 mini">
+    <h2>Due soon</h2>
+    <div class="row"><b>ABC1001 · Assignment 3</b><span>Tomorrow, 11:55pm</span></div>
+    <div class="row"><b>ABC1002 · Exercise 8</b><span>Thu · in 3 days</span></div>
+    <div class="sec"><h2>New announcements</h2>
+    <div class="row"><b>ABC1001</b><span>Exam consultation times posted</span></div>
+    <div class="row"><b>ABC1003</b><span>Week 12 lecture recording is up</span></div></div>
+  </div></div></div>
+
+  <!-- 2 -->
+  <div class="tile"><div class="label"><div class="n">2 · Dense dashboard</div><div class="d">Compact rows and tags, maximum info per glance. For power users.</div></div>
+  <div class="frame"><div class="d2 mini">
+    <div class="grp"><h2>Due · next 7 days</h2><table>
+      <tr><td class="due">Tmrw</td><td><b>ABC1001</b></td><td>Assignment 3</td><td><span class="tag">assign</span></td></tr>
+      <tr><td class="due">Thu</td><td><b>ABC1002</b></td><td>Exercise 8</td><td><span class="tag">quiz</span></td></tr>
+      <tr><td>Fri</td><td><b>ABC1003</b></td><td>Prac submission</td><td><span class="tag">assign</span></td></tr>
+      <tr><td>Mon</td><td><b>ABC1001</b></td><td>Quiz 10</td><td><span class="tag">quiz</span></td></tr></table></div>
+    <div class="grp"><h2>Unread announcements · 6</h2><table>
+      <tr><td><b>ABC1001</b></td><td>Exam consultation times</td><td>2h</td></tr>
+      <tr><td><b>ABC1003</b></td><td>Wk12 recording up</td><td>5h</td></tr>
+      <tr><td><b>ABC1002</b></td><td>Marks released</td><td>1d</td></tr></table></div>
+    <div class="grp"><h2>New materials · 4</h2><table>
+      <tr><td><b>ABC1001</b></td><td>Lecture 23 slides.pdf</td><td>new</td></tr>
+      <tr><td><b>ABC1003</b></td><td>Ed lesson: Recursion</td><td>new</td></tr></table></div>
+  </div></div></div>
+
+  <!-- 4 -->
+  <div class="tile"><div class="label"><div class="n">4 · Timeline</div><div class="d">Everything on one vertical thread by time. Strong sense of "what's next".</div></div>
+  <div class="frame"><div class="d4 mini">
+    <h2>Your next few days</h2>
+    <div class="tl">
+      <div class="ev"><div class="t">Tomorrow 11:55pm</div><b>ABC1001 Assignment 3 due</b><span>Submit on Moodle</span></div>
+      <div class="ev"><div class="t">Today</div><b>ABC1001 announcement</b><span>Exam consultation times posted</span></div>
+      <div class="ev"><div class="t">Thursday</div><b>ABC1002 Exercise 8 due</b><span>Quiz on Ed</span></div>
+      <div class="ev"><div class="t">This week</div><b>ABC1003 lecture recording up</b><span>Week 12</span></div>
+    </div>
+  </div></div></div>
+
+</div>
+</body>
+</html>

@@ -5,9 +5,11 @@ Usage:
     python3 scripts/check_repo_hygiene.py
 
 Scans what is committed or about to be: tracked files plus staged new files
-(`git ls-files --cached`). Local files not yet added are skipped, so an
-owner's uncommitted draft does not fail the check; stage a file (`git add`)
-and run the check before committing it. Fails when any scanned file
+(`git ls-files --cached`); stage a file (`git add`) and run the check before
+committing it. Fails when a file under docs/ is neither tracked, staged nor
+git-ignored: drafts live outside the repo until approved
+(docs/agents/document-governance.md, Draft review), so such a file is a
+document someone forgot to commit or to ask about. Fails when any scanned file
   - has a forbidden type (secrets, keys, logs, archives, browser captures);
   - contains a personal machine path, a private email address, or a token;
   - has a relative Markdown link that does not resolve, or that points at a
@@ -88,8 +90,14 @@ def check_links(name, text, hits):
             hits.append(f"{name}: link to a git-ignored file {target}")
 
 
+def uncommitted_docs():
+    names = git("ls-files", "-z", "--others", "--exclude-standard", "--", "docs").split("\0")
+    return sorted(n for n in names if n)
+
+
 def main():
-    hits = []
+    hits = [f"{name}: in docs/ but not committed or staged; commit it, or ask the owner and list it under Waiting on you"
+            for name in uncommitted_docs()]
     names = files_to_commit()
     for name in names:
         path = ROOT / name

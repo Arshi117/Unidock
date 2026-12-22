@@ -74,7 +74,8 @@ FRONTMATTER_STATUSES = {
 }
 FRONTMATTER_REQUIRED = ["type", "status", "date", "task", "scope", "topics"]
 FRONTMATTER_SKIP_NAMES = {"README.md", "current-status.md"}
-# Repo-relative paths of documents written before this check existed. Only ever remove entries.
+# Repo-relative paths of documents written before this check existed. They are not backfilled;
+# never add a new document here. An entry follows its file when renamed and goes when it is removed.
 FRONTMATTER_BASELINE = {
     # On main when UD-05 was claimed.
     "docs/progress/2026-12-17-ud01-project-init.md",

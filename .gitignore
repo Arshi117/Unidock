@@ -43,5 +43,7 @@ tmp/
 # Task worktrees made by scripts/task_id.py and the Claude app
 .claude/worktrees/
 
-# Throwaway experiment code; only the conclusion goes into docs/
-prototype/
+# Throwaway experiment code at the repo root only; probe conclusions in
+# docs/architecture/prototype/ are committed. The leading slash keeps it from
+# matching that folder too.
+/prototype/

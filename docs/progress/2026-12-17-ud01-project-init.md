@@ -12,7 +12,7 @@
 
 ## Problems met
 
-- The rendered `.gitignore` rule `prototype/` ignores both the root experiment-code folder and `docs/architecture/prototype/`, where probe conclusions live. Owner, 2026-12-18: "都忽略". So the probe doc `docs/architecture/prototype/2026-12-17-lms-access.md` stays local only: no history, no GitHub copy, and links to it from other docs will not open on GitHub.
+- The rendered `.gitignore` rule `prototype/` ignores both the root experiment-code folder and `docs/architecture/prototype/`, where probe conclusions live. Owner, 2026-12-18: "都忽略". So the probe doc `docs/architecture/prototype/2026-12-17-lms-access.md` stays local only: no history, no GitHub copy, and links to it from other docs will not open on GitHub. Reversed in UD-04: the rule became `/prototype/` (root only) and the probe doc is committed.
 
 ## Evidence / checks
 

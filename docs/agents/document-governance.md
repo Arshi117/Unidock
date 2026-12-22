@@ -10,14 +10,18 @@ Document types, locations and one owner per rule. AGENTS.md links here when a do
 | Agent reference docs | `docs/agents/` | kebab-case `.md` |
 | Intent (confirmed understanding, R-items) | `docs/intent/` | `YYYY-MM-DD-intent-vN.md`; a new version supersedes the old one and keeps its R-IDs |
 | Product decisions (P-items) | `docs/product/` | `YYYY-MM-DD-product-vN.md`; a new version supersedes the old one and keeps its P-IDs |
-| Architecture decisions | `docs/architecture/` | `YYYY-MM-DD-architecture-vN.md`; decisions carry stable IDs A-01, A-02, …, and each says why it was chosen, what was rejected and when to revisit it; a new version supersedes the old one and keeps its A-IDs |
-| Experiment (prototype) conclusions | a `prototype` folder in `docs/architecture/`, made by the first experiment | `YYYY-MM-DD-<question>.md`; the experiment code stays in a `prototype` folder at the repo root, which git ignores |
+| Design decisions (visual style) | `docs/product/design-decisions/` | `YYYY-MM-DD-<topic>.md`; keeps the P-ID of the product decision it spells out |
+| Experience specs (screens S-, actions A-, flows F-, states G-) | `docs/product/exp-spec/` | `YYYY-MM-DD-vN-screens.md`; a new version supersedes the old one and keeps its IDs |
+| Architecture decisions | `docs/architecture/` | `YYYY-MM-DD-architecture-vN.md`; decisions carry stable IDs D-01, D-02, … (A- is taken by actions in the product docs), and each says why it was chosen, what was rejected and when to revisit it; a new version supersedes the old one and keeps its D-IDs |
+| Experiment (prototype) conclusions | `docs/architecture/prototype/`, made by the first experiment; committed like any other doc | `YYYY-MM-DD-<question>.md`; the experiment code stays in a `prototype` folder at the repo root, which git ignores with the rule /prototype/ (the leading slash keeps it off `docs/architecture/prototype/`) |
 | Task plans and the task register | `docs/plans/`; register is `docs/plans/task-index.md` | fixed register |
 | Evidence | `docs/evidence/` | not set yet |
 | Progress records and current status | `docs/progress/` | `YYYY-MM-DD-udNN-<short-name>.md`; `current-status.md` |
-| Research (market and user research) | `docs/research/` | `YYYY-MM-DD-<name>.md`; findings without names or places only |
+| Research (market and user research, terms and law) | `docs/research/` | `YYYY-MM-DD-<name>.md`; findings without names or places only |
 
-This table is the one owner of where each kind of document goes. A new kind (visual rules in `DESIGN.md`, assets, reports) gets a row from the task that first needs it. Folder README.md files give one line each for readers browsing the repo; keep them in step with this table. [docs/README.md](../README.md) is the index of documents by question, each with its status (canonical, historical, local only); update it in the task that creates, moves, supersedes or commits a document.
+This table is the one owner of where each kind of document goes. A new kind (visual rules in `DESIGN.md`, assets, reports) gets a row from the task that first needs it. Folder README.md files give one line each for readers browsing the repo; keep them in step with this table. [docs/README.md](../README.md) is the index of documents by question, each with its status (canonical, historical, reference); update it in the task that creates, moves, supersedes or commits a document.
+
+A decision document (intent, product, architecture) carries an experiment's verdict and a link to its conclusion doc, never the experiment's raw numbers or data from the owner's own accounts; those stay in the conclusion doc. Test data in a decision document is described, not copied from a real account.
 
 ### Frontmatter
 
@@ -50,14 +54,14 @@ supersedes: 2026-11-30-product-v1.md
 - `supersedes`: the document it replaces, if any. `superseded_by`: required once `status` is `superseded`. Both are paths relative to the document's folder.
 - A progress record's first heading is `# <task> · <title as in the task index>`.
 - When a later document changes part of an accepted one without replacing it, the accepted text is not edited and its status stays; add one quoted line right under its frontmatter: `> <task> (<date>): <what changed>; see <link to the document that now holds it>.`
-- Documents written before UD-05 are listed in the check's baseline and keep their old form; the list only shrinks, when one of them is given frontmatter.
+- Documents written before UD-05 are listed in the check's baseline and keep their old form: a finished document is not edited only to add frontmatter (owner, 2026-12-22). Never add a new document to the list; an entry follows its file when it is renamed and goes when it is removed.
 - Add no other required key unless a capable agent would act differently without it (Maintaining agent docs).
 
 ### Public or private
 
-Before committing a file or a change that may be private, ask the owner where it goes; commit nothing of it until they answer.
+Before committing a file or a change that may be private, ask the owner where it goes; commit nothing of it until they answer. Ask in the task that finds it, and list it in current status under Waiting on you until they answer: a file in `docs/` that is neither committed nor git-ignored fails the repo-hygiene check.
 
-- May be private: names or words of real people other than public sources, places the owner visited, real locations or coordinates, phone screenshots, account and login details, messages with service providers.
+- May be private: names or words of real people other than public sources, places the owner visited, real locations or coordinates, phone screenshots, account and login details, messages with service providers, the owner's own study data (enrolled units, grades, counts read from their accounts).
 - Not private: product, design and architecture content, sample data, public sources and their links. When unsure, ask.
 - Ask once per item, naming the file and the private parts, with three answers: commit it, keep it out of git, or commit it with the private parts left out. A private companion repo is the owner's call; propose it when private material keeps coming.
 - Secrets (passwords, API keys, tokens, keystores) are never committed; that needs no question.

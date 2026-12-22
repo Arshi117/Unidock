@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unidock — Soft clay + glass, with timeline and Soundiiz touches</title>
+<style>
+  :root { font-family: -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #dfe3ea; color: #1a1a1a; padding: 28px 20px 60px; }
+  .page-head { max-width: 1100px; margin: 0 auto 22px; }
+  .page-head h1 { font-size: 22px; margin: 0 0 6px; }
+  .page-head p { margin: 4px 0; color: #4a5160; font-size: 14px; line-height: 1.5; }
+  .tile { max-width: 1100px; margin: 0 auto 26px; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 14px rgba(20,30,60,.10); }
+  .tile > .label { padding: 12px 16px; border-bottom: 1px solid #eef0f4; }
+  .tile > .label .n { font-weight: 700; font-size: 14px; }
+  .tile > .label .d { font-size: 12.5px; color: #5b6475; margin-top: 2px; line-height: 1.45; }
+  .frame { overflow-x: auto; }
+  .screen { min-width: 960px; height: 600px; position: relative; overflow: hidden; }
+
+  /* ---------- shared material: clay base + liquid glass ---------- */
+  .light { background: #e8ebf1; color: #2b3244; }
+  .light .bg { position:absolute; inset:-40px; filter: blur(40px); background:
+      radial-gradient(28% 34% at 12% 18%, rgba(147,197,253,.75), transparent 70%),
+      radial-gradient(26% 30% at 88% 14%, rgba(216,180,254,.65), transparent 70%),
+      radial-gradient(30% 34% at 78% 92%, rgba(253,186,165,.55), transparent 70%),
+      radial-gradient(26% 30% at 30% 96%, rgba(167,243,208,.55), transparent 70%); }
+  .glass { position:relative; border-radius:22px;
+      background: rgba(255,255,255,.58);
+      backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
+      border: 1px solid rgba(255,255,255,.75);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.35), 0 10px 30px rgba(40,52,90,.14), 0 1px 2px rgba(40,52,90,.08); }
+  .glass::before { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+      background: linear-gradient(140deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 70%, rgba(255,255,255,.25) 100%); }
+  .glass > * { position:relative; }
+  /* clay: pressed-in chips */
+  .press { background:#e8ebf1; box-shadow: inset 2px 2px 5px #c5cad5, inset -2px -2px 5px #ffffff; border-radius:14px; }
+  .raise { background:#eceff4; box-shadow: 6px 6px 14px #c8ccd6, -6px -6px 14px #ffffff; border-radius:18px; }
+
+  .muted { color:#5d6579; }
+  .hot { color:#a3243a; font-weight:700; }
+  h1.t { margin:0; font-size:30px; font-weight:700; letter-spacing:-.02em; }
+  .sub { font-size:12.5px; color:#5d6579; margin-top:2px; }
+
+  /* sidebar */
+  .side { position:absolute; left:18px; top:18px; bottom:18px; width:200px; padding:16px 12px; }
+  .side .brand { font-weight:700; font-size:15px; padding:2px 8px 14px; }
+  .side .nav a { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:12px; font-size:13px; color:#2b3244; text-decoration:none; margin-bottom:2px; }
+  .side .nav a.on { background:rgba(255,255,255,.75); box-shadow: inset 0 0 0 1px rgba(43,50,68,.12); font-weight:600; }
+  .side .nav i { width:16px; height:16px; border-radius:5px; border:1.5px solid #5d6579; flex:none; }
+  .side .sec { font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:#5d6579; margin:18px 10px 6px; }
+  .side .unit { display:flex; justify-content:space-between; font-size:12.5px; padding:6px 10px; }
+  .side .unit span { font-size:11px; color:#5d6579; }
+  .side .foot { position:absolute; bottom:14px; left:22px; right:22px; font-size:11px; color:#5d6579; }
+
+  /* summary chips */
+  .chips { display:flex; gap:12px; margin:18px 0 18px; }
+  .chip { padding:10px 16px; min-width:120px; }
+  .chip b { font-size:22px; display:block; letter-spacing:-.02em; } .chip span { font-size:11.5px; color:#5d6579; }
+
+  /* timeline */
+  .tl { position:relative; padding-left:30px; }
+  .tl::before { content:""; position:absolute; left:11px; top:8px; bottom:8px; width:3px; border-radius:2px; background:#d3d8e2; box-shadow: inset 1px 1px 2px #b9bfcc; }
+  .day { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#5d6579; margin:10px 0 6px -30px; padding-left:30px; position:relative; font-weight:600; }
+  .day::before { content:""; position:absolute; left:4px; top:1px; width:17px; height:12px; border-radius:6px; background:#e8ebf1; box-shadow: inset 1px 1px 3px #c5cad5, inset -1px -1px 3px #fff; }
+  .ev { position:relative; display:flex; align-items:center; gap:12px; padding:9px 12px; margin-bottom:7px; border-radius:14px; background:rgba(255,255,255,.6); box-shadow: inset 0 0 0 1px rgba(43,50,68,.07); font-size:13px; }
+  .ev::before { content:""; position:absolute; left:-24px; top:50%; transform:translateY(-50%); width:11px; height:11px; background:#fff; box-shadow:0 0 0 2px #5d6579; }
+  .ev.due::before { border-radius:50%; box-shadow:0 0 0 2.5px #a3243a; }
+  .ev.ann::before { border-radius:50%; background:#5d6579; box-shadow:none; }
+  .ev.mat::before { border-radius:2px; }
+  .ev .k { font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; width:60px; flex:none; color:#5d6579; }
+  .ev.due .k { color:#a3243a; }
+  .ev .u { font-weight:700; } .ev .w { margin-left:auto; font-size:12px; color:#5d6579; white-space:nowrap; }
+  .ev .w.hot { color:#a3243a; }
+  .ev .open { font-size:11px; padding:3px 9px; color:#2b3244; }
+  .now { position:relative; margin:4px 0 10px; font-size:11px; color:#2b3244; font-weight:700; }
+  .now::before { content:""; position:absolute; left:-25px; top:2px; width:13px; height:13px; border-radius:50%; background:#2b3244; box-shadow: 0 0 0 4px rgba(43,50,68,.15); }
+
+  /* ---------- A ---------- */
+  .A .main { position:absolute; left:240px; right:24px; top:24px; bottom:24px; }
+  .A .tlwrap { padding:16px 20px; height:410px; overflow:hidden; }
+
+  /* ---------- B ---------- */
+  .B .main { position:absolute; left:240px; right:24px; top:24px; bottom:24px; display:grid; grid-template-columns: 1.5fr 1fr; grid-template-rows:auto 1fr; gap:16px; }
+  .B .hd { grid-column:1 / 3; }
+  .B .col { padding:16px 18px; overflow:hidden; }
+  .B .col h2 { margin:0 0 10px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#5d6579; display:flex; }
+  .B .col h2 .c { margin-left:auto; padding:0 10px; letter-spacing:0; color:#2b3244; }
+  .B .row { display:flex; gap:10px; padding:9px 12px; margin-bottom:7px; border-radius:14px; background:rgba(255,255,255,.6); box-shadow: inset 0 0 0 1px rgba(43,50,68,.07); font-size:13px; }
+  .B .row .w { margin-left:auto; font-size:12px; color:#5d6579; }
+  .B .row .dot { width:8px; height:8px; border-radius:50%; background:#2b3244; margin-top:5px; flex:none; }
+
+  /* ---------- C ---------- */
+  .C .top { position:absolute; left:50%; transform:translateX(-50%); top:16px; display:flex; gap:4px; padding:6px; border-radius:999px; }
+  .C .top a { font-size:13px; padding:7px 16px; border-radius:999px; color:#2b3244; text-decoration:none; }
+  .C .top a.on { background:rgba(255,255,255,.85); font-weight:600; box-shadow: inset 0 0 0 1px rgba(43,50,68,.12); }
+  .C .main { position:absolute; left:40px; right:40px; top:84px; bottom:24px; }
+  .C .days { display:flex; gap:10px; margin:16px 0 16px; }
+  .C .dpill { flex:1; padding:10px 12px; text-align:left; }
+  .C .dpill b { display:block; font-size:13px; } .C .dpill span { font-size:11px; color:#5d6579; }
+  .C .dpill.sel { background:#e8ebf1; box-shadow: inset 3px 3px 7px #c5cad5, inset -3px -3px 7px #fff; border:1.5px solid #2b3244; }
+  .C .dpill.raise { border:1.5px solid transparent; }
+  .C .htl { position:relative; height:4px; margin:0 0 14px; border-radius:2px; background:#d3d8e2; box-shadow: inset 1px 1px 2px #b9bfcc; }
+  .C .htl i { position:absolute; top:50%; width:12px; height:12px; transform:translate(-50%,-50%); background:#fff; border-radius:50%; box-shadow:0 0 0 2.5px #5d6579; }
+  .C .htl i.h { box-shadow:0 0 0 2.5px #a3243a; }
+  .C .htl i.nw { background:#2b3244; box-shadow:0 0 0 4px rgba(43,50,68,.15); }
+  .C .cards { display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; }
+  .C .card { padding:16px 18px; }
+  .C .card.plain .ev::before { display:none; }
+  .C .card h2 { margin:0 0 10px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#5d6579; }
+
+  /* ---------- D: dark variant of A ---------- */
+  .dark { background:#1b1f29; color:#e6e9f2; }
+  .dark .bg { position:absolute; inset:-40px; filter: blur(44px); background:
+      radial-gradient(28% 34% at 12% 18%, rgba(59,130,246,.45), transparent 70%),
+      radial-gradient(26% 30% at 88% 14%, rgba(168,85,247,.38), transparent 70%),
+      radial-gradient(30% 34% at 78% 92%, rgba(244,114,94,.28), transparent 70%); }
+  .dark .glass { background: rgba(40,46,60,.55); border-color: rgba(255,255,255,.14);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 30px rgba(0,0,0,.35); }
+  .dark .glass::before { background: linear-gradient(140deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 40%); }
+  .dark .press { background:#1f2430; box-shadow: inset 2px 2px 5px #13161d, inset -2px -2px 5px #2b3242; }
+  .dark .raise { background:#222836; box-shadow: 6px 6px 14px #12151c, -6px -6px 14px #2a3140; }
+  .dark .muted, .dark .sub, .dark .chip span, .dark .day, .dark .ev .k, .dark .ev .w, .dark .side .sec, .dark .side .unit span, .dark .side .foot { color:#a4adc2; }
+  .dark .side .nav a { color:#e6e9f2; } .dark .side .nav i { border-color:#a4adc2; }
+  .dark .side .nav a.on { background:rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+  .dark .tl::before { background:#2a303d; box-shadow:none; }
+  .dark .day::before { background:#1f2430; box-shadow: inset 1px 1px 3px #13161d, inset -1px -1px 3px #2b3242; }
+  .dark .ev { background:rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .dark .ev::before { background:#1b1f29; box-shadow:0 0 0 2px #a4adc2; }
+  .dark .ev.ann::before { background:#a4adc2; box-shadow:none; }
+  .dark .ev.due::before { box-shadow:0 0 0 2.5px #ff8a9a; }
+  .dark .hot, .dark .ev.due .k, .dark .ev .w.hot { color:#ff8a9a; }
+  .dark .now { color:#e6e9f2; } .dark .now::before { background:#e6e9f2; box-shadow:0 0 0 4px rgba(230,233,242,.18); }
+  .dark .ev .open { color:#e6e9f2; }
+
+  /* ---------- E/F: Soundiiz touches (source rail, outlined cards, faint texture) + time-based light/dark ---------- */
+  .sz { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+  /* colour fades on the root only: per-element colour transitions on inherited text chain up and lag for seconds */
+  .sz { transition: background-color .9s ease, color .9s ease; }
+  .sz * { transition: background-color .9s ease, border-color .9s ease, box-shadow .9s ease; }
+  @media (prefers-reduced-motion: reduce) { .sz, .sz * { transition: none !important; } .sz .stack i { transform:none !important; } }
+  .sz .tex { position:absolute; inset:0; pointer-events:none; opacity:1;
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88'%3E%3Cg fill='none' stroke='%232b3244' stroke-opacity='.10' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M14 10v8M10 14h8'/%3E%3Ccircle cx='60' cy='22' r='3'/%3E%3Cpath d='M40 58l6-6M70 66h8'/%3E%3Crect x='12' y='60' width='7' height='9' rx='1.5'/%3E%3C/g%3E%3C/svg%3E"),
+        radial-gradient(rgba(43,50,68,.08) 1px, transparent 1.5px);
+      background-size: 88px 88px, 22px 22px; }
+  .sz.night .tex { background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88'%3E%3Cg fill='none' stroke='%23c9d0e6' stroke-opacity='.10' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M14 10v8M10 14h8'/%3E%3Ccircle cx='60' cy='22' r='3'/%3E%3Cpath d='M40 58l6-6M70 66h8'/%3E%3Crect x='12' y='60' width='7' height='9' rx='1.5'/%3E%3C/g%3E%3C/svg%3E"),
+        radial-gradient(rgba(201,208,230,.07) 1px, transparent 1.5px); }
+  /* source rail */
+  .sz .rail { position:absolute; left:0; top:0; bottom:0; width:84px; padding:16px 0; display:flex; flex-direction:column; align-items:center; gap:14px;
+      background: rgba(255,255,255,.42); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border-right:1px solid rgba(43,50,68,.10); }
+  .sz .logo { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-weight:900; font-size:18px; color:#2b3244; margin-bottom:6px; }
+  .sz .src { display:flex; flex-direction:column; align-items:center; gap:5px; font-size:11px; font-weight:600; color:#2b3244; text-align:center; }
+  .sz .src .ic { position:relative; width:46px; height:46px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:800; font-size:15px; letter-spacing:-.02em;
+      box-shadow: 0 4px 10px rgba(40,52,90,.18), inset 0 1px 0 rgba(255,255,255,.35); }
+  .sz .src .ic::after { content:""; position:absolute; right:-1px; bottom:-1px; width:13px; height:13px; border-radius:50%; background:#16a34a; box-shadow:0 0 0 2.5px #e8ebf1; }
+  .sz .src.warn .ic::after { background:#d97706; }
+  .sz .src small { font-size:10px; font-weight:600; color:#8a5a00; margin-top:-3px; }
+  .sz .src.add .ic { background:none; box-shadow:none; border:2px dashed #7b6bb8; color:#6a55b8; font-size:22px; font-weight:400; }
+  .sz .src.add .ic::after { display:none; }
+  .sz .moo { background:#e5781a; } .sz .ed { background:#6b4fd0; } .sz .echo { background:#0f8f9c; }
+  /* main */
+  .sz .m { position:absolute; left:112px; right:28px; top:26px; bottom:24px; }
+  .sz h1.big { margin:0; font-size:34px; font-weight:800; letter-spacing:-.03em; }
+  .sz .sub2 { font-size:13px; color:#5d6579; margin-top:3px; font-weight:500; }
+  .sz .cards4 { display:grid; grid-template-columns: repeat(4, 1fr); gap:14px; margin:20px 0 18px; }
+  .sz .oc { border:1px solid rgba(43,50,68,.16); border-radius:16px; padding:14px 14px 13px; background:rgba(255,255,255,.38); cursor:default;
+      display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px; }
+  .sz .oc:hover { background:rgba(255,255,255,.72); border-color:rgba(43,50,68,.26); }
+  .sz .oc svg { width:24px; height:24px; stroke:#2b3244; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; margin-bottom:4px; }
+  .sz .oc b { font-size:14px; font-weight:700; } .sz .oc span { font-size:12px; color:#5d6579; }
+  .sz .oc b .n { font-weight:800; }
+  .sz .oc.hotc b .n { color:#a3243a; }
+  .sz .row2 { display:grid; grid-template-columns: 1.55fr 1fr; gap:16px; }
+  .sz .tlbox { padding:14px 18px; height:330px; overflow:hidden; }
+  .sz .tlbox h2, .sz .next h2 { margin:0 0 8px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#5d6579; font-weight:700; }
+  .sz .next { border:1px solid rgba(43,50,68,.16); border-radius:18px; background:rgba(255,255,255,.38); padding:16px 18px; height:330px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .sz .next:hover { background:rgba(255,255,255,.72); }
+  .sz .stack { position:relative; width:170px; height:120px; margin:18px 0 14px; }
+  .sz .stack i { position:absolute; left:50%; top:8px; width:72px; height:94px; margin-left:-36px; border-radius:12px; transition: transform .45s cubic-bezier(.3,1.4,.5,1), background-color .9s, box-shadow .9s;
+      background:#f4f5f9; box-shadow: 0 6px 16px rgba(40,52,90,.18), inset 0 0 0 1px rgba(43,50,68,.10); }
+  .sz .stack i::before { content:""; position:absolute; left:12px; right:12px; top:16px; height:4px; border-radius:2px; background:#c9cfdb; box-shadow: 0 10px 0 #d8dce5, 0 20px 0 #d8dce5, 0 30px 0 #d8dce5; }
+  .sz .stack i:nth-child(1) { transform: rotate(-8deg) translateX(-10px); }
+  .sz .stack i:nth-child(2) { transform: rotate(5deg) translateX(8px); }
+  .sz .stack i:nth-child(3) { background:#fff; }
+  .sz .stack i:nth-child(3)::after { content:"A3"; position:absolute; right:8px; bottom:8px; font-size:12px; font-weight:800; color:#a3243a; }
+  .sz .next:hover .stack i:nth-child(1) { transform: rotate(-16deg) translateX(-44px) translateY(6px); }
+  .sz .next:hover .stack i:nth-child(2) { transform: rotate(13deg) translateX(42px) translateY(6px); }
+  .sz .next:hover .stack i:nth-child(3) { transform: translateY(-6px); }
+  .sz .next b { font-size:17px; font-weight:800; } .sz .next span { font-size:12.5px; color:#5d6579; }
+  .sz .next .when { margin-top:8px; font-size:13px; font-weight:700; color:#a3243a; }
+  .sz .next .go { margin-top:auto; font-size:12px; font-weight:600; padding:7px 14px; border-radius:12px; border:1px solid rgba(43,50,68,.22); }
+  .sz .modetag { position:absolute; right:18px; top:16px; font-size:11px; font-weight:700; padding:4px 10px; border-radius:999px; border:1px solid rgba(43,50,68,.18); color:#2b3244; background:rgba(255,255,255,.5); }
+  /* night: Soundiiz-like navy */
+  .sz.night { background:#0f1222; color:#e6e9f2; }
+  .sz.night .bg { position:absolute; inset:-40px; filter: blur(48px); background:
+      radial-gradient(28% 34% at 14% 16%, rgba(99,102,241,.40), transparent 70%),
+      radial-gradient(26% 30% at 86% 12%, rgba(165,133,240,.34), transparent 70%),
+      radial-gradient(30% 34% at 76% 94%, rgba(236,72,153,.16), transparent 70%); }
+  .sz.night .glass { background: rgba(33,38,60,.66); border-color: rgba(255,255,255,.10);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 10px 30px rgba(0,0,0,.45); }
+  .sz.night .glass::before { background: linear-gradient(140deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 40%); }
+  .sz.night .rail { background: rgba(23,27,46,.72); border-right-color: rgba(255,255,255,.08); }
+  .sz.night .logo, .sz.night .src { color:#e6e9f2; }
+  .sz.night .src .ic::after { box-shadow:0 0 0 2.5px #171b2e; background:#22c55e; }
+  .sz.night .src.warn .ic::after { background:#f59e0b; }
+  .sz.night .src small { color:#fbbf24; }
+  .sz.night .src.add .ic { border-color:#a585f0; color:#a585f0; }
+  .sz.night .sub2, .sz.night .oc span, .sz.night .next span, .sz.night .tlbox h2, .sz.night .next h2, .sz.night .day, .sz.night .ev .k, .sz.night .ev .w { color:#a4adc2; }
+  .sz.night .oc, .sz.night .next { background: rgba(33,38,60,.55); border-color: rgba(255,255,255,.10); }
+  .sz.night .oc:hover, .sz.night .next:hover { background: rgba(48,54,82,.75); border-color: rgba(165,133,240,.45); }
+  .sz.night .oc svg { stroke:#e6e9f2; }
+  .sz.night .oc.hotc b .n, .sz.night .next .when, .sz.night .hot, .sz.night .ev.due .k, .sz.night .ev .w.hot { color:#ff8a9a; }
+  .sz.night .next .go { border-color: rgba(165,133,240,.55); color:#d9ccff; }
+  .sz.night .stack i { background:#2a3050; box-shadow: 0 8px 18px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.10); }
+  .sz.night .stack i::before { background:#4a5275; box-shadow: 0 10px 0 #3a4163, 0 20px 0 #3a4163, 0 30px 0 #3a4163; }
+  .sz.night .stack i:nth-child(3) { background:#323a5e; }
+  .sz.night .stack i:nth-child(3)::after { color:#ff8a9a; }
+  .sz.night .tl::before { background:#2a3050; box-shadow:none; }
+  .sz.night .day::before { background:#171b2e; box-shadow: inset 1px 1px 3px #0a0c18, inset -1px -1px 3px #2a3050; }
+  .sz.night .ev { background:rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .sz.night .ev::before { background:#171b2e; box-shadow:0 0 0 2px #a4adc2; }
+  .sz.night .ev.ann::before { background:#a4adc2; box-shadow:none; }
+  .sz.night .ev.due::before { box-shadow:0 0 0 2.5px #ff8a9a; }
+  .sz.night .now { color:#e6e9f2; } .sz.night .now::before { background:#a585f0; box-shadow:0 0 0 4px rgba(165,133,240,.25); }
+  .sz.night .modetag { background:rgba(33,38,60,.7); border-color:rgba(255,255,255,.14); color:#e6e9f2; }
+  /* time control */
+  .ctl { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:10px 16px; border-bottom:1px solid #eef0f4; font-size:12.5px; color:#3b4252; }
+  .ctl .seg { display:inline-flex; border:1px solid #c9ceda; border-radius:10px; overflow:hidden; }
+  .ctl .seg button { font:inherit; border:0; background:#fff; padding:5px 12px; cursor:pointer; color:#2b3244; }
+  .ctl .seg button + button { border-left:1px solid #c9ceda; }
+  .ctl .seg button[aria-pressed="true"] { background:#2b3244; color:#fff; font-weight:600; }
+  .ctl input[type=range] { width:220px; }
+  .ctl output { font-weight:700; min-width:44px; display:inline-block; }
+
+  /* ---------- liquid glass for E/F (Apple-style): crisp colour behind, refraction, bright rim, specular ---------- */
+  .sz .lg { --blur: 6px; --tint: rgba(255,255,255,.26); --rim: rgba(255,255,255,.95); background:transparent !important; border-color:transparent !important; overflow:hidden; isolation:isolate;
+      backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+      box-shadow: 0 14px 34px rgba(30,40,80,.20), 0 2px 6px rgba(30,40,80,.10) !important; }
+  .sz .oc.lg, .sz .next.lg { position:relative; border-radius:18px; }
+  .sz .lg.text { --blur: 14px; --tint: rgba(255,255,255,.46); }
+  .sz .lg > .lgfx { position:absolute !important; inset:0; z-index:0; border-radius:inherit; background-color: var(--tint);
+      backdrop-filter: blur(var(--blur)) saturate(185%) brightness(1.06); -webkit-backdrop-filter: blur(var(--blur)) saturate(185%) brightness(1.06);
+      filter: url(#lgd); }
+  .sz .lg:hover > .lgfx { background-color: rgba(255,255,255,.42); }
+  .sz .lg::before { content:""; position:absolute; inset:0; z-index:1; border-radius:inherit; pointer-events:none; padding:1.5px;
+      background: linear-gradient(135deg, var(--rim) 0%, rgba(255,255,255,.25) 28%, rgba(255,255,255,0) 52%, rgba(255,255,255,.18) 75%, rgba(255,255,255,.75) 100%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .sz .lg::after { content:""; position:absolute; inset:0; z-index:1; border-radius:inherit; pointer-events:none;
+      background: radial-gradient(120% 60% at 18% 0%, rgba(255,255,255,.38), rgba(255,255,255,0) 55%);
+      box-shadow: inset 2px 2px 2px -1px rgba(255,255,255,.85), inset -2px -2px 3px -1px rgba(255,255,255,.35), inset 0 0 22px rgba(255,255,255,.18); }
+  .sz .lg > :not(.lgfx) { position:relative; z-index:2; }
+  .sz .rail.lg { border-radius:0 24px 24px 0; }
+  .sz.night .lg { --tint: rgba(24,28,52,.30); --rim: rgba(255,255,255,.55); box-shadow: 0 16px 38px rgba(0,0,0,.50), 0 2px 6px rgba(0,0,0,.30) !important; }
+  .sz.night .lg.text { --tint: rgba(22,26,48,.58); }
+  .sz.night .lg:hover > .lgfx { background-color: rgba(48,54,90,.55); }
+  .sz.night .lg::before { background: linear-gradient(135deg, var(--rim) 0%, rgba(255,255,255,.12) 28%, rgba(255,255,255,0) 52%, rgba(255,255,255,.08) 75%, rgba(255,255,255,.4) 100%); }
+  .sz.night .lg::after { background: radial-gradient(120% 60% at 18% 0%, rgba(255,255,255,.14), rgba(255,255,255,0) 55%);
+      box-shadow: inset 2px 2px 2px -1px rgba(255,255,255,.45), inset -2px -2px 3px -1px rgba(255,255,255,.15), inset 0 0 22px rgba(255,255,255,.06); }
+  .sz.night .oc.lg:hover, .sz.night .next.lg:hover { border-color:transparent !important; }
+  @media (prefers-reduced-transparency: reduce) { .sz .lg > .lgfx { backdrop-filter:none; filter:none; background-color:#eef0f5; } .sz.night .lg > .lgfx { background-color:#21263c; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="lgd" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.009 0.011" numOctaves="2" seed="7" result="n"/>
+    <feGaussianBlur in="n" stdDeviation="2.5" result="nb"/>
+    <feDisplacementMap in="SourceGraphic" in2="nb" scale="38" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  document.querySelectorAll('.sz .glass, .sz .rail, .sz .oc, .sz .next').forEach(function(el){
+    el.classList.add('lg'); if (el.classList.contains('tlbox')) el.classList.add('text');
+    var fx = document.createElement('span'); fx.className = 'lgfx'; el.insertBefore(fx, el.firstChild);
+  });
+});
+</script>
+<div class="page-head">
+  <h1>Unidock — Soft clay + glass, with a timeline</h1>
+  <p><b>Style reference for P-11 only.</b> The layouts below (A/B/C) are examples to show the style; layout is decided later in the design step.</p>
+  <p>Direction 26 (Soft clay) refined with an Apple-style glass layer: translucent, blurred panels with a bright top edge and soft highlight, floating over the clay base and a faint colour glow. Clay stays for pressed-in chips and counters. The Today list is now a <b>timeline</b> (from direction 4).</p>
+  <p>Timeline markers differ in shape and word: ring + "DUE" = deadline, filled dot + "NOTICE" = announcement, square + "NEW" = material. Text on glass keeps AA contrast.</p>
+  <p><b>Updated 2026-12-17 with Soundiiz touches (P-11):</b> E and F come first. They add the source rail, outlined cards, a faint texture and light/dark by time of day. A–C below are the earlier examples; D's dark clay is replaced by F.</p>
+</div>
+
+<!-- E: live, time-based -->
+<div class="tile"><div class="label"><div class="n">E · Soundiiz touches, light and dark by time of day</div><div class="d">Source rail on the far left (one round icon per source, dot = sign-in state, with words: Echo360 shows "Sign in"; dashed "+" connects a source). Outlined cards with icon, bold title and one line. Faint texture of dots and tiny study marks on empty space only. Hover the "Next up" card for its small motion. The mode follows the clock: light 07:00–19:00, dark otherwise; a manual choice wins.</div></div>
+<div class="ctl" id="ctl">
+  <span>Mode</span>
+  <span class="seg"><button type="button" data-mode="auto" aria-pressed="true">Auto by time</button><button type="button" data-mode="light" aria-pressed="false">Light</button><button type="button" data-mode="dark" aria-pressed="false">Dark</button></span>
+  <label>Preview time <input type="range" id="hour" min="0" max="23.5" step="0.5"> <output id="hourOut"></output></label>
+</div>
+<div class="frame"><div class="screen sz light">
+  <div class="bg"></div><div class="tex"></div>
+  <div class="rail">
+    <div class="logo">U</div>
+    <div class="src" title="Moodle · signed in"><div class="ic moo">M</div>Moodle</div>
+    <div class="src" title="Ed · signed in"><div class="ic ed">ed</div>Ed</div>
+    <div class="src warn" title="Echo360 · sign-in needed"><div class="ic echo">E</div>Echo360<small>Sign in</small></div>
+    <div class="src add" title="Connect a source"><div class="ic">+</div>Connect</div>
+  </div>
+  <span class="modetag">Day</span>
+  <div class="m">
+    <h1 class="big">Today</h1><div class="sub2">Wednesday 17 December · updated 2 min ago</div>
+    <div class="cards4">
+      <div class="oc hotc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b><span class="n">3</span> due</b><span>this week, 1 tomorrow</span></div>
+      <div class="oc"><svg viewBox="0 0 24 24"><path d="M4 10v4l11 4V6L4 10z"/><path d="M15 9.5a3 3 0 010 5"/></svg><b><span class="n">6</span> unread</b><span>Moodle announcements</span></div>
+      <div class="oc"><svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/></svg><b><span class="n">4</span> new</b><span>files, lessons, recordings</span></div>
+      <div class="oc"><svg viewBox="0 0 24 24"><path d="M5 19V11M10 19V6M15 19v-5M20 19V9"/></svg><b><span class="n">2</span> grades</b><span>released this week</span></div>
+    </div>
+    <div class="row2">
+      <div class="glass tlbox"><h2>Timeline</h2><div class="tl">
+        <div class="day">Today · Wed 17</div>
+        <div class="ev ann"><span class="k">Notice</span><span><span class="u">ABC1001</span> Exam consultation times posted</span><span class="w">2h ago</span></div>
+        <div class="ev mat"><span class="k">New</span><span><span class="u">ABC1001</span> Lecture 23 slides.pdf</span><span class="w">4h ago</span></div>
+        <div class="now">Now · 3:40pm</div>
+        <div class="day">Tomorrow · Thu 18</div>
+        <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1001</span> Assignment 3</span><span class="w hot">11:55pm</span></div>
+        <div class="day">Fri 19</div>
+        <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1002</span> Exercise 8</span><span class="w">5:00pm</span></div>
+      </div></div>
+      <div class="next"><h2>Next up</h2>
+        <div class="stack"><i></i><i></i><i></i></div>
+        <b>ABC1001 Assignment 3</b><span>Not submitted · 3 files attached</span>
+        <div class="when">Tomorrow 11:55pm</div>
+        <span class="go">Open in Moodle ↗</span>
+      </div>
+    </div>
+  </div>
+</div></div></div>
+<script>
+(function(){
+  var scr = document.querySelector('#ctl').parentNode.querySelector('.screen.sz');
+  var tag = scr.querySelector('.modetag'), range = document.getElementById('hour'), out = document.getElementById('hourOut');
+  var mode = 'auto', now = new Date(); range.value = now.getHours() + (now.getMinutes() >= 30 ? .5 : 0);
+  function fmt(h){ var hh = Math.floor(h), mm = h % 1 ? '30' : '00'; return (hh < 10 ? '0' : '') + hh + ':' + mm; }
+  function apply(){
+    var h = parseFloat(range.value); out.textContent = fmt(h);
+    var dark = mode === 'dark' || (mode === 'auto' && (h < 7 || h >= 19));
+    scr.classList.toggle('night', dark); scr.classList.toggle('light', !dark);
+    tag.textContent = (mode === 'auto' ? 'Auto · ' : 'Manual · ') + (dark ? 'Night' : 'Day');
+    range.disabled = mode !== 'auto';
+  }
+  document.querySelectorAll('#ctl .seg button').forEach(function(b){ b.addEventListener('click', function(){
+    mode = b.dataset.mode; document.querySelectorAll('#ctl .seg button').forEach(function(x){ x.setAttribute('aria-pressed', x === b); }); apply(); }); });
+  range.addEventListener('input', apply); apply();
+})();
+</script>
+
+<!-- F: static night -->
+<div class="tile"><div class="label"><div class="n">F · E at night (19:00–07:00)</div><div class="d">Soundiiz-like dark mode: deep navy base #0f1222, slate glass panels, lavender accent #a585f0 (now marker, "+" connect, hover edge), soft red for urgent. Replaces D's dark clay.</div></div>
+<div class="frame"><div class="screen sz night">
+  <div class="bg"></div><div class="tex"></div>
+  <div class="rail">
+    <div class="logo">U</div>
+    <div class="src" title="Moodle · signed in"><div class="ic moo">M</div>Moodle</div>
+    <div class="src" title="Ed · signed in"><div class="ic ed">ed</div>Ed</div>
+    <div class="src warn" title="Echo360 · sign-in needed"><div class="ic echo">E</div>Echo360<small>Sign in</small></div>
+    <div class="src add" title="Connect a source"><div class="ic">+</div>Connect</div>
+  </div>
+  <span class="modetag">Night</span>
+  <div class="m">
+    <h1 class="big">Today</h1><div class="sub2">Wednesday 17 December · updated 2 min ago</div>
+    <div class="cards4">
+      <div class="oc hotc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b><span class="n">3</span> due</b><span>this week, 1 tomorrow</span></div>
+      <div class="oc"><svg viewBox="0 0 24 24"><path d="M4 10v4l11 4V6L4 10z"/><path d="M15 9.5a3 3 0 010 5"/></svg><b><span class="n">6</span> unread</b><span>Moodle announcements</span></div>
+      <div class="oc"><svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/></svg><b><span class="n">4</span> new</b><span>files, lessons, recordings</span></div>
+      <div class="oc"><svg viewBox="0 0 24 24"><path d="M5 19V11M10 19V6M15 19v-5M20 19V9"/></svg><b><span class="n">2</span> grades</b><span>released this week</span></div>
+    </div>
+    <div class="row2">
+      <div class="glass tlbox"><h2>Timeline</h2><div class="tl">
+        <div class="day">Today · Wed 17</div>
+        <div class="ev ann"><span class="k">Notice</span><span><span class="u">ABC1001</span> Exam consultation times posted</span><span class="w">2h ago</span></div>
+        <div class="ev mat"><span class="k">New</span><span><span class="u">ABC1001</span> Lecture 23 slides.pdf</span><span class="w">4h ago</span></div>
+        <div class="now">Now · 3:40pm</div>
+        <div class="day">Tomorrow · Thu 18</div>
+        <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1001</span> Assignment 3</span><span class="w hot">11:55pm</span></div>
+        <div class="day">Fri 19</div>
+        <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1002</span> Exercise 8</span><span class="w">5:00pm</span></div>
+      </div></div>
+      <div class="next"><h2>Next up</h2>
+        <div class="stack"><i></i><i></i><i></i></div>
+        <b>ABC1001 Assignment 3</b><span>Not submitted · 3 files attached</span>
+        <div class="when">Tomorrow 11:55pm</div>
+        <span class="go">Open in Moodle ↗</span>
+      </div>
+    </div>
+  </div>
+</div></div></div>
+
+<!-- A -->
+<div class="tile"><div class="label"><div class="n">A · Glass sidebar + one timeline</div><div class="d">Floating glass sidebar (nav + units), three clay counters on top, then one timeline that mixes deadlines, announcements and new materials by time, with a "now" marker.</div></div>
+<div class="frame"><div class="screen light A">
+  <div class="bg"></div>
+  <div class="glass side">
+    <div class="brand">Unidock</div>
+    <div class="nav"><a class="on"><i></i>Today</a><a><i></i>Deadlines</a><a><i></i>Announcements</a><a><i></i>Search</a></div>
+    <div class="sec">Units</div>
+    <div class="unit">ABC1001<span>3 new</span></div><div class="unit">ABC1002<span>1 due</span></div><div class="unit">ABC1003<span>2 new</span></div><div class="unit">ABC1004<span></span></div>
+    <div class="foot">Updated 2 min ago · Sync now</div>
+  </div>
+  <div class="main">
+    <h1 class="t">Today</h1><div class="sub">Wednesday 17 December</div>
+    <div class="chips">
+      <div class="press chip"><b>3</b><span>due this week</span></div>
+      <div class="press chip"><b>6</b><span>unread</span></div>
+      <div class="press chip"><b>4</b><span>new materials</span></div>
+    </div>
+    <div class="glass tlwrap"><div class="tl">
+      <div class="day">Today · Wed 17</div>
+      <div class="ev ann"><span class="k">Notice</span><span><span class="u">ABC1001</span> Exam consultation times posted</span><span class="w">2h ago</span></div>
+      <div class="ev mat"><span class="k">New</span><span><span class="u">ABC1001</span> Lecture 23 slides.pdf</span><span class="w">4h ago</span></div>
+      <div class="ev ann"><span class="k">Notice</span><span><span class="u">ABC1003</span> Week 12 recording is up</span><span class="w">5h ago</span></div>
+      <div class="now">Now · 3:40pm</div>
+      <div class="day">Tomorrow · Thu 18</div>
+      <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1001</span> Assignment 3</span><span class="w hot">11:55pm</span><span class="press open">Open in Moodle ↗</span></div>
+      <div class="day">Fri 19</div>
+      <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1002</span> Exercise 8</span><span class="w">5:00pm</span></div>
+      <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1003</span> Prac submission</span><span class="w">11:59pm</span></div>
+    </div></div>
+  </div>
+</div></div></div>
+
+<!-- B -->
+<div class="tile"><div class="label"><div class="n">B · Timeline + side panels</div><div class="d">Same glass sidebar. Deadlines get their own timeline on the left; unread announcements and new materials sit in two glass panels on the right.</div></div>
+<div class="frame"><div class="screen light B">
+  <div class="bg"></div>
+  <div class="glass side">
+    <div class="brand">Unidock</div>
+    <div class="nav"><a class="on"><i></i>Today</a><a><i></i>Deadlines</a><a><i></i>Announcements</a><a><i></i>Search</a></div>
+    <div class="sec">Units</div>
+    <div class="unit">ABC1001<span>3 new</span></div><div class="unit">ABC1002<span>1 due</span></div><div class="unit">ABC1003<span>2 new</span></div><div class="unit">ABC1004<span></span></div>
+    <div class="foot">Updated 2 min ago · Sync now</div>
+  </div>
+  <div class="main">
+    <div class="hd"><h1 class="t">Today</h1><div class="sub">Wednesday 17 December · 3 due this week · 6 unread</div></div>
+    <div class="glass col"><h2>Coming up<span class="press c">3</span></h2><div class="tl">
+      <div class="now">Now · Wed 3:40pm</div>
+      <div class="day">Tomorrow · Thu 18</div>
+      <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1001</span> Assignment 3</span><span class="w hot">11:55pm</span></div>
+      <div class="day">Fri 19</div>
+      <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1002</span> Exercise 8</span><span class="w">5:00pm</span></div>
+      <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1003</span> Prac submission</span><span class="w">11:59pm</span></div>
+      <div class="day">Mon 22</div>
+      <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1001</span> Quiz 10</span><span class="w">9:00am</span></div>
+    </div></div>
+    <div style="display:grid; grid-template-rows:1fr auto; gap:16px; min-height:0">
+      <div class="glass col"><h2>Unread<span class="press c">6</span></h2>
+        <div class="row"><i class="dot"></i><span><b>ABC1001</b> Exam consultation times</span><span class="w">2h</span></div>
+        <div class="row"><i class="dot"></i><span><b>ABC1003</b> Week 12 recording up</span><span class="w">5h</span></div>
+        <div class="row"><i class="dot"></i><span><b>ABC1002</b> Marks released</span><span class="w">1d</span></div>
+      </div>
+      <div class="glass col"><h2>New materials<span class="press c">4</span></h2>
+        <div class="row"><span><b>ABC1001</b> Lecture 23 slides.pdf</span><span class="w">4h</span></div>
+        <div class="row"><span><b>ABC1003</b> Ed lesson: Recursion</span><span class="w">1d</span></div>
+      </div>
+    </div>
+  </div>
+</div></div></div>
+
+<!-- C -->
+<div class="tile"><div class="label"><div class="n">C · Floating glass bar + day strip</div><div class="d">No sidebar: a floating glass pill bar on top (like Apple's new tab bars). A horizontal timeline of the week with clay day buttons; pick a day to see its items, the week's announcements beside it.</div></div>
+<div class="frame"><div class="screen light C">
+  <div class="bg"></div>
+  <div class="glass top"><a class="on">Today</a><a>Deadlines</a><a>Announcements</a><a>Units</a><a>Search</a></div>
+  <div class="main">
+    <h1 class="t">This week</h1><div class="sub">Wednesday 17 December · updated 2 min ago</div>
+    <div class="days">
+      <div class="dpill sel"><b>Wed 17</b><span>Today · 3 new</span></div>
+      <div class="dpill raise"><b>Thu 18</b><span class="hot">1 due</span></div>
+      <div class="dpill raise"><b>Fri 19</b><span>2 due</span></div>
+      <div class="dpill raise"><b>Sat 20</b><span>—</span></div>
+      <div class="dpill raise"><b>Sun 21</b><span>—</span></div>
+      <div class="dpill raise"><b>Mon 22</b><span>1 due</span></div>
+    </div>
+    <div class="htl"><i class="nw" style="left:8.3%"></i><i class="h" style="left:25%"></i><i style="left:40%"></i><i style="left:43.4%"></i><i style="left:91.7%"></i></div>
+    <div class="cards">
+      <div class="glass card"><h2>Wednesday 17 · today</h2><div class="tl">
+        <div class="ev ann"><span class="k">Notice</span><span><span class="u">ABC1001</span> Exam consultation times posted</span><span class="w">2h ago</span></div>
+        <div class="ev mat"><span class="k">New</span><span><span class="u">ABC1001</span> Lecture 23 slides.pdf</span><span class="w">4h ago</span></div>
+        <div class="ev ann"><span class="k">Notice</span><span><span class="u">ABC1003</span> Week 12 recording is up</span><span class="w">5h ago</span></div>
+        <div class="now">Now · 3:40pm</div>
+        <div class="ev due"><span class="k">Next</span><span><span class="u">ABC1001</span> Assignment 3 · tomorrow</span><span class="w hot">11:55pm</span></div>
+      </div></div>
+      <div class="glass card plain"><h2>Unread this week · 6</h2>
+        <div class="ev"><span><span class="u">ABC1001</span> Exam consultation times</span><span class="w">2h</span></div>
+        <div class="ev"><span><span class="u">ABC1003</span> Week 12 recording up</span><span class="w">5h</span></div>
+        <div class="ev"><span><span class="u">ABC1002</span> Marks released</span><span class="w">1d</span></div>
+        <div class="ev"><span><span class="u">ABC1004</span> Final exam venue</span><span class="w">2d</span></div>
+      </div>
+    </div>
+  </div>
+</div></div></div>
+
+<!-- D -->
+<div class="tile"><div class="label"><div class="n">D · A in dark mode (superseded by F)</div><div class="d">Earlier dark mode: dark clay, smoked glass. Replaced by the Soundiiz-like navy in F; kept for comparison.</div></div>
+<div class="frame"><div class="screen dark A">
+  <div class="bg"></div>
+  <div class="glass side">
+    <div class="brand">Unidock</div>
+    <div class="nav"><a class="on"><i></i>Today</a><a><i></i>Deadlines</a><a><i></i>Announcements</a><a><i></i>Search</a></div>
+    <div class="sec">Units</div>
+    <div class="unit">ABC1001<span>3 new</span></div><div class="unit">ABC1002<span>1 due</span></div><div class="unit">ABC1003<span>2 new</span></div><div class="unit">ABC1004<span></span></div>
+    <div class="foot">Updated 2 min ago · Sync now</div>
+  </div>
+  <div class="main">
+    <h1 class="t">Today</h1><div class="sub">Wednesday 17 December</div>
+    <div class="chips">
+      <div class="press chip"><b>3</b><span>due this week</span></div>
+      <div class="press chip"><b>6</b><span>unread</span></div>
+      <div class="press chip"><b>4</b><span>new materials</span></div>
+    </div>
+    <div class="glass tlwrap"><div class="tl">
+      <div class="day">Today · Wed 17</div>
+      <div class="ev ann"><span class="k">Notice</span><span><span class="u">ABC1001</span> Exam consultation times posted</span><span class="w">2h ago</span></div>
+      <div class="ev mat"><span class="k">New</span><span><span class="u">ABC1001</span> Lecture 23 slides.pdf</span><span class="w">4h ago</span></div>
+      <div class="ev ann"><span class="k">Notice</span><span><span class="u">ABC1003</span> Week 12 recording is up</span><span class="w">5h ago</span></div>
+      <div class="now">Now · 3:40pm</div>
+      <div class="day">Tomorrow · Thu 18</div>
+      <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1001</span> Assignment 3</span><span class="w hot">11:55pm</span><span class="press open">Open in Moodle ↗</span></div>
+      <div class="day">Fri 19</div>
+      <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1002</span> Exercise 8</span><span class="w">5:00pm</span></div>
+      <div class="ev due"><span class="k">Due</span><span><span class="u">ABC1003</span> Prac submission</span><span class="w">11:59pm</span></div>
+    </div></div>
+  </div>
+</div></div></div>
+
+</body>
+</html>

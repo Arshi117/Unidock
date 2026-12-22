@@ -2,14 +2,17 @@
 
 Which document answers which question, and whether it is current. Where each kind of document goes is owned by [document-governance.md](agents/document-governance.md).
 
-Status: *canonical* is current and authoritative; *historical* is kept as a record, not as instructions; *local only* exists on the owner's computer and is not in this repo (path shown, no link).
+Status: *canonical* is current and authoritative; *historical* is kept as a record, not as instructions; *reference* informs a decision without being one.
 
 | Question | Document | Status |
 |---|---|---|
-| What Unidock must do and must not do (R-, N-items) | `docs/intent/2026-12-17-lms-hub.md` | canonical, local only (not committed yet) |
-| What v1 promises, its screens, states and visual style (P-, S-, G-items) | `docs/product/2026-12-17-product-v1.md` | canonical, local only (not committed yet) |
-| Visual style references for P-11 | `docs/product/design-explorations/` | reference, local only (not committed yet) |
-| Can Moodle, Ed, Echo360 and Allocate+ be read, and how (probes E0–E6) | `docs/architecture/prototype/2026-12-17-lms-access.md` | canonical, local only (git-ignored by owner decision) |
+| What Unidock must do and must not do (R-, N-items) | [intent/2026-12-17-intent-v1.md](intent/2026-12-17-intent-v1.md) | canonical |
+| What v1 promises and leaves out (P-, PN-items) | [product/2026-12-17-product-v1.md](product/2026-12-17-product-v1.md) | canonical |
+| Which screens, actions, flows and states v1 has (S-, A-, F-, G-items) | [product/exp-spec/2026-12-17-v1-screens.md](product/exp-spec/2026-12-17-v1-screens.md) | canonical |
+| What v1 looks like (P-11) | [product/design-decisions/2026-12-17-visual-style.md](product/design-decisions/2026-12-17-visual-style.md) | canonical |
+| Whether Monash's rules, Ed's terms and privacy law allow v1, and what v1 must do (RA-02) | [research/2026-12-19-terms-and-privacy.md](research/2026-12-19-terms-and-privacy.md) | canonical |
+| Visual style references for P-11 | `docs/product/design-explorations/` | reference (sample data, unit codes invented) |
+| Can Moodle, Ed, Echo360 and Allocate+ be read, and how (probes E0–E7) | [architecture/prototype/2026-12-17-lms-access.md](architecture/prototype/2026-12-17-lms-access.md) | canonical (the owner's units shown as Unit A–G; grades and completion counts left out) |
 | Stack, services and module split | none yet: [architecture/](architecture/README.md) | — |
 | Rules for agents | [AGENTS.md](../AGENTS.md) and [agents/](agents/) | canonical |
 | Where things stand now and what is next | [progress/current-status.md](progress/current-status.md) | canonical |

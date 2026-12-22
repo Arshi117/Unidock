@@ -32,13 +32,14 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### repo-hygiene
 
 - Command: `python3 scripts/check_repo_hygiene.py` (exit 0 = pass)
-- Scope: tracked files plus staged new files. Untracked local files are skipped (an owner's uncommitted draft does not fail it), so stage a new file before running the check and committing it.
+- Scope: tracked files plus staged new files, so stage a new file before running the check and committing it. Untracked files outside `docs/` are skipped.
 - Proves:
+  - no file in `docs/` is left neither committed, staged nor git-ignored (drafts live outside the repo until approved, so such a file is a document nobody committed or asked about);
   - no forbidden file types (env files, keys, certificates, logs, archives, browser captures, databases);
   - no personal machine paths, private email addresses (GitHub noreply allowed), tokens or private keys;
   - every relative Markdown link resolves and does not point at a git-ignored file (such a link works locally but breaks on GitHub).
 - Does not prove: that no private study data (grades, unit codes, names in plain words) is committed; that still needs the owner's answer ([document-governance.md](document-governance.md), Public or private).
-- Run: before every commit, and before committing any file written before UD-01.
+- Run: before every commit.
 
 ## Not yet
 

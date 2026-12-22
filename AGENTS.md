@@ -20,12 +20,12 @@ This file holds only red lines and routes. Every detailed rule has one owner bel
 
 What Unidock itself must never do; the owning items are in `docs/intent/` and `docs/product/`. A change that breaks one needs the owner's word first.
 
-- Read-only: no request changes anything on Moodle, Ed or Allocate+ (R-09).
+- Change nothing on Moodle, Ed or Allocate+ except the student's own done and read marks, each sent only on the student's own press (R-09, P-15, P-06).
 - Never ask for, store or capture a Monash password or MFA code (N-02, PN-11).
 - Only the extension, in the student's own browser, signs in to or reads the platforms; our servers never do (R-11).
 - Student data stays on the student's device (P-02, R-10).
-- Learning content only: never fetch Ed threads, private messages, other discussion forums or participant lists (N-05).
-- Read and done marks are set only by the student (P-06).
+- Learning content only: from Ed threads and Moodle forums keep staff announcements only; never fetch private messages, chat or participant lists (N-05).
+- Read and done marks come only from the student's own press or from the state Moodle or Ed holds; never from opening or syncing an item (P-06, P-15).
 
 ## Routes
 
@@ -35,7 +35,7 @@ What Unidock itself must never do; the owning items are in `docs/intent/` and `d
 | Running, adding or repairing checks; claiming something works | [validation.md](docs/agents/validation.md) | "checked" means something different each time; claims rest on no evidence |
 | Creating, moving or superseding a document; two documents disagree | [document-governance.md](docs/agents/document-governance.md) | decisions end up in chat or the wrong folder; two docs give two answers |
 | Continuing work or finding history | [current status](docs/progress/current-status.md), then [task index](docs/plans/task-index.md) | work restarts from guesses or old chat |
-| Product, design or code work | `docs/intent/`, then `docs/product/` (none yet) | an unconfirmed guess or a broken promise gets built |
+| Product, design or code work | `docs/intent/`, then `docs/product/` | an unconfirmed guess or a broken promise gets built |
 | Choosing a language, framework, platform or service | `docs/architecture/` (none yet) | an accepted decision is silently reversed |
 
 Before saying anything is checked, run `python3 scripts/check.py`.

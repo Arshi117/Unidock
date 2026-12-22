@@ -46,6 +46,7 @@ A task is done only when the owner says so; saying so also approves merging it i
 `docs/progress/current-status.md` is a snapshot of now, not a log. History lives in `docs/plans/task-index.md` and the progress records.
 
 - Sections, in this order: Where we are (stage, key state, active plan), Waiting on you (only items still open: unmerged branches, drafts, pending confirmations), Next steps (at most 3), Recent progress records (at most 5, newest first).
+- A question only the owner can answer (a choice, an approval, whether a file goes public) is listed under Waiting on you, never only under Next steps.
 - At the end of a task, rewrite the lines the task affects; never append a line per task. Remove an item once it is done and no longer shapes what comes next: its progress record keeps the details.
 - Limits: at most 30 non-blank lines. `scripts/verify_ai_document_authority.py` enforces the line limit and the counts above.
 

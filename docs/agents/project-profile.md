@@ -1,6 +1,6 @@
 # Project profile
 
-verified: 2026-12-18 (UD-02)
+verified: 2026-12-18 (UD-04)
 
 Facts only, each with its source; what is not known yet goes under Unknowns. Rules live in AGENTS.md and the docs it routes to.
 
@@ -28,4 +28,4 @@ Facts only, each with its source; what is not known yet goes under Unknowns. Rul
 - Main path, where these user-level skills are installed: clarify-intent → product-design → system-architecture (prototype for what only an experiment can settle). Small changes skip them.
 
 ## Unknowns
-- Intent (R-01 to R-14) and product (P-01 to P-13) docs exist on the owner's computer but are not committed; what goes public is undecided (source: [docs/README.md](../README.md), 2026-12-18)
+- None open.
