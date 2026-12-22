@@ -32,8 +32,8 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### product-gates
 
 - Command: `python3 scripts/check_product_gates.py` (exit 0 = pass)
-- Proves: every P- decision in `docs/product/` has exactly one row in a gate table, and each of the six gates says `pass:` or `open:` with something after it ([document-governance.md](document-governance.md), Hard-gate record). Decisions in its baseline are named in the output as having no record yet.
-- Does not prove: that a judgement is right, or that a changed decision was judged again; the owner sees those when approving.
+- Proves: every P- decision in `docs/product/` has exactly one record, naming existing hard gates (or `none`) and a result that says `pass:` or `unproven:` with something after it ([document-governance.md](document-governance.md), Hard gates). Decisions in its baseline are named in the output as having no record yet.
+- Does not prove: that a judgement is right, that no touched gate was left out, or that a changed decision was judged again; the owner sees those when approving.
 - Run: after adding or changing a product decision.
 
 ### repo-hygiene

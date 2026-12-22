@@ -57,19 +57,23 @@ supersedes: 2026-11-30-product-v1.md
 - Documents written before UD-05 are listed in the check's baseline and keep their old form: a finished document is not edited only to add frontmatter (owner, 2026-12-22). Never add a new document to the list; an entry follows its file when it is renamed and goes when it is removed.
 - Add no other required key unless a capable agent would act differently without it (Maintaining agent docs).
 
-### Hard-gate record
+### Hard gates
 
-Every product decision (P-) has one row in a gate table in `docs/product/`, whether or not its options were scored (owner, 2026-12-22, UD-09: P-14 to P-22 had been approved without it). The product-gates check enforces the form ([validation.md](validation.md)).
+A hard gate (H-) is a line no option may cross, whatever else speaks for it. It is not a requirement (R-) or a decision (P-): those are what is checked against it. The hard gates are one table in `docs/product/`; changing, adding or dropping one needs the owner's word. The letter H- is the owner's choice (2026-12-22).
+
+Every product decision has one row in a record table there, naming only the gates it touches (owner, 2026-12-22, UD-09: most of P-01 to P-22 had been approved without one). The product-gates check enforces the form ([validation.md](validation.md)).
 
 ```markdown
-| ID | Intent | Safety | Privacy | Accessibility | Commitments | Feasibility |
-|---|---|---|---|---|---|---|
-| P-23 | pass: R-05a | pass: read only | pass: stays on the device (P-02) | pass: words as well as colour | pass: keeps P-06 | open: probe on the real site |
+| Decision | Hard gates touched | Result |
+|---|---|---|
+| P-23 | H-02, H-04 | pass: only reads, and nothing leaves the device |
 ```
 
-- `pass:` names the evidence: an ID, a probe, a source. `open:` names what would settle it. A decision that fails a gate does not stand; a failed option goes in its Rejected line with the gate's name.
+- Go through all the gates, then list those the decision touches; `none` is an answer, with its reason.
+- `pass:` says why. `unproven:` says what was not tried. A decision that crosses a gate does not stand: change or drop it. A dropped option goes in the decision's Rejected line with the gate's ID.
+- A fact nobody has tried that touches no gate is not a gate result; it goes in a list of things still to verify.
 - When a decision changes, its row is judged again in the same task.
-- A draft shown to the owner says which gates are open and which steps of the product-design skill were skipped, so approving it never hides a gap.
+- A draft shown to the owner says what is unproven and which steps of the product-design skill were skipped, so approving it never hides a gap.
 
 ### Public or private
 
