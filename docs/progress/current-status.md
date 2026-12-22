@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-22 (UD-05 in progress)
+Updated: 2026-12-22 (UD-05 done)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -10,7 +10,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Waiting on you
 
-- UD-05 (doc frontmatter) on branch `claude/ud-05-doc-frontmatter`, not merged: sign-off, and whether to backfill frontmatter into the 10 baseline files.
+- Whether to backfill frontmatter into the 10 files in the doc check's baseline (UD-05).
 
 ## Next steps
 

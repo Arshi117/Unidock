@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-22
 task: UD-05
 scope: Adopt the doc frontmatter standard from the init-project skill and enforce it in the doc check
@@ -8,6 +8,8 @@ topics: [docs, frontmatter, checks]
 ---
 
 # UD-05 · Adopt doc frontmatter standard
+
+- Owner sign-off: "完成" (2026-12-22)
 
 ## What was done
 
