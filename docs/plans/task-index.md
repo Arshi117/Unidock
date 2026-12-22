@@ -9,4 +9,4 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 | UD-03 | Auto cleanup on task sign-off | `claude/ud-03-auto-cleanup-on-signoff` | 2026-12-18 | done |
 | UD-04 | Commit pre-init docs and fix prototype ignore | `claude/ud-04-commit-pre-init-docs` | 2026-12-18 | done |
 | UD-05 | Adopt doc frontmatter standard | `claude/ud-05-doc-frontmatter` | 2026-12-22 | done |
-| UD-06 | Fix outdated safety, profile and status lines | `claude/ud-06-fix-outdated-lines` | 2026-12-22 | in progress |
+| UD-06 | Fix outdated safety, profile and status lines | `claude/ud-06-fix-outdated-lines` | 2026-12-22 | done |

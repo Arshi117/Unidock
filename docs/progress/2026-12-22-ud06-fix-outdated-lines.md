@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-22
 task: UD-06
 scope: Correct outdated lines in SECURITY.md, the project profile and current status
@@ -8,6 +8,8 @@ topics: [docs, security, status]
 ---
 
 # UD-06 · Fix outdated safety, profile and status lines
+
+- Owner sign-off: "都完成" (2026-12-22)
 
 ## What was done
 
@@ -33,4 +35,4 @@ None.
 
 ## Next step
 
-The owner reviews this change.
+None for this task.

@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-22 (UD-06 in progress)
+Updated: 2026-12-22 (UD-06 done)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -13,7 +13,6 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed it may not be reversible.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
-- UD-06 (outdated lines in SECURITY.md, the project profile and this file): review, then say whether it is done.
 
 ## Next steps
 
