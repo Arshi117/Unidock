@@ -6,10 +6,10 @@ Status: *canonical* is current and authoritative; *historical* is kept as a reco
 
 | Question | Document | Status |
 |---|---|---|
-| What Unidock must do and must not do (R-, N-items) | [intent/2026-12-17-intent-v1.md](intent/2026-12-17-intent-v1.md) | canonical |
+| What Unidock must do and must not do (R-, N-items) | [intent/2026-12-23-intent-v2.md](intent/2026-12-23-intent-v2.md) | canonical |
 | What the first release promises, leaves out and decides (P-, PN-items), and the hard gates it is held against (H-items) | [product/2026-12-22-product-v2.md](product/2026-12-22-product-v2.md) | canonical |
 | Which screens, actions, flows and states it has (S-, A-, F-, G-items) | [product/exp-spec/2026-12-22-v2-screens.md](product/exp-spec/2026-12-22-v2-screens.md) | canonical |
-| What the product documents said before v2 | [product/2026-12-17-product-v1.md](product/2026-12-17-product-v1.md), [product/2026-12-22-product-v1-daily-use.md](product/2026-12-22-product-v1-daily-use.md), [product/exp-spec/2026-12-17-v1-screens.md](product/exp-spec/2026-12-17-v1-screens.md), [product/exp-spec/2026-12-22-v1-screens-daily-use.md](product/exp-spec/2026-12-22-v1-screens-daily-use.md) | historical (superseded 2026-12-23) |
+| What the intent and product documents said before v2 | [intent/2026-12-17-intent-v1.md](intent/2026-12-17-intent-v1.md), [product/2026-12-17-product-v1.md](product/2026-12-17-product-v1.md), [product/2026-12-22-product-v1-daily-use.md](product/2026-12-22-product-v1-daily-use.md), [product/exp-spec/2026-12-17-v1-screens.md](product/exp-spec/2026-12-17-v1-screens.md), [product/exp-spec/2026-12-22-v1-screens-daily-use.md](product/exp-spec/2026-12-22-v1-screens-daily-use.md) | historical (superseded 2026-12-23) |
 | What v1 looks like (P-11) | [product/design-decisions/2026-12-17-visual-style.md](product/design-decisions/2026-12-17-visual-style.md) | canonical |
 | Whether Monash's rules, Ed's terms and privacy law allow v1, and what v1 must do (RA-02) | [research/2026-12-19-terms-and-privacy.md](research/2026-12-19-terms-and-privacy.md) | canonical |
 | Visual style references for P-11 | `docs/product/design-explorations/` | reference (sample data, unit codes invented) |
