@@ -14,3 +14,4 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 | UD-08 | Add the finished design step before architecture | `claude/ud-08-design-before-architecture` | 2026-12-22 | done |
 | UD-09 | Hard gates recorded for every product decision | `claude/ud-09-hard-gate-records` | 2026-12-22 | done |
 | UD-10 | Today layouts | `claude/ud-10-today-layouts` | 2026-12-23 | done |
+| UD-11 | Mocks of the remaining screens | `claude/ud-11-remaining-screen-mocks` | 2026-12-23 | in progress |
