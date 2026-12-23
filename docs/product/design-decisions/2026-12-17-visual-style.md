@@ -1,5 +1,7 @@
 # Visual style decision (P-11)
 
+> Superseded by [visual style v2](2026-12-23-visual-style.md) (UD-10, 2026-12-23).
+
 - Date: 2026-12-17 · State: **approved** by the owner 2026-12-17 · Belongs to: [product v1](../2026-12-17-product-v1.md)
 - Moved here unchanged from product v1 on 2026-12-19 (UD-04), so that design can change without touching the product decisions. P-08, the accessibility floor, stays in product v1 and binds this document.
 
