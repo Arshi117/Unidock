@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-22
 task: UD-09
 scope: Unidock's own hard gates, a record against them for every product decision, and checks that enforce that and keep finished documents unedited
@@ -20,6 +20,7 @@ Owner: "四处都改" (2026-12-22), after asking why only P-02 and P-03 had a ha
 - [Product v2](../product/2026-12-22-product-v2.md) and [experience spec v2](../product/exp-spec/2026-12-22-v2-screens.md), approved by the owner 2026-12-23 ("写进项目"). They join v1 and its daily-use supplements, add H-01 to H-08 and the records of P-01 to P-22, and change P-18, P-03, P-14 and P-20: a completed or hidden unit is on no list and brings no reminder, and an empty list stays empty. The four old files are marked superseded, their only edit; links in the document index, the profile and current status follow.
 - [Intent v2](../intent/2026-12-23-intent-v2.md): R-15, R-16 and R-17 replace R-05a (all deadlines), R-05c (new announcements) and R-14 (each exam), which spoke of every unit against P-18 and P-03. Nothing else in the requirements or non-goals changed; the change log of v1 stays in v1, and its name check moved to the risks. Asked "确认 R-15 到 R-17，并把需求文档 v2 写进项目吗？", the owner answered "确认 R-15 到 R-17" (2026-12-23) → all three confirmed.
 - Owner decisions, 2026-12-22: the eight hard gates ("对，就按这 8 条") and their letter H-.
+- Owner sign-off: "完成" (2026-12-23)
 
 ## Problems met
 
@@ -49,4 +50,4 @@ Owner: "四处都改" (2026-12-22), after asking why only P-02 and P-03 had a ha
 
 ## Next step
 
-The owner's sign-off of this task. After it: several clearly different layouts for Today (S-03), each held against the hard gates.
+Several clearly different layouts for Today (S-03), each held against the hard gates.
