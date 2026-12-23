@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-23
 task: UD-10
 scope: The layout of Today (S-03), picked by the owner from several, and visual style v2 (P-11) with the side panel and the press feel
@@ -18,6 +18,7 @@ topics: [design, today, mocks, style]
   - the whole screen: "定了" (all 2026-12-23).
 - [Today mock](../product/design-explorations/2026-12-23-today-mock.html): the picked screen with made-up data, in a normal week, the fullest week (eight units), an empty one and with Moodle signed out; two window sizes, day and night.
 - [Visual style v2](../product/design-decisions/2026-12-23-visual-style.md) (P-11), approved by the owner 2026-12-23 ("批准，写进去"). It replaces the version of 2026-12-17, which is marked superseded. Its four changes are listed at its top.
+- Owner sign-off: "UD-10 完成" (2026-12-23)
 
 ## Problems met
 

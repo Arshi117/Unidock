@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-23 (UD-10 waiting for sign-off)
+Updated: 2026-12-23 (UD-10 done)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -14,7 +14,6 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Waiting on you
 
-- Is UD-10 (Today layouts) done? Its branch `claude/ud-10-today-layouts` is committed, not merged.
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed it may not be reversible.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
