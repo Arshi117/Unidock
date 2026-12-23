@@ -32,7 +32,7 @@ DECISION_LETTER, GATE_LETTER = "P", "H"
 GATE_HEADER = ["ID", "Kind", "Line", "From"]
 RECORD_HEADER = ["Decision", "Hard gates touched", "Result"]
 # Decisions approved before this check existed. Only ever remove entries.
-RECORD_BASELINE = {f"P-{n:02d}" for n in range(1, 23)}
+RECORD_BASELINE = set()
 
 DECISION = re.compile(r"^(?:#{2,6}\s+|(?:[-*]\s+)?\*\*)(" + DECISION_LETTER + r"-\d+)\b")
 RESULT = re.compile(r"^(pass|unproven):\s*\S")

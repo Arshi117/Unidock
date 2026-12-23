@@ -1,6 +1,7 @@
 ---
 type: product-spec
-status: approved
+status: superseded
+superseded_by: 2026-12-22-v2-screens.md
 date: 2026-12-22
 task: UD-07
 scope: Screen states and actions for P-16 to P-22 (time zones, account change, completed units, storage, unread dates, sync check, problem report)

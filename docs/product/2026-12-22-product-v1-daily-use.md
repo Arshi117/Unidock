@@ -1,6 +1,7 @@
 ---
 type: product
-status: approved
+status: superseded
+superseded_by: 2026-12-22-product-v2.md
 date: 2026-12-22
 task: UD-07
 scope: What v1 does about time zones, shared computers, new semesters, lost data, missed deadlines, checking each sync and problem reports
