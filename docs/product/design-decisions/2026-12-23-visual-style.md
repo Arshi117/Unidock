@@ -1,6 +1,7 @@
 ---
 type: product
-status: approved
+status: superseded
+superseded_by: 2026-12-24-visual-style.md
 date: 2026-12-23
 task: UD-10
 scope: How Unidock looks and how a press feels (P-11), with the side panel every screen shares

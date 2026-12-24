@@ -4,7 +4,8 @@
 Usage:
     python3 scripts/check_product_gates.py
 
-Reads the Markdown files in docs/product/, subfolders included:
+Reads the Markdown files in docs/product/, subfolders included, except those
+whose frontmatter says `status: superseded` (their new version holds the tables):
 - a hard gate is a row H-NN in a table with the header GATE_HEADER;
 - a decision is a line that starts with its ID, in bold or as a heading,
   e.g. `**P-23 ...` or `### P-23 ...`;
@@ -36,6 +37,7 @@ RECORD_BASELINE = set()
 
 DECISION = re.compile(r"^(?:#{2,6}\s+|(?:[-*]\s+)?\*\*)(" + DECISION_LETTER + r"-\d+)\b")
 RESULT = re.compile(r"^(pass|unproven):\s*\S")
+SUPERSEDED = re.compile(r"---\n(?:(?!---\n).*\n)*?status:\s*superseded\s*\n")
 FENCE = re.compile(r"^```.*?^```[^\n]*$", re.S | re.M)
 
 
@@ -48,8 +50,11 @@ def scan(folder):
     decisions, records, gates = {}, [], []
     for path in sorted(folder.rglob("*.md")):
         name = path.relative_to(folder).as_posix()
+        text = path.read_text(encoding="utf-8-sig")
+        if SUPERSEDED.match(text):
+            continue
         table = None
-        for line in FENCE.sub("", path.read_text(encoding="utf-8-sig")).splitlines():
+        for line in FENCE.sub("", text).splitlines():
             found = DECISION.match(line)
             if found:
                 decisions.setdefault(found.group(1), name)

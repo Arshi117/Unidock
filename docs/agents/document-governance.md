@@ -12,6 +12,7 @@ Document types, locations and one owner per rule. AGENTS.md links here when a do
 | Product decisions (P-items) | `docs/product/` | `YYYY-MM-DD-product-vN.md`; a new version supersedes the old one and keeps its P-IDs |
 | Design decisions (visual style) | `docs/product/design-decisions/` | `YYYY-MM-DD-<topic>.md`; keeps the P-ID of the product decision it spells out |
 | Experience specs (screens S-, actions A-, flows F-, states G-) | `docs/product/exp-spec/` | `YYYY-MM-DD-vN-screens.md`; a new version supersedes the old one and keeps its IDs |
+| Mocks and style studies | `docs/product/design-explorations/` | `YYYY-MM-DD-<topic>.html`, one file that opens by itself; made-up data only. A mock the owner called final is named by the document it draws; a later change is a new file |
 | Architecture decisions | `docs/architecture/` | `YYYY-MM-DD-architecture-vN.md`; decisions carry stable IDs D-01, D-02, … (A- is taken by actions in the product docs), and each says why it was chosen, what was rejected and when to revisit it; a new version supersedes the old one and keeps its D-IDs |
 | Experiment (prototype) conclusions | `docs/architecture/prototype/`, made by the first experiment; committed like any other doc | `YYYY-MM-DD-<question>.md`; the experiment code stays in a `prototype` folder at the repo root, which git ignores with the rule /prototype/ (the leading slash keeps it off `docs/architecture/prototype/`) |
 | Task plans and the task register | `docs/plans/`; register is `docs/plans/task-index.md` | fixed register |
