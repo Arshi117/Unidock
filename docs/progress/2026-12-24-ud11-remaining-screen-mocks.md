@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-24
 task: UD-11
 scope: Finished mocks of every screen in every state, and the intent, product, screen and style documents that follow from them
@@ -20,6 +20,7 @@ topics: [design, mocks, grades, support, units, icons]
 - Hard gate H-01 now allows links to the university's own student services (owner, 2026-12-24: "可以").
 - Two questions found while drawing were answered the same day: a dropped unit leaves with its deadlines and one notice says so ("可以", P-18 rule 5); every unit has a unit code ("一门课肯定会有课号的", PQ-07).
 - The four v2 documents are marked superseded. [Document governance](../agents/document-governance.md) has a row for mocks and style studies.
+- Owner sign-off: "UD-11 完成" (2026-12-24)
 
 ## Problems met
 

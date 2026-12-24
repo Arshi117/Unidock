@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-24 (UD-11 finished, waiting for sign-off)
+Updated: 2026-12-24 (UD-11 done)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -14,7 +14,6 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Waiting on you
 
-- UD-11: is it done? Its branch is not merged yet.
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed it may not be reversible.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
