@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-25
 task: UD-12
 scope: The first architecture document, the change to an extension only, its own icon, and the documents and README that follow from it
@@ -16,10 +16,11 @@ topics: [architecture, extension, icon, readme, prototype]
 - Written into `docs/` after the owner's "批准这些草稿" (2026-12-25):
   - approved: [product v4](../product/2026-12-25-product-v4.md), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md), [visual style v4](../product/design-decisions/2026-12-25-visual-style.md); their v3 versions are marked superseded. Each lists its changes at the top;
   - as proposed at first: [intent v4](../intent/2026-12-25-intent-v4.md) with R-19, [architecture v1](../architecture/2026-12-25-architecture-v1.md) with D-01 to D-18, and a new [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html).
-- Four numbered points were then put to the owner: confirm R-19; accept D-01 to D-18; the mock is final; the read-marks line in AGENTS.md may change. Answer: "四件都同意" (2026-12-25). So R-19 is confirmed and intent v3 superseded, D-01 to D-18 are accepted, the mock is final, and AGENTS.md names the first sync as the one exception. The line in AGENTS.md reaches other sessions only after the merge into `main`.
+- Four numbered points were then put to the owner: confirm R-19; accept D-01 to D-18; the mock is final; the read-marks line in AGENTS.md may change. Answer: "四件都同意" (2026-12-25). So R-19 is confirmed and intent v3 superseded, D-01 to D-18 are accepted, the mock is final, and AGENTS.md names the first sync as the one exception.
 - The owner's answers on the product changes (2026-12-25): P-10 "不要，在后台续，页面可以不开"; P-12 "确认"; P-13, a grade without a time, "那就不写", read as: it is not pointed out as new; P-17, the words of P-06 and P-19, and P-03 "可以". On the first sync (P-06): "我感觉可以在该星期内的公告不显示已读，该怎么样怎么样，一周前的默认已读".
 - Unidock's own icon, a sailing boat in three brush strokes: "6吧", after "感觉不好看，你参考一下梵高简笔画风格" and "好丑，不要有颜色". It is in `assets/icon/`.
 - [README](../../README.md) and its Chinese version rewritten, following the order of the README of github.com/Nongfsq/ftop at the owner's request; the pictures in `assets/readme/` come from the mock. [Document governance](../agents/document-governance.md) has a row for `assets/`.
+- Owner sign-off: "UD-12 完成" (2026-12-25)
 
 ## Problems met
 
@@ -48,7 +49,7 @@ topics: [architecture, extension, icon, readme, prototype]
 
 - Unproven against the hard gates: P-03, P-04, P-06, P-09, P-15 and P-23. Sending a done or read mark was tried on neither site (D-10, the least certain decision).
 - Nothing is released before Monash and Ed have both answered in writing.
-- Test browser profiles without any sign-in are left in the ignored `prototype/` folder and in the temp folder; deleting them needs the owner's yes.
+- Test browser profiles without any sign-in are left in the temp folder; deleting them needs the owner's yes. Those in the ignored `prototype/` folder go with the worktree.
 
 ## Next step
 

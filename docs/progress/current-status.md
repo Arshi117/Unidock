@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-25 (UD-12 in progress)
+Updated: 2026-12-25 (UD-12 done)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -15,7 +15,6 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Waiting on you
 
-- Is UD-12 (Architecture v1) done? Its branch is not merged into `main`.
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed it may not be reversible.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
@@ -29,7 +28,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
-- [UD-12 Architecture v1](2026-12-25-ud12-architecture.md), in progress
+- [UD-12 Architecture v1](2026-12-25-ud12-architecture.md)
 - [UD-11 Mocks of the remaining screens](2026-12-24-ud11-remaining-screen-mocks.md)
 - [UD-10 Today layouts](2026-12-23-ud10-today-layouts.md)
 - [UD-09 Hard-gate records](2026-12-22-ud09-hard-gate-records.md)

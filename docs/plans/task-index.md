@@ -15,4 +15,4 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 | UD-09 | Hard gates recorded for every product decision | `claude/ud-09-hard-gate-records` | 2026-12-22 | done |
 | UD-10 | Today layouts | `claude/ud-10-today-layouts` | 2026-12-23 | done |
 | UD-11 | Mocks of the remaining screens | `claude/ud-11-remaining-screen-mocks` | 2026-12-23 | done |
-| UD-12 | Architecture v1 | `claude/ud-12-architecture` | 2026-12-24 | in progress |
+| UD-12 | Architecture v1 | `claude/ud-12-architecture` | 2026-12-24 | done |
