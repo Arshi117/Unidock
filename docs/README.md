@@ -25,6 +25,7 @@ Status: *canonical* is current and authoritative; *historical* is kept as a reco
 | Form, stack, storage, sync, sign-in and release (D-items) | [architecture/2026-12-25-architecture-v1.md](architecture/2026-12-25-architecture-v1.md) | canonical |
 | Rules for agents | [AGENTS.md](../AGENTS.md) and [agents/](agents/) | canonical |
 | Where things stand now and what is next | [progress/current-status.md](progress/current-status.md) | canonical |
+| In which steps the first usable version is built, and how each is checked | [plans/2026-12-25-deadlines-first.md](plans/2026-12-25-deadlines-first.md) | canonical |
 | Which tasks exist and their state | [plans/task-index.md](plans/task-index.md) | canonical |
 | What each task did | [progress/](progress/README.md) | historical (one record per task) |
 

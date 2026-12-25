@@ -6,6 +6,7 @@ How a task runs: its ID, branch, commits, progress record and the current-status
 
 - Task IDs are `UD-NN`, two digits, sequential. UD-01 is project init. Never infer the next number from branches or the index; claim it (below) before first use.
 - Commit locally at each checkpoint, message `UD-NN: <summary>`.
+- A plan whose tasks follow one another runs under one ID, on one branch: its tasks are `UD-NN.1`, `UD-NN.2` and so on, and each gets its own commit, `UD-NN.1: <summary>` (owner, 2026-12-25, UD-13). The numbers are never reused or reordered. Only the `UD-NN` is claimed.
 
 ## Claiming a task ID
 

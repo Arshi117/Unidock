@@ -72,7 +72,7 @@ A check your change breaks is repaired in the same branch. Separate repair work 
 
 Owner, 2026-12-22: made-up test data, and the owner's own account may be used too.
 
-- **Made-up set**: committed, and written before the first feature is built. It covers every case the experience spec's "Accepted by" columns name. Automated tests use only this set. Names, unit codes, texts and grades are invented, never copied from an account.
+- **Made-up set**: committed, and written task by task: each task first writes the cases its own tests need, then its code (owner, 2026-12-25, UD-13). By the time a screen is finished, the set covers every case the experience spec's "Accepted by" column names for it. Automated tests use only this set. Names, unit codes, texts and grades are invented, never copied from an account.
 - **Saved page layouts**: a parser test may keep the structure of a real Moodle page once every text, ID, link and token in it has been replaced.
 - **The owner's account**: for checks by hand on the real sites, read-only. What it returns stays on the owner's computer in a git-ignored place; records hold the result, not the data. Sending a done or read mark still needs the owner's yes each time.
 
