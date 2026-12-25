@@ -6,15 +6,14 @@ Status: *canonical* is current and authoritative; *historical* is kept as a reco
 
 | Question | Document | Status |
 |---|---|---|
-| What Unidock must do and must not do (R-, N-items) | [intent/2026-12-24-intent-v3.md](intent/2026-12-24-intent-v3.md) | canonical, until R-19 in v4 is confirmed |
-| The next version of the intent: an extension only, no website (R-19 in place of R-04) | [intent/2026-12-25-intent-v4.md](intent/2026-12-25-intent-v4.md) | proposed: R-19 waits for the owner |
+| What Unidock must do and must not do (R-, N-items) | [intent/2026-12-25-intent-v4.md](intent/2026-12-25-intent-v4.md) | canonical |
 | What the first release promises, leaves out and decides (P-, PN-items), and the hard gates it is held against (H-items) | [product/2026-12-25-product-v4.md](product/2026-12-25-product-v4.md) | canonical |
 | Which screens, actions, flows and states it has (S-, A-, F-, G-items) | [product/exp-spec/2026-12-25-v4-screens.md](product/exp-spec/2026-12-25-v4-screens.md) | canonical |
 | What the intent and product documents said before v2 | [intent/2026-12-17-intent-v1.md](intent/2026-12-17-intent-v1.md), [product/2026-12-17-product-v1.md](product/2026-12-17-product-v1.md), [product/2026-12-22-product-v1-daily-use.md](product/2026-12-22-product-v1-daily-use.md), [product/exp-spec/2026-12-17-v1-screens.md](product/exp-spec/2026-12-17-v1-screens.md), [product/exp-spec/2026-12-22-v1-screens-daily-use.md](product/exp-spec/2026-12-22-v1-screens-daily-use.md) | historical (superseded 2026-12-23) |
 | What v1 looks like and how it moves (P-11) | [product/design-decisions/2026-12-25-visual-style.md](product/design-decisions/2026-12-25-visual-style.md) | canonical |
-| What every screen looks like in every state | [product/design-explorations/2026-12-25-all-screens-mock.html](product/design-explorations/2026-12-25-all-screens-mock.html) | canonical (made-up data); its changed screens are not yet called final |
+| What every screen looks like in every state | [product/design-explorations/2026-12-25-all-screens-mock.html](product/design-explorations/2026-12-25-all-screens-mock.html) | canonical (made-up data) |
 | The same before the change to an extension only | [product/design-explorations/2026-12-24-all-screens-mock.html](product/design-explorations/2026-12-24-all-screens-mock.html) | historical (called final 2026-12-24) |
-| What the product, screens and style documents said in v3 | [product/2026-12-24-product-v3.md](product/2026-12-24-product-v3.md), [product/exp-spec/2026-12-24-v3-screens.md](product/exp-spec/2026-12-24-v3-screens.md), [product/design-decisions/2026-12-24-visual-style.md](product/design-decisions/2026-12-24-visual-style.md) | historical (superseded 2026-12-25) |
+| What the intent, product, screens and style documents said in v3 | [intent/2026-12-24-intent-v3.md](intent/2026-12-24-intent-v3.md), [product/2026-12-24-product-v3.md](product/2026-12-24-product-v3.md), [product/exp-spec/2026-12-24-v3-screens.md](product/exp-spec/2026-12-24-v3-screens.md), [product/design-decisions/2026-12-24-visual-style.md](product/design-decisions/2026-12-24-visual-style.md) | historical (superseded 2026-12-25) |
 | What the intent, product, screens and style documents said in v2 | [intent/2026-12-23-intent-v2.md](intent/2026-12-23-intent-v2.md), [product/2026-12-22-product-v2.md](product/2026-12-22-product-v2.md), [product/exp-spec/2026-12-22-v2-screens.md](product/exp-spec/2026-12-22-v2-screens.md), [product/design-decisions/2026-12-23-visual-style.md](product/design-decisions/2026-12-23-visual-style.md) | historical (superseded 2026-12-24) |
 | What the visual style said before v2 | [product/design-decisions/2026-12-17-visual-style.md](product/design-decisions/2026-12-17-visual-style.md) | historical (superseded 2026-12-23) |
 | Whether Monash's rules, Ed's terms and privacy law allow v1, and what v1 must do (RA-02) | [research/2026-12-19-terms-and-privacy.md](research/2026-12-19-terms-and-privacy.md) | canonical |
@@ -23,7 +22,7 @@ Status: *canonical* is current and authoritative; *historical* is kept as a reco
 | Which time zone Moodle's dates use, and whether the calendar and the unit lists agree (probe E8) | [architecture/prototype/2026-12-22-moodle-dates.md](architecture/prototype/2026-12-22-moodle-dates.md) | canonical |
 | Do the video players work inside an extension page (E9) | [architecture/prototype/2026-12-24-video-in-extension-page.md](architecture/prototype/2026-12-24-video-in-extension-page.md) | canonical |
 | Can a real extension read in the background, keep data and open quickly (E10) | [architecture/prototype/2026-12-25-extension-background.md](architecture/prototype/2026-12-25-extension-background.md) | canonical |
-| Form, stack, storage, sync, sign-in and release (D-items) | [architecture/2026-12-25-architecture-v1.md](architecture/2026-12-25-architecture-v1.md) | proposed: no D- item is accepted yet |
+| Form, stack, storage, sync, sign-in and release (D-items) | [architecture/2026-12-25-architecture-v1.md](architecture/2026-12-25-architecture-v1.md) | canonical |
 | Rules for agents | [AGENTS.md](../AGENTS.md) and [agents/](agents/) | canonical |
 | Where things stand now and what is next | [progress/current-status.md](progress/current-status.md) | canonical |
 | Which tasks exist and their state | [plans/task-index.md](plans/task-index.md) | canonical |

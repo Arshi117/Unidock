@@ -9,7 +9,7 @@ Facts only, each with its source; what is not known yet goes under Unknowns. Rul
 - Task-ID prefix: `UD`, fixed (source: owner's choice, 2026-12-17, UD-01)
 
 ## Stack
-- Not accepted yet; no app code. Proposed in the [architecture draft](../architecture/2026-12-25-architecture-v1.md) (source: UD-12)
+- Accepted, not scaffolded yet; no app code: a browser extension in TypeScript with WXT, React and Dexie (source: D-03 to D-05 in the [architecture](../architecture/2026-12-25-architecture-v1.md))
 - Repo tools are Python 3 scripts run with `python3` (source: checked 2026-12-17)
 
 ## Commands

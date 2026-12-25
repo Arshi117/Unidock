@@ -1,6 +1,6 @@
 ---
 type: architecture
-status: proposed
+status: accepted
 date: 2026-12-25
 task: UD-12
 scope: The form, stack, storage, sync, sign-in, marks, checks and release of Unidock's first release (D-01 to D-18)
@@ -9,9 +9,9 @@ topics: [extension, stack, storage, sync, sign-in, privacy, testing, release]
 
 # Unidock architecture v1
 
-- State: **proposed**. The owner chose the form (D-01) on 2026-12-25; no other D- decision is accepted.
+- State: **accepted** by the owner 2026-12-25, D-01 to D-18. Asked for "接受 D-01 到 D-18" as the second of four numbered points, the owner answered "四件都同意".
 - Builds on: [intent v4](../intent/2026-12-25-intent-v4.md) (R-01 to R-19, N-01 to N-05), [product v4](../product/2026-12-25-product-v4.md) (P-01 to P-24, H-01 to H-08), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-, A-, F-, G-items), [visual style v4](../product/design-decisions/2026-12-25-visual-style.md), the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), probes [E0 to E7](prototype/2026-12-17-lms-access.md) and [E8](prototype/2026-12-22-moodle-dates.md), experiments E9 on [videos](prototype/2026-12-24-video-in-extension-page.md) and E10 on [a real extension](prototype/2026-12-25-extension-background.md), [terms and privacy check](../research/2026-12-19-terms-and-privacy.md).
-- **It cannot be accepted yet.** D-01 contradicts the confirmed R-04 ("a website plus a browser extension"). What has to change first is under [Other documents](#other-documents-this-needs).
+- D-01 replaces the form in the old R-04 ("a website plus a browser extension"); R-19, confirmed the same day, says extension only. What changed elsewhere is under [Other documents](#other-documents-this-changed).
 - "Not proven" marks what nobody has tried. A decision that rests on such a fact has a line **If it turns out false**.
 
 ## Starting facts
@@ -22,7 +22,7 @@ topics: [extension, stack, storage, sync, sign-in, privacy, testing, release]
 | Chrome and Edge on a computer; no phone, Safari or Firefox | P-02, PN-08 |
 | Monash's Moodle cannot be read by a server or by a website: its mobile service is off, it sends no cross-site permission header, and its session cookie is `HttpOnly` and `SameSite=Lax` | E0; public header check, 2026-12-24 |
 | Unidock is given out on GitHub first, not in a store | owner, 2026-12-24: "我们先放github吧" |
-| The language is open: "之后决定" (owner, 2026-12-24). D-03 proposes one | owner |
+| The language is open: "之后决定" (owner, 2026-12-24). D-03 chooses one | owner |
 | No release date and no hours per week are set; most code will be written by agents | not answered; assumption |
 | No reference project to follow | owner, 2026-12-24: "没有" |
 | Nothing may leave the device; no account, statistics or crash upload | H-04, R-08 |
@@ -74,7 +74,7 @@ Reading: the student clicks the Unidock icon and a normal tab opens with the scr
 
 ### D-01 · Form: a browser extension whose own pages are the product (R-04, R-11, P-02, H-04, H-08)
 
-- Context: R-04 says website plus extension. The owner reopened it on 2026-12-24 ("一定要做插件吗？").
+- Context: R-04 said website plus extension. The owner reopened it on 2026-12-24 ("一定要做插件吗？").
 - Guarantee: what Unidock reads never leaves the student's browser, and the student needs one thing only.
 - Options: see the comparison below.
 - Why: Moodle can be read only in the student's signed-in browser (B1), so an extension is needed in every form that passes the gates. Its own pages can show everything; a website would add a second program, a passage between the two through which student data flows, and a place to host.
@@ -82,7 +82,7 @@ Reading: the student clicks the Unidock icon and a normal tab opens with the scr
 - Rejected: (A) website plus extension: passes the gates, but costs more for the same screens; (C) website with a server that signs in for the student: fails H-04 and H-08, and H-05 where it stores the password; (D) desktop program with a browser inside: the student would sign in to Monash inside our program, which puts B4 in our hands. Also dropped: a userscript (needs another extension), a bookmarklet (no background, no store), an official Monash interface (needs an approval nobody has).
 - Revisit when: phone use is wanted (PQ-01), or Monash offers an interface for students.
 - Consequences: there is no web address to open Unidock from; it exists only in the browser where it is installed. Nobody can look at it before installing, except in pictures. A website added later is extra work, kept small by D-17.
-- Owner: chosen 2026-12-25 ("只做插件"), after the comparison and the video test. Not yet accepted: R-04 has to change first.
+- Owner: chosen 2026-12-25 ("只做插件"), after the comparison and the video test. Accepted 2026-12-25, after R-19.
 
 | | A Website + extension | **B Extension only** | C Website with a server | D Desktop program |
 |---|---|---|---|---|
@@ -106,7 +106,7 @@ Reading: the student clicks the Unidock icon and a normal tab opens with the scr
 - Rejected: (b) now: review takes days, the store wants a privacy policy, and a public listing needs Monash's and Ed's answers first; (c) two routes to look after for one user.
 - Revisit when: anyone but the owner is to use it, or students fail at the installing steps.
 - Consequences: installing takes about six steps, developer mode stays on, and Chrome describes this route as meant for development. Chrome switches such extensions off when developer mode is switched off. That Unidock is still there after a restart, and that replacing the folder and pressing reload works, is tried by hand with the first real build. **If it turns out false**: a new version is loaded from a new folder, which kept the data in E10; and if Unidock were gone after a restart, a store (b) would be needed before anyone but the owner uses it. Students do not get a fix unless they fetch it; when Moodle changes a page, old copies stay broken. Unidock does not ask GitHub for new versions by itself, because that would be a request the student did not press; Settings gets a link "See the latest version". The key in the manifest is a public one; its private half stays out of the repository. An ID from our own key may differ from the ID a store gives; then the data saved under the old ID does not move over.
-- Owner: GitHub first, 2026-12-24 ("我们先放github吧"). The rest: not yet accepted.
+- Owner: GitHub first, 2026-12-24 ("我们先放github吧"). The rest: accepted 2026-12-25.
 
 The repository is public, so **any published release is a public release**. The written answers from Monash and Ed come first. Until both exist, a build stays on the owner's computer or in an unpublished draft.
 
@@ -120,7 +120,7 @@ The repository is public, so **any published release is a public release**. The 
 - Rejected: (b) works, but the manifest, the three outputs and reloading while building would be our own scripts to maintain; (c) no types between parser and screen, in the place where mistakes hide deadlines.
 - Revisit when: WXT gets no release for six months, or blocks an update of TypeScript or Vite.
 - Consequences: WXT is not yet at version 1.0, so an update can break the build. Only the entry files may use it, so it can be replaced by plain Vite. Whether WXT 0.21 works with TypeScript 7 is not proven and is tried first when the project is set up; if it does not, TypeScript 6 is used.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-04 · Screens: React with our own styles (P-07, P-08, P-11)
 
@@ -132,7 +132,7 @@ The repository is public, so **any published release is a public release**. The 
 - Rejected: (b) its current main version is three months old (2026-09-30), and what it saves is download size; (c) fewer people know it, no gain here; (d) partial updates while a sync runs (G-05) would be written by hand on eleven screens. The browser's own translation system for extensions was also dropped: it follows the browser's language and cannot be switched in Settings (P-07).
 - Revisit when: opening Today misses the time in E10, and measuring shows React is the cause.
 - Consequences: the mock's code is not reused, only its styles and drawings. Every control is our own, so its keyboard use and its words for screen readers are ours to test (D-18).
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-05 · Storage: the browser's own database in the extension (P-02, P-05, P-17, G-04, G-08)
 
@@ -150,7 +150,7 @@ The repository is public, so **any published release is a public release**. The 
 - Revisit when: the saved text of one student passes 500 MB, or a list takes over 200 ms to read.
 - Consequences: opening Unidock shows saved data at once, before the account check has answered. If someone else has signed in to Moodle in the same browser profile, the first student's data is visible for those seconds, and for longer when offline. P-17 rule 1 allows it: hidden "as soon as Unidock sees" the other account. The data is not encrypted: anyone who can use the browser profile can read it (P-17, PN-12). By Chrome's documentation clearing browsing data does not remove an extension's storage (not tried for this database). Removing the extension does. No copy exists on another computer (P-19).
 - Tested in E10 (supports): a large set of made-up records was the same after the background program stopped, after a restart and after an update, in Chrome and Edge.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 P-05 is answered here: kept are deadlines with instructions, announcements, unit structure, file names, page and lesson text, grades. Pictures inside a text are loaded when it is shown and are missing offline.
 
@@ -172,7 +172,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Consequences: when loaded by hand, the browser shows **no** warning about these sites (a store install would). So the installing steps on GitHub and the first page must name every site Unidock can read and change, and release notes must name a new one. A token that lets anyone act as the student on Ed lies in the extension's storage, as it already does in the browser's storage for Ed. Ed's interface is not documented and can change any day.
 - Tested in E10 (supports), in Chrome only: the first read, four half-hourly ones, and two more with third-party cookies blocked. Not proven in Edge, which needs one more sign-in, and for the kinds of page E10 did not read ([open questions](#open-questions-and-risks)).
 - **If it turns out false** (P-04), for example in Edge: option (b), one inactive tab per site, only while Unidock is open. P-04's "about every 30 minutes" would then need a new version.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-07 · Understanding pages: separate readers that say "I can't read this" (H-03, P-12, P-20, G-03)
 
@@ -185,7 +185,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Revisit when: the reader for a page breaks more than twice in a semester.
 - Consequences: when Moodle changes a page, that part stops with a message until Unidock is updated and the student has fetched the update. Only Monash's page layout is covered.
 - Tested in E10: cheerio's small build ran in the background program and read Moodle's pages there.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-08 · Sync: small saved jobs, then a check (P-04, P-21, G-03, G-05, G-11, S-02)
 
@@ -217,7 +217,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Consequences: nothing is read while the browser is closed. A first sync with many units takes many minutes. An edited text can look up to date for a week unless it is opened. Requests repeat every half hour even when nothing is new; for four units that is an estimated 30 to 40.
 - Tested in E10 (supports), in Chrome: alarms came on time, each started a background program that had been stopped, and each read everything.
 - **If it turns out false** (P-04): if alarms do not run as documented, sync runs when Unidock is opened and by "Sync now", and P-04 needs a new version.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-09 · Staying signed in without touching the sign-in page (P-10, N-02, PN-11, G-02, H-05)
 
@@ -234,7 +234,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Revisit when: real use shows how often the banner appears.
 - Consequences: a tab can appear for a few seconds and close again, also while the student is doing something else in the browser. This is what P-10 rule 2 in product v4 says. A browser left open and unattended can be signed in to Moodle again without anyone there, as long as Monash's own sign-in is still valid; that is the reading of clause 2.6.13 that P-10 names, so the question to Monash must say so. Regular reads keep the Moodle session alive (P-10).
 - **Not proven, and E10 does not settle it**: that an inactive tab completes *Monash's* sign-in once Moodle has logged out (for Echo360, with Moodle signed in, it worked), and that Ed renews its token there. Real use shows it. **If it turns out false**: no silent renewing; G-02 appears after each 4 idle hours, and for Ed at the latest every 14 days.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-10 · Marks: saved first, sent once, only on a press (P-06, P-15, R-09, H-02, G-07)
 
@@ -263,7 +263,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Revisit when: Monash or Ed objects, or a test shows that a mark changes more than itself.
 - Consequences: a mark can reach the site minutes or days after the press. An older announcement that the student read on Moodle can need one more press here; this concerns only posts that turned old before Unidock saw them read. P-06 asks for both "read on Moodle → read in Unidock" and not taking over "read" from a post that is merely old; Moodle does not show which of the two it was. After the first sync this choice never hides an unread announcement. At the first sync an announcement older than 7 days that the student never read is not pointed out; the owner chose this (P-06).
 - **If it turns out false** (P-06, P-15): each of the four rows stands alone. One that does not work, or changes more than itself, is switched off; its button then opens the original site (P-15), and for announcements the mark is kept in Unidock only, which needs a new version of P-06.
-- Owner: not yet accepted. **No row is built as sending before one real try, with the owner's yes for each.**
+- Owner: accepted 2026-12-25. **No row is built as sending before one real try, with the owner's yes for each.**
 
 ### D-11 · Deadlines and times: one pure calculation from every date found (P-16, P-18, P-20, H-03, G-06)
 
@@ -287,7 +287,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Revisit when: a real deadline was shown wrong or not at all.
 - Consequences: more is read than one calendar call. Sometimes a needless "Check the date". A deadline mentioned only in a text is not found.
 - **If it turns out false** (P-03 is unproven: units are recognised by their code): an unmatched Ed course stands as its own unit with its own deadlines, and a deadline on a Moodle page without a code is still listed (P-03).
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-12 · Grades: Moodle's percentages first, the student's own on the device (P-23)
 
@@ -300,7 +300,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Revisit when: more units have been read, or a student finds a total wrong.
 - Consequences: units with "best 8 of 10", hurdles or bonus marks show a total that differs from Moodle's (P-23). The grade page has no time (E5). The assignments' own pages say "Graded on" (E10). That is when the teacher graded, not always when it was released. So a grade that was given more than a day before it was released is never pointed out as new. P-13 rule 1 says so.
 - **If it turns out false** (P-23): if Monash never shows percentages, every total rests on what the student typed. The screens for that are already drawn, so nothing else changes.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-13 · Showing texts, files and videos: cleaned text, players in frames (P-09, R-12, H-06, H-07)
 
@@ -320,7 +320,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Revisit when: a player stops working in a frame, or a store objects to the Panopto rule.
 - Consequences: a page with unusual parts looks simpler than on Moodle. Unidock drops the protections in Panopto's own content policy, inside its own page only; a reviewer of a store may ask about it. Each site can end the framing at any time.
 - **If it turns out false** (P-09): a player that fails shows the original link instead, as the experience spec already draws. Seen: caption text in YouTube and Panopto. Open: Echo360 and Panopto recordings in Edge; caption text in Echo360; pictures and videos stored on Moodle itself; playing with third-party cookies blocked (E10: a signed-in Echo360 page did open in a frame that way; no recording was played, tried once; YouTube and Panopto were not tried).
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-14 · Search: an index in memory, built from the store (R-05b, R-05d, S-08, PN-05)
 
@@ -332,7 +332,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Rejected: (b) finds only beginnings of a field, not words inside a text; (c) see D-05.
 - Revisit when: a search takes over 100 ms, or the index passes 100 MB of memory.
 - Consequences: the text exists twice on the disk, once as index. Text inside files is not found (PN-05).
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-15 · A full disk is noticed from the browser's own number (P-19, G-10)
 
@@ -341,11 +341,11 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Options: (a) the browser's estimate; (b) a trial save of a large block; (c) waiting for the first error.
 - Decision: (a). Before each sync, limit minus use is compared with 500 MB (a start value). Below it, G-10 is shown. A save that fails for lack of space also shows G-10, stops the sync and keeps what was there.
 - Why: it costs nothing and is asked often enough to notice a disk that fills up during the day.
-- Rejected: (b), the first idea in this draft: writes for nothing, several times a day; (c) too late, the update is already lost.
+- Rejected: (b), the first idea: writes for nothing, several times a day; (c) too late, the update is already lost.
 - Revisit when: a browser update makes the number differ from the real free space.
 - Consequences: that the number means free space is how Chrome and Edge behave today, not a promise in their documentation.
 - **If it turns out false**: the message at the first failed save remains, and (b) can be added. A disk that is really full was not tried.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-16 · Problem reports: built from a fixed list, sent by the student (P-22, H-04, R-08)
 
@@ -357,7 +357,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Rejected: (b) a filter forgets something one day; (c) sends data by itself and needs a service.
 - Revisit when: reports are too thin to find the fault (P-22).
 - Consequences: we learn of a changed Moodle page only if a student reports it.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-17 · Inside: one package, with the reading kept apart from the screens (R-03, P-24, PN-09)
 
@@ -380,7 +380,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Rejected: (b) more set-up for one program; (c) the first shortcut from a screen to Moodle would break H-02's single gate.
 - Revisit when: a second program (a website, a phone app) is really built.
 - Consequences: a website later reuses screens and rules, but still needs the extension, a safe passage between the two, hosting, and a new decision on who can reach the data (D-01, option A). A second university needs more than its folder: each has its own Moodle pages and its own answer about permission.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ### D-18 · Checks: one command, made-up data, no real site (R-08, H-02, H-06)
 
@@ -392,11 +392,11 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Rejected: (b) slow, so it would be skipped; (c) does not notice what a change breaks.
 - Revisit when: the whole check takes over 2 minutes.
 - Consequences: tests prove that readers understand *made-up* pages. That real pages still look like that is seen only by using Unidock. Playwright needs its own browser on this computer, a download of a few hundred megabytes that needs the owner's yes; without it the installed Edge is driven as in E9.
-- Owner: not yet accepted.
+- Owner: accepted 2026-12-25.
 
 ## Blueprint
 
-### Invariants (proposed until their tests exist)
+### Invariants (each holds once its test exists)
 
 | | Unidock never | Held by |
 |---|---|---|
@@ -487,21 +487,21 @@ On the device only: for each request type the last result, status and time; for 
 
 **D-06 with D-08: reading Moodle and Ed from the background of a real extension.** All earlier probes ran in browser tabs. If this were wrong, the 30-minute sync, the badge, D-08 and D-09 would have to be redone, and P-04 would need a new version.
 
-**Tested on 2026-12-25 with a small throwaway extension: supports, in Chrome.** Contract, numbers and what was not checked are in [E10](prototype/2026-12-25-extension-background.md). The test also changed this draft: D-08 (a long sync is stopped after 30 seconds unless each step calls the browser), D-09 (how "signed out" looks) and D-15 (the browser's own number instead of a trial save).
+**Tested on 2026-12-25 with a small throwaway extension: supports, in Chrome.** Contract, numbers and what was not checked are in [E10](prototype/2026-12-25-extension-background.md). The test also changed these decisions: D-08 (a long sync is stopped after 30 seconds unless each step calls the browser), D-09 (how "signed out" looks) and D-15 (the browser's own number instead of a trial save).
 
 What is now the least certain: **D-10, sending marks.** Nobody has tried it on either site. If it fails, the buttons open the original site instead, which P-15 already allows, and P-06 needs a new version; the rest stays.
 
 Sending a mark is a separate test, with a separate yes: one Moodle item with "Mark as done" (and back), one Moodle announcement, one Ed announcement (and back), one Ed slide (cannot be undone).
 
-## Other documents this needs
+## Other documents this changed
 
-The product, screen and style documents and the README were approved on 2026-12-25 ("批准这些草稿"). Intent v4 is written but R-19 in it is not confirmed; AGENTS.md is not changed yet. Until R-19 is confirmed, this document cannot be accepted, because R-04 still says website plus extension.
+The product, screen and style documents and the README were approved on 2026-12-25 ("批准这些草稿"). R-19 was confirmed and the change to AGENTS.md allowed later the same day ("四件都同意"). All rows below are done, except those marked "later".
 
-"Must" contradicts this draft as it stands. "Words" is only outdated or unclear. "Agreed" is an addition the owner accepted. On 2026-12-25 the owner agreed to the product rows below, one by one. A product item changes only with the new version.
+"Must" contradicted this document. "Words" was only outdated or unclear. "Agreed" is an addition the owner accepted. On 2026-12-25 the owner agreed to the product rows below, one by one. A product item changes only with the new version.
 
 | Document | Item | | Change |
 |---|---|---|---|
-| **Intent v4** | R-04 | must | "Delivered as a browser extension whose own pages show everything" (R-19 replaces it; needs "确认 R-19") |
+| **Intent v4** | R-04 | must | "Delivered as a browser extension whose own pages show everything" (R-19 replaces it) |
 | | title, "One line", N-01, Q-06, the diagram and its reading | words | "site" becomes "place" or "Unidock" |
 | **Product v4** | P-12 | must | the time zone is read from the account's settings page, nothing else there (D-06, needed by P-16) |
 | | P-10 rule 2 | must | Moodle is renewed also while no Unidock page is open; a tab may appear; no new try after a failure (D-09) |

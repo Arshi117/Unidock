@@ -25,7 +25,7 @@ What Unidock itself must never do; the owning items are in `docs/intent/` and `d
 - Only the extension, in the student's own browser, signs in to or reads the platforms; our servers never do (R-11).
 - Student data stays on the student's device (P-02, R-10).
 - Learning content only: from Ed threads and Moodle forums keep staff announcements only; never fetch private messages, chat or participant lists (N-05).
-- Read and done marks come only from the student's own press or from the state Moodle or Ed holds; never from opening or syncing an item (P-06, P-15).
+- Read and done marks come only from the student's own press or the state Moodle or Ed holds, never from opening or syncing; only the first sync starts announcements over 7 days old as read (P-06, P-15).
 
 ## Routes
 
@@ -37,6 +37,6 @@ What Unidock itself must never do; the owning items are in `docs/intent/` and `d
 | Continuing work or finding history | [current status](docs/progress/current-status.md), then [task index](docs/plans/task-index.md) | work restarts from guesses or old chat |
 | Product, design or code work | `docs/intent/`, then `docs/product/` | an unconfirmed guess or a broken promise gets built |
 | Adding or changing any product decision (P-), even one line | run the product-design skill, then [hard gates](docs/agents/document-governance.md) | the hard gates are skipped unnoticed |
-| Choosing a language, framework, platform or service | `docs/architecture/` (none yet) | an accepted decision is silently reversed |
+| Choosing a language, framework, platform or service | `docs/architecture/` | an accepted decision is silently reversed |
 
 Before saying anything is checked, run `python3 scripts/check.py`.

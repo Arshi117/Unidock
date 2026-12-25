@@ -57,7 +57,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 
 ## Not yet
 
-- Build, format, type and test checks: there is no app code (source: repo tree, 2026-12-17). Added when the stack is accepted in `docs/architecture/`.
+- Build, format, type and test checks: there is no app code (source: repo tree, 2026-12-17). The stack is accepted ([architecture](../architecture/2026-12-25-architecture-v1.md)); they are added when it is scaffolded.
 
 ## Repairing checks
 

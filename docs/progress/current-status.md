@@ -9,22 +9,21 @@ This records only the present, not history: at the end of a task, rewrite the af
 - Project home set up (UD-01): agent rules, docs folders, task IDs. Public-repo basics (UD-02): product invariants in AGENTS.md, document index `docs/README.md`, MIT license, README (en, zh-CN), SECURITY.md; `scripts/check.py` runs document-authority and repo-hygiene. Decision documents and progress records now start with frontmatter, checked by document-authority; documents written before UD-05 stay as they are (UD-05). No stack, no app code. Remote: public GitHub repo https://github.com/Arshi117/Unidock.
 - UD-04 committed the intent, product, probe-conclusion and design-reference docs, with the owner's study data taken out, and stopped `.gitignore` from hiding `docs/architecture/prototype/`. It also split the product doc (visual style and experience spec have their own files), gave architecture decisions D- IDs, and added the [terms and privacy check](../research/2026-12-19-terms-and-privacy.md): no rule read bans v1 by name, none clearly allows it. P-10's keep-alive stays (owner: no bypass); Monash is to be asked about it before a public release. On 2026-12-22 the owner confirmed changed scope: Ed staff announcements are in, and the student's own done and read marks sync with Moodle and Ed (R-09, P-14, P-15), based on probe E7.
 - UD-07 adds P-16 to P-22 ([product v4](../product/2026-12-25-product-v4.md)): time zones, account change, units the student sorts into "This semester" and "Completed", storage, unread dates, a check after every sync that fetches missing items again, and a problem report the student copies or opens on GitHub. Probe E8 checked Moodle's dates on the real site. Test data rules are in [validation](../agents/validation.md).
-- Since UD-09 every product decision needs a record against the hard gates, and a finished document is never edited, only replaced by a new version; the check command enforces both. In force: [intent v3](../intent/2026-12-24-intent-v3.md) (R-01 to R-18, confirmed), [product v4](../product/2026-12-25-product-v4.md) (P-01 to P-24, H-01 to H-08) and [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md), both approved.
-- Unidock becomes a browser extension only, with no website and no server (owner, 2026-12-25, UD-12). [Intent v4](../intent/2026-12-25-intent-v4.md) with R-19 and [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-01 to D-18) are written and still proposed. Two experiments support the form in Chrome: videos (E9) and background reading (E10).
-- Every screen is drawn in its states in the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), in [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11), now with Unidock's own icon. The interface in Chinese is not drawn.
+- Since UD-09 every product decision needs a record against the hard gates, and a finished document is never edited, only replaced by a new version; the check command enforces both. In force: [intent v4](../intent/2026-12-25-intent-v4.md) (R-01 to R-19, confirmed), [product v4](../product/2026-12-25-product-v4.md) (P-01 to P-24, H-01 to H-08) and [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md), both approved.
+- Unidock becomes a browser extension only, with no website and no server (owner, 2026-12-25, UD-12). [Architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-01 to D-18) is accepted; the stack is not scaffolded. Two experiments support the form in Chrome: videos (E9) and background reading (E10).
+- Every screen is drawn in its states in the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), called final by the owner, in [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11), now with Unidock's own icon. The interface in Chinese is not drawn.
 
 ## Waiting on you
 
-- UD-12: confirm R-19 (extension only), accept D-01 to D-18 by ID, call the changed screens of the mock final, and allow the first-sync exception in the read-marks line of AGENTS.md.
+- Is UD-12 (Architecture v1) done? Its branch is not merged into `main`.
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed it may not be reversible.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
 
 ## Next steps
 
-1. Finish UD-12: the answers above, then the owner's sign-off.
-2. Scaffold the accepted stack in a task of its own, add its checks to `scripts/check.py`, and make the made-up test data set before the first feature. Rerun probe E6 (exam timetable) once exams are published.
-3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
+1. Scaffold the accepted stack in a task of its own, add its checks to `scripts/check.py`, and make the made-up test data set before the first feature. Rerun probe E6 (exam timetable) once exams are published.
+2. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 
 ## Recent progress records
 
