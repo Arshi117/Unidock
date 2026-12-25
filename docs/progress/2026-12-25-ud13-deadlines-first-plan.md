@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-25
 task: UD-13
 scope: The first development plan, from an empty repository to a Deadlines page fed by the owner's own Moodle
@@ -15,6 +15,7 @@ topics: [plan, deadlines, moodle, scaffold]
 - Approved by the owner: "批准计划" (2026-12-25), for the second draft.
 - Decided with it: Deadlines is built before Today; made-up test data is written task by task ([validation](../agents/validation.md)); a plan whose tasks follow one another runs under one ID with numbered parts ([planning](../agents/planning.md)).
 - The [document index](../README.md) and [current status](current-status.md) name the plan.
+- Owner sign-off: "UD-13 完成" (2026-12-25)
 
 ## Problems met
 
