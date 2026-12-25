@@ -1,6 +1,7 @@
 ---
 type: product
-status: approved
+status: superseded
+superseded_by: 2026-12-25-visual-style.md
 date: 2026-12-24
 task: UD-11
 scope: How Unidock looks and moves (P-11), with the side panel and the icons every screen shares
