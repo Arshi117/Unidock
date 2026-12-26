@@ -1,0 +1,10 @@
+{
+  "extension_id": "obpedamgmfpikjjkbhgcjmdfllihnpfa",
+  "permissions": {
+    "unlimitedStorage": "saved data is exempt from the browser's quota and clean-up (D-05)"
+  },
+  "host_permissions": {},
+  "optional_permissions": {},
+  "optional_host_permissions": {},
+  "content_scripts": {}
+}

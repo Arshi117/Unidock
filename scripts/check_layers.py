@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Which folder of src/ may use which (D-17).
+
+Usage:
+    python3 scripts/check_layers.py
+
+Reads the import lines of every .ts and .tsx file in src/. Fails when a folder
+uses one it may not, when a folder is not in the table below, when `core` or
+`university` uses a package, and when anything but an entry file uses WXT
+(D-03). Test files may use any package.
+
+What it cannot see: an import whose path is put together while running. Such
+an import is refused.
+
+Exit code 0 when clean, 1 when anything is found.
+"""
+
+import posixpath
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "src"
+
+MAY_USE = {
+    "core": set(),
+    "university": set(),
+    "connectors": {"core", "university"},
+    "store": {"core"},
+    "sync": {"core", "connectors", "store", "university"},
+    "pages": {"core", "university", "store"},
+    # Entry files start a page or the background program and join the parts.
+    "entrypoints": {"core", "university", "connectors", "store", "sync", "pages"},
+}
+NO_PACKAGES = {"core", "university"}
+
+COMMENT = re.compile(r"/\*.*?\*/|(?<![:'\"])//[^\n]*", re.DOTALL)
+IMPORT = re.compile(
+    r"\bfrom\s*['\"]([^'\"]+)['\"]"
+    r"|\bimport\s*['\"]([^'\"]+)['\"]"
+    r"|\b(?:import|require)\s*\(\s*['\"]([^'\"]+)['\"]"
+)
+UNREADABLE = re.compile(r"\b(?:import|require)\s*\(\s*(?!['\"])|\bimport\.meta\.glob\b")
+
+
+def target_folder(name, path):
+    """The folder of src/ an import leads to, or None for a package."""
+    if path.startswith("."):
+        full = posixpath.normpath(posixpath.join(posixpath.dirname(name), path))
+    elif path.startswith(("@/", "~/")):
+        full = path[2:]
+    elif path.startswith(("@@/", "~~/")):
+        return "outside src"
+    else:
+        return None
+    return "outside src" if full.startswith("..") else full.split("/")[0]
+
+
+def problems(name, text):
+    """name: the file's path below src/, with forward slashes."""
+    folder = name.split("/")[0]
+    if "/" not in name or folder not in MAY_USE:
+        return [f"src/{name}: not in one of the folders of D-17"]
+    test = ".test." in name
+    text = COMMENT.sub("", text)
+    found = []
+    if UNREADABLE.search(text):
+        found.append(f"src/{name}: an import whose path cannot be read here")
+    for match in IMPORT.finditer(text):
+        path = next(group for group in match.groups() if group)
+        target = target_folder(name, path)
+        if target is None:
+            if not test and folder in NO_PACKAGES:
+                found.append(f"src/{name}: {folder} may use no package, uses {path}")
+            elif folder != "entrypoints" and re.match(r"(wxt|@wxt-dev|#imports)(/|$)", path):
+                found.append(f"src/{name}: only entry files may use WXT, uses {path}")
+        elif target != folder and target not in MAY_USE[folder]:
+            found.append(f"src/{name}: {folder} may not use {target} ({path})")
+    return found
+
+
+def main():
+    files = sorted(p for p in SRC.rglob("*") if p.suffix in (".ts", ".tsx"))
+    if not files:
+        print("no source files in src/")
+        sys.exit(1)
+    found = []
+    for path in files:
+        found += problems(path.relative_to(SRC).as_posix(), path.read_text(encoding="utf-8"))
+    if found:
+        print("\n".join(found))
+        sys.exit(1)
+    print(f"ok: {len(files)} file(s) use only what they may")
+
+
+if __name__ == "__main__":
+    main()

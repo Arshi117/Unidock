@@ -1,6 +1,6 @@
 # Development plan 1: deadlines first
 
-- State: approved by the owner 2026-12-25 ("批准计划", UD-13). Building has not started.
+- State: approved by the owner 2026-12-25 ("批准计划", UD-13). Building started 2026-12-26 as UD-14.
 - Goal: the owner opens Unidock and sees every assignment and quiz deadline from their own Moodle, kept up to date by itself, and never an empty list that only means "not read".
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-14 row 1, P-16, P-20, P-21), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-04), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-02 to D-08, D-11, D-17, D-18), the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html).
 - Why deadlines first: product v4 (Order) puts P-16, P-20 and P-21, which protect against missed deadlines, in the first usable version.
@@ -11,7 +11,7 @@ In this order, one after another. After each, something new works in the owner's
 
 | | Task | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|
-| .1 | Scaffold the extension | the Unidock icon opens a page in Chrome and Edge; one check command is green | approval of this plan | not started |
+| .1 | Scaffold the extension | the Unidock icon opens a page in Chrome and Edge; one check command is green | approval of this plan | built 2026-12-26; waits for the owner's look |
 | .2 | Read Moodle's calendar | "Sync now" fills a plain list with the owner's own real dates | .1 | not started |
 | .3 | Nothing missing, nothing wrong | every assignment and quiz is there; handed-in work is under done; a doubtful date says "Check the date on Moodle" | .2 | not started |
 | .4 | Sync by itself, checked | the list is current without a press, and says so when Moodle could not be read | .3 | not started |
@@ -42,7 +42,7 @@ In this order, one after another. After each, something new works in the owner's
 
 ## .1 · Scaffold the extension
 
-1. **Now**: not started. No app code. The stack is accepted (D-03 to D-05, D-18). Node.js 24 and npm are on this computer.
+1. **Now**: built (UD-14.1). By the test program, in Chrome and Edge with new empty profiles: the folder loads, the icon opens the page, and the database is still there after a browser restart and after the folder was replaced and reloaded. Open: being there by itself after a restart, which only loading by hand can show.
 2. **Waits for**: approval of this plan.
 3. **Files**: new `package.json`, `package-lock.json`, `wxt.config.ts`, `tsconfig.json`, `biome.json`, the permission list, and `src/` with a first page, the background program and an empty database. Changed: `scripts/check.py`, `scripts/check_repo_hygiene.py`, `.gitignore`, `docs/agents/validation.md`, `docs/agents/project-profile.md`.
 4. **Change**:
@@ -142,7 +142,12 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 
 ## Found on the way
 
-Nothing yet.
+- .1: WXT 0.21.5 builds with TypeScript 7.1.2 and its type check passes; TypeScript 6 is not needed (D-03).
+- .1: an extension loaded by a test program is not kept by the browser over a restart, so a test cannot show whether Unidock is still there. The owner sees it by hand.
+- .1: the permission list is compared after the build, not before it as D-18 orders them, because it reads the manifest that was built.
+- .1: both languages are in the program, but no task has the switch between them: Settings is in the next plan. Until then the page is in English.
+- .1: the private half of the extension's key is on the owner's computer, outside the repository. Loading by hand does not need it.
+- .1: both READMEs still say "There is no app code yet". They are not among the files of .1; the owner decides when they change.
 
 ## What the approval also decided
 

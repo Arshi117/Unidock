@@ -9,7 +9,7 @@ Which checks exist, how to run them, what each one proves, and how evidence is c
 - It holds only checks that pass today: a check that is red from day one teaches everyone to ignore red.
 - A check that cannot pass yet goes under Not yet, with why and when it will be added.
 - It runs on this computer. CI only when the owner asks for it, and CI then runs this same command.
-- When the stack is chosen, its format, type and test commands join `scripts/check.py` and get an entry here.
+- The checks of the extension need its packages: run `npm ci` once in a new checkout or worktree.
 
 ## Checks
 
@@ -55,9 +55,42 @@ Each check is listed as: name, command, what it proves, when to run it.
 - Does not prove: that no private study data (grades, unit codes, names in plain words) is committed; that still needs the owner's answer ([document-governance.md](document-governance.md), Public or private).
 - Run: before every commit.
 
+### form
+
+- Command: `npm run form` (exit 0 = pass); `npm run fix` repairs what it can
+- Proves: the files in `src/` and the settings files follow one form and have none of the common mistakes Biome knows.
+
+### layers
+
+- Command: `python3 scripts/check_layers.py` (exit 0 = pass)
+- Proves: each folder of `src/` uses only the folders that D-17 of the [architecture](../architecture/2026-12-25-architecture-v1.md) allows it, `core` and `university` use no package, and only the entry files in `src/entrypoints/` use WXT (D-03). A new folder needs a row in the script's table, which follows D-17.
+
+### types
+
+- Command: `npm run types` (exit 0 = pass)
+- Proves: the types fit together; a text that is missing in English or 简体中文 fails here (`src/pages/texts.ts`).
+
+### tests
+
+- Command: `npm run test` (exit 0 = pass)
+- Proves: what the `*.test.ts` files beside the code say, in Node.js with a stand-in for the browser's database. Nothing here runs in a browser.
+
+### build
+
+- Command: `npm run build` (exit 0 = pass)
+- Proves: the extension can be built. The result is in `output/chrome-mv3`, for Chrome and Edge alike.
+- It replaces that folder. An extension loaded from it takes the new files at the next reload or browser start.
+
+### permissions
+
+- Command: `python3 scripts/check_permissions.py`, after a build (exit 0 = pass)
+- Proves, from the manifest that was built: the permissions and sites equal `permissions.json`, where each has its reason; the extension's ID is unchanged (D-02); no web page may talk to Unidock; scripts come only from the package.
+- A new permission is added to `permissions.json` in the task that needs it.
+
 ## Not yet
 
-- Build, format, type and test checks: there is no app code (source: repo tree, 2026-12-17). The stack is accepted ([architecture](../architecture/2026-12-25-architecture-v1.md)); they are added when it is scaffolded.
+- Screen tests in a browser (D-18): with the first finished screen, task .5 of the [plan](../plans/2026-12-25-deadlines-first.md). Until then loading, the icon and updating are tried by hand.
+- A check that only the gate makes requests (invariant 5 in the architecture): with the gate, task .2.
 
 ## Repairing checks
 

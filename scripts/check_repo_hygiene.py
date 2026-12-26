@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SELF = Path(__file__).resolve()
 
 FORBIDDEN_SUFFIXES = (".env", ".pem", ".key", ".pfx", ".p12", ".log", ".zip", ".har", ".sqlite", ".db")
-TEXT_SUFFIXES = (".md", ".py", ".html", ".css", ".js", ".ts", ".json", ".toml", ".yml", ".yaml", ".txt", ".svg")
+TEXT_SUFFIXES = (".md", ".py", ".html", ".css", ".js", ".mjs", ".ts", ".tsx", ".json", ".toml", ".yml", ".yaml", ".txt", ".svg")
 
 # Patterns are assembled from parts so this file does not match itself.
 USER_PATH = re.compile(r"[a-z]:[\\/]+" + "users" + r"[\\/]", re.IGNORECASE)

@@ -47,3 +47,7 @@ tmp/
 # docs/architecture/prototype/ are committed. The leading slash keeps it from
 # matching that folder too.
 /prototype/
+
+# WXT: generated types and the built extension
+.wxt/
+output/

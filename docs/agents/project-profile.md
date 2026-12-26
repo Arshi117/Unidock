@@ -1,6 +1,6 @@
 # Project profile
 
-verified: 3fe3326 (2026-12-22, UD-06)
+verified: 5c913b2 plus UD-14.1 (2026-12-26)
 
 Facts only, each with its source; what is not known yet goes under Unknowns. Rules live in AGENTS.md and the docs it routes to.
 
@@ -9,13 +9,14 @@ Facts only, each with its source; what is not known yet goes under Unknowns. Rul
 - Task-ID prefix: `UD`, fixed (source: owner's choice, 2026-12-17, UD-01)
 
 ## Stack
-- Accepted, not scaffolded yet; no app code: a browser extension in TypeScript with WXT, React and Dexie (source: D-03 to D-05 in the [architecture](../architecture/2026-12-25-architecture-v1.md))
+- A browser extension in TypeScript 7 with WXT, React and Dexie; exact versions are in `package.json` (source: D-03 to D-05 in the [architecture](../architecture/2026-12-25-architecture-v1.md); built 2026-12-26)
+- Code is in `src/`, one folder per part (source: D-17, `scripts/check_layers.py`); needs Node.js 24 (source: `package.json`)
 - Repo tools are Python 3 scripts run with `python3` (source: checked 2026-12-17)
 
 ## Commands
-- check (the one entry): `python3 scripts/check.py`; runs document-authority and repo-hygiene (source: scripts/check.py)
+- check (the one entry): `python3 scripts/check.py`; what it runs is in [validation.md](validation.md) (source: scripts/check.py)
 - claim a task ID: `python3 scripts/task_id.py claim --title … --slug … [--branch-prefix …]` (source: scripts/task_id.py)
-- build and test: none until app code exists (source: repo tree 2026-12-17)
+- set up a new checkout: `npm ci`; build: `npm run build`, into `output/chrome-mv3`; test: `npm run test`; repair the form: `npm run fix` (source: `package.json`)
 
 ## Conventions
 - language: owned by [document-governance.md](document-governance.md); commits and branches: owned by [planning.md](planning.md); base branch `main`
