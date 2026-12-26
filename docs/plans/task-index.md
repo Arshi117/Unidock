@@ -17,3 +17,4 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 | UD-11 | Mocks of the remaining screens | `claude/ud-11-remaining-screen-mocks` | 2026-12-23 | done |
 | UD-12 | Architecture v1 | `claude/ud-12-architecture` | 2026-12-24 | done |
 | UD-13 | Development plan 1: deadlines first | `claude/ud-13-deadlines-first-plan` | 2026-12-25 | done |
+| UD-14 | Build plan 1: deadlines first | `claude/ud-14-build-deadlines-first` | 2026-12-26 | in progress |
