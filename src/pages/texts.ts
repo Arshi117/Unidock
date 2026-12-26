@@ -6,13 +6,16 @@ const en = {
   updating: 'Updating…',
   lastUpdated: 'Last updated',
   neverUpdated:
-    'Nothing has been read yet. Sign in to Moodle in this browser, then press “Sync now”.',
+    'Nothing has been read yet. Open Moodle with the link on this page, sign in, then come back and press “Sync now”.',
+  openMoodle: 'Open Moodle',
+  otherMoodle:
+    'Unidock reads this Moodle only. Signing in to Monash’s older one, lms.monash.edu, does not count.',
   monthsRead: 'Months read from Moodle’s calendar',
   noLongerListed: 'No longer in Moodle’s calendar',
   noSubmitted:
     'This list does not know yet what you have handed in, so handed-in work is in it too.',
   signedOut:
-    'You are signed out of Moodle. Sign in to Moodle in this browser, then press “Sync now”. What was saved stays here.',
+    'You are signed out of Moodle. Open it with the link on this page, sign in, then come back and press “Sync now”. What was saved stays here.',
   notAllowed:
     'Moodle did not allow this to be read. What was saved stays here.',
   changed:
@@ -36,12 +39,15 @@ const zh: Texts = {
   updating: '正在更新…',
   lastUpdated: '上次更新',
   neverUpdated:
-    '还没有读取任何内容。请在这个浏览器里登录 Moodle，然后按“立即同步”。',
+    '还没有读取任何内容。请用本页的链接打开 Moodle 并登录，再回来按“立即同步”。',
+  openMoodle: '打开 Moodle',
+  otherMoodle:
+    'Unidock 只读取这个 Moodle。登录 Monash 旧版的 lms.monash.edu 不算。',
   monthsRead: '已读取的 Moodle 日历月份',
   noLongerListed: 'Moodle 日历中已没有这一项',
   noSubmitted: '这个列表还不知道你交了哪些作业，所以已提交的也在其中。',
   signedOut:
-    '你已退出 Moodle。请在这个浏览器里登录 Moodle，然后按“立即同步”。已保存的内容仍在这里。',
+    '你已退出 Moodle。请用本页的链接打开并登录，再回来按“立即同步”。已保存的内容仍在这里。',
   notAllowed: 'Moodle 不允许读取这些内容。已保存的内容仍在这里。',
   changed:
     'Moodle 的回答不完整，或者不是 Unidock 认识的格式，所以这里没有做任何改动。请到 Moodle 上核对截止日期。',

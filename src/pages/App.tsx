@@ -3,6 +3,7 @@ import type { Command } from '../core/commands';
 import type { Row } from '../core/deadlines';
 import type { SyncOutcome } from '../core/reading';
 import type { Overview } from '../store/moodle';
+import { MOODLE_START } from '../university/monash';
 import { byMonth, type DateWriter, dateWriter } from './dates';
 import { type Language, type Texts, texts } from './texts';
 
@@ -17,6 +18,22 @@ type Props = {
 
 const message = (outcome: SyncOutcome | undefined, t: Texts) =>
   outcome === undefined || outcome === 'done' ? undefined : t[outcome];
+
+/** The first time, and whenever Moodle asks for a sign-in. */
+const needsSignIn = ({ hidden, lastTry, lastRead }: Overview) =>
+  lastTry === 'signedOut' || (!hidden && !lastRead);
+
+function SignIn({ t }: { t: Texts }) {
+  return (
+    <p>
+      <a href={MOODLE_START} target="_blank" rel="noreferrer">
+        {t.openMoodle} ({new URL(MOODLE_START).host})
+      </a>
+      <br />
+      {t.otherMoodle}
+    </p>
+  );
+}
 
 /** Deadlines as a plain list. The page as designed is task .5 of plan 1. */
 export function App({ language, timeZone, watch, send }: Props) {
@@ -59,6 +76,7 @@ export function App({ language, timeZone, watch, send }: Props) {
       <div role="status">
         {updating ? <p>{t.updating}</p> : problem && <p>{problem}</p>}
       </div>
+      {saved && needsSignIn(saved) && <SignIn t={t} />}
       {saved && !saved.hidden && (
         <>
           <List rows={saved.rows} t={t} write={write} />

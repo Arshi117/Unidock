@@ -151,6 +151,7 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 - .2: "Sync now" reads the calendar from 5 months back to 6 months ahead, and the page names these months. A deadline further away is not in the list yet.
 - .2: a calendar event of an activity counts as a deadline unless it is an opening time, a marking date for teachers or a reminder. Events without an activity (outage notices, class events, own notes) are left out.
 - .2: a deadline that leaves the calendar stays with "No longer in Moodle's calendar". If its activity has another date that is still listed, it was moved and only the new date shows.
+- .2: Monash has two Moodles. The owner signed in to the older one, `lms.monash.edu`, and Unidock, which reads `learning.monash.edu`, only said "Sign in to Moodle". The page now links to the right one and names both.
 - .2: with another account signed in, saved data is hidden until the first account is back. The choice to delete it (G-08) is in no task of this plan.
 
 ## What the approval also decided

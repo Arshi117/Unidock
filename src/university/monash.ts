@@ -2,6 +2,9 @@
 
 export const MOODLE_ORIGIN = 'https://learning.monash.edu';
 
+/** Where the student signs in. Monash's older Moodle is another site. */
+export const MOODLE_START = `${MOODLE_ORIGIN}/my/`;
+
 const UNIT_CODE = /(?<![A-Za-z0-9])[A-Z]{3}\d{4}(?!\d)/g;
 
 /**
