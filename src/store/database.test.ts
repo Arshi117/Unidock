@@ -36,3 +36,28 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
   ]);
   now.close();
 });
+
+test('data of version 0.2 is brought along, and nothing is lost', async () => {
+  const old = new Dexie('unidock');
+  old.version(1).stores({});
+  old
+    .version(2)
+    .stores({ units: 'id', items: 'id', dates: 'id', sites: 'site' });
+  await old.open();
+  const item = { id: 'moodle:assign:11', unitId: 1, name: 'Essay' };
+  const date = {
+    id: 'calendar:1',
+    itemId: item.id,
+    source: 'calendar',
+    at: 5,
+    seenAt: 9,
+  };
+  await old.table('items').put(item);
+  await old.table('dates').put(date);
+  old.close();
+
+  const now = await openDatabase();
+  expect(await now.items.toArray()).toEqual([{ ...item, seenAt: 0 }]);
+  expect(await now.dates.toArray()).toEqual([{ ...date, kind: 'due' }]);
+  now.close();
+});

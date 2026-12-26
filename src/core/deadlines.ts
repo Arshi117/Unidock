@@ -1,4 +1,4 @@
-import type { PointInTime } from './time';
+import { type PointInTime, sameOnTheClock } from './time';
 
 export type Unit = Readonly<{
   /** Moodle's number of the course. */
@@ -8,20 +8,67 @@ export type Unit = Readonly<{
   code?: string;
 }>;
 
-/** An activity on Moodle that has a deadline. */
-export type Item = Readonly<{ id: string; unitId: number; name: string }>;
+export type SavedUnit = Unit &
+  Readonly<{
+    /**
+     * When its assignments and quizzes were last asked for, and whether all of
+     * the answer could be read. Missing when only the calendar names the unit.
+     */
+    lists?: Readonly<{ at: PointInTime; complete: boolean }>;
+  }>;
+
+/**
+ * What a unit's own pages say about the date of an assignment or quiz (P-20).
+ * `closed`: Moodle names it, but it is not open to the student yet, and its
+ * date is not shown.
+ */
+export type ListSays = 'dated' | 'noDate' | 'unreadable' | 'closed';
+
+/** How far the student is. Missing: not done, as far as Moodle shows. */
+export type Progress =
+  /** Moodle counts it as done (P-15). */
+  | 'complete'
+  /** Moodle counts it as done, but says that nothing was submitted. */
+  | 'completeUnsubmitted'
+  | 'submitted'
+  /** A quiz with a mark. The mark itself is not kept. */
+  | 'attempted'
+  /** Begun and not handed in. */
+  | 'draft';
+
+/** An activity on Moodle that has, or could have, a deadline. */
+export type Item = Readonly<{
+  id: string;
+  unitId: number;
+  name: string;
+  /** Moodle's name of the kind: assign, quiz, scorm… */
+  module?: string;
+  /** Its address on Moodle, without the site. */
+  path?: string;
+  /** Only when a list of the unit named it. */
+  list?: ListSays;
+  progress?: Progress;
+}>;
+
+export type SavedItem = Item & Readonly<{ seenAt: PointInTime }>;
 
 /** One date found for an item, together with where it was found (D-05). */
 export type FoundDate = Readonly<{
   id: string;
   itemId: string;
-  source: 'calendar';
+  source: 'calendar' | 'list';
+  /**
+   * `own`: set for this student. `extension`: more time given to this student,
+   * which the lists do not show. `suggested`: when the teacher expects it to be
+   * done; nothing is late after it.
+   */
+  kind: 'due' | 'own' | 'extension' | 'suggested';
   at: PointInTime;
 }>;
 
 export type SavedDate = FoundDate & Readonly<{ seenAt: PointInTime }>;
 
-/** The last complete read, and the time span it covered. */
+/** The last complete read, and the time span the calendar covered. */
 export type LastRead = Readonly<{
   at: PointInTime;
   from: PointInTime;
@@ -32,10 +79,133 @@ export type Row = Readonly<{
   id: string;
   unit: string;
   name: string;
-  at: PointInTime;
-  /** Moodle's calendar had it once and does not list it any more. */
+  path?: string;
+  /** Soonest first. More than one only when they disagree; the first counts. */
+  dates: readonly PointInTime[];
+  /** The student should look at the date on Moodle (P-20). */
+  doubtful: boolean;
+  /** Moodle had it once and does not list it any more. */
   gone: boolean;
+  /** Not open to the student yet. */
+  closed: boolean;
+  progress?: Progress;
+  suggested?: PointInTime;
 }>;
+
+/** Every row stands in one list, only `suggested` repeats some of them. */
+export type DeadlineLists = Readonly<{
+  check: readonly Row[];
+  dated: readonly Row[];
+  noDate: readonly Row[];
+  done: readonly Row[];
+  /** Not done, soonest suggested date first. */
+  suggested: readonly Row[];
+}>;
+
+export type Saved = Readonly<{
+  units: readonly SavedUnit[];
+  items: readonly SavedItem[];
+  dates: readonly SavedDate[];
+  last: LastRead;
+  /** The zone of the Moodle account, in which its pages write dates. */
+  timeZone: string;
+}>;
+
+/** The kinds that have a list of their own in each unit. */
+export const isListed = (module: string | undefined) =>
+  module === 'assign' || module === 'quiz';
+
+const isDone = (progress: Progress | undefined) =>
+  progress !== undefined && progress !== 'draft';
+
+type Outcome = Readonly<{
+  dates: PointInTime[];
+  doubtful?: boolean;
+  gone?: boolean;
+}>;
+
+/** The student's own dates, if there are any, or else all of them (P-20). */
+function ownFirst<T extends FoundDate>(dates: T[]): T[] {
+  const own = dates.filter((date) => date.kind === 'own');
+  return own.length > 0 ? own : dates;
+}
+
+/**
+ * The deadline of one assignment or quiz, from every date found (D-11).
+ *
+ * More time given to the student wins, then the student's own date. The lists
+ * show the date that holds for the student, so a general date in the calendar
+ * beside it is no disagreement. Two dates that do disagree are both given.
+ */
+function deadline(
+  item: SavedItem,
+  unit: SavedUnit | undefined,
+  all: SavedDate[],
+  { last, timeZone }: Saved,
+): Outcome {
+  const distinct = (dates: readonly SavedDate[]) =>
+    dates
+      .map((date) => date.at)
+      .sort((a, b) => a - b)
+      .filter(
+        (at, i, sorted) =>
+          i === 0 ||
+          !sameOnTheClock(at, sorted[i - 1] as PointInTime, timeZone),
+      );
+
+  const calendar = all.filter(
+    (date) => date.source === 'calendar' && date.seenAt >= last.at,
+  );
+  const extension = calendar.filter((date) => date.kind === 'extension');
+  if (extension.length > 0) {
+    const dates = distinct(extension);
+    return { dates, doubtful: dates.length > 1 };
+  }
+  const now = ownFirst(calendar);
+  const listed = all.filter((date) => date.source === 'list');
+  const asked = unit?.lists !== undefined && unit.lists.at >= last.at;
+  const says =
+    item.list && item.seenAt >= last.at
+      ? item.list
+      : asked && !unit.lists?.complete
+        ? 'unreadable'
+        : undefined;
+
+  switch (says) {
+    case 'dated': {
+      const agree = now.some((date) =>
+        listed.some((other) => sameOnTheClock(date.at, other.at, timeZone)),
+      );
+      // Silence of the calendar is no contradiction: it can be filtered.
+      return agree || now.length === 0
+        ? { dates: distinct(listed) }
+        : { dates: distinct([...listed, ...now]), doubtful: true };
+    }
+    case 'unreadable': {
+      const known = [...listed, ...now];
+      return {
+        dates: distinct(known.length > 0 ? known : ownFirst(all)),
+        doubtful: true,
+      };
+    }
+    case 'noDate':
+      return { dates: distinct(now), doubtful: now.length > 0 };
+    default: {
+      // Not in a list, or not open yet: only the calendar can tell.
+      const dates = distinct(now);
+      if (dates.length > 0 || says === 'closed')
+        return { dates, doubtful: dates.length > 1 };
+      // Nowhere any more. A deadline does not leave in silence.
+      const lastSeen = Math.max(...all.map((date) => date.seenAt));
+      const latest = all.filter((date) => date.seenAt === lastSeen);
+      const best = latest.filter((date) => date.source === 'list');
+      return {
+        dates: distinct(best.length > 0 ? best : ownFirst(latest)),
+        gone: true,
+      };
+    }
+  }
+}
 
 function isGone(date: SavedDate, last: LastRead): boolean {
   const covered = date.at >= last.from && date.at < last.until;
@@ -43,38 +213,81 @@ function isGone(date: SavedDate, last: LastRead): boolean {
 }
 
 /**
- * The plain list: one row for each date found, soonest first.
- *
- * A date that left the calendar stays, marked as gone, so that a deadline never
- * disappears silently (D-11). Only when its item has another date that is still
- * listed, it was moved, and the old date is left out.
+ * Other kinds, such as SCORM or a forum, are only in the calendar. One can have
+ * several deadlines, so each date is a row. A date that left the calendar stays,
+ * marked as gone; only when its item has another date that is still listed, it
+ * was moved, and the old one is left out.
  */
-export function deadlineRows(
-  units: readonly Unit[],
-  items: readonly Item[],
-  dates: readonly SavedDate[],
-  last: LastRead,
-): Row[] {
+function calendarOnly(all: SavedDate[], last: LastRead): Outcome[] {
+  const listed = all.some((date) => date.seenAt >= last.at);
+  return ownFirst(all)
+    .map((date) => ({ dates: [date.at], gone: isGone(date, last) }))
+    .filter(({ gone }) => !(gone && listed));
+}
+
+const bySoonest = (a: Row, b: Row) =>
+  (a.dates[0] ?? 0) - (b.dates[0] ?? 0) || a.id.localeCompare(b.id);
+
+/** Works out every deadline anew from what is saved. Changes nothing. */
+export function deadlineLists(saved: Saved): DeadlineLists {
+  const { units, items, dates, last } = saved;
   const unitById = new Map(units.map((unit) => [unit.id, unit]));
   const itemById = new Map(items.map((item) => [item.id, item]));
-  const listed = new Set(
-    dates.filter((date) => date.seenAt >= last.at).map((date) => date.itemId),
-  );
-  return dates
-    .map((date) => ({ date, gone: isGone(date, last) }))
-    .filter(({ date, gone }) => !(gone && listed.has(date.itemId)))
-    .map(({ date, gone }) => {
-      const item = itemById.get(date.itemId);
-      const unit = item && unitById.get(item.unitId);
-      return {
-        id: date.id,
-        unit: unit?.code ?? unit?.name ?? '',
-        name: item?.name ?? '',
-        at: date.at,
-        gone,
-      };
-    })
-    .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+  const datesOf = Map.groupBy(dates, (date) => date.itemId);
+
+  const lists = {
+    check: [] as Row[],
+    dated: [] as Row[],
+    noDate: [] as Row[],
+    done: [] as Row[],
+    suggested: [] as Row[],
+  };
+  // An item without a record still has its date shown, without a name.
+  for (const itemId of new Set([...itemById.keys(), ...datesOf.keys()])) {
+    const item = itemById.get(itemId);
+    const unit = item && unitById.get(item.unitId);
+    const found = datesOf.get(itemId) ?? [];
+    const real = found.filter((date) => date.kind !== 'suggested');
+    // Moodle drops a suggestion once it is followed, so an old one is over.
+    const suggested = found.find(
+      (date) => date.kind === 'suggested' && date.seenAt >= last.at,
+    );
+    const row = (outcome: Outcome, id = itemId): Row => ({
+      id,
+      unit: unit?.code ?? unit?.name ?? '',
+      name: item?.name ?? '',
+      ...(item?.path ? { path: item.path } : {}),
+      dates: outcome.dates,
+      doubtful: outcome.doubtful ?? false,
+      gone: outcome.gone ?? false,
+      closed: item?.list === 'closed',
+      ...(item?.progress ? { progress: item.progress } : {}),
+      ...(suggested ? { suggested: suggested.at } : {}),
+    });
+
+    const rows =
+      item && isListed(item.module)
+        ? real.length > 0 || item.list
+          ? [row(deadline(item, unit, real, saved))]
+          : []
+        : calendarOnly(real, last).map((outcome, i) =>
+            row(outcome, i === 0 ? itemId : `${itemId}#${i}`),
+          );
+    const done = isDone(item?.progress);
+    for (const one of rows) {
+      if (done) lists.done.push(one);
+      else if (one.doubtful) lists.check.push(one);
+      else if (one.dates.length > 0) lists.dated.push(one);
+      // Without a date and gone from Moodle, there is nothing to miss.
+      else if (!one.gone) lists.noDate.push(one);
+    }
+    if (suggested && !done) lists.suggested.push(rows[0] ?? row({ dates: [] }));
+  }
+  for (const list of [lists.check, lists.dated, lists.noDate])
+    list.sort(bySoonest);
+  lists.done.sort((a, b) => bySoonest(b, a));
+  lists.suggested.sort((a, b) => (a.suggested ?? 0) - (b.suggested ?? 0));
+  return lists;
 }
 
 /**

@@ -73,7 +73,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### tests
 
 - Command: `npm run test` (exit 0 = pass)
-- Proves: what the `*.test.ts` files beside the code say, in Node.js with a stand-in for the browser's database. Nothing here runs in a browser. Answers of Moodle are made up, in `src/connectors/moodle.fixture.ts`, so a pass does not show that the real Moodle still answers in that shape.
+- Proves: what the `*.test.ts` files beside the code say, in Node.js with a stand-in for the browser's database. `Temporal`, which the browsers have built in, is switched on in Node.js by `vitest.config.ts`. Nothing here runs in a browser. Answers of Moodle are made up, in `src/connectors/moodle.fixture.ts`, so a pass does not show that the real Moodle still answers in that shape.
 
 ### build
 

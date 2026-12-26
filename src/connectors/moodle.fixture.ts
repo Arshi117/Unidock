@@ -26,7 +26,9 @@ export const essay: MadeUpEvent = {
   name: 'Essay is due',
   activityname: 'Essay',
   modulename: 'assign',
-  instance: 11,
+  // Set by a teacher.
+  userid: 900,
+  url: 'https://learning.monash.edu/mod/assign/view.php?id=1011',
   eventtype: 'due',
   timestart: seconds('2026-11-06T12:55:00Z'),
   timeduration: 0,
@@ -39,7 +41,7 @@ export const quiz: MadeUpEvent = {
   name: 'Quiz 1 closes',
   activityname: 'Quiz 1',
   modulename: 'quiz',
-  instance: 21,
+  url: 'https://learning.monash.edu/mod/quiz/view.php?id=1021',
   eventtype: 'close',
   timestart: seconds('2026-11-20T01:00:00Z'),
   course: COURSES.knots,
@@ -53,6 +55,91 @@ export const outage: MadeUpEvent = {
   timeduration: 3600,
 };
 
+/** An activity as it stands in the contents of a unit and in its list. */
+export type MadeUpActivity = {
+  unitId: number;
+  cmid: number;
+  module: string;
+  name: string;
+  /** What the list writes under "Due date" or "Quiz closes". */
+  written?: string;
+  /** What the list writes under "Submission" or "Grade". */
+  state?: string;
+  /** Moodle's completion state; missing when Moodle keeps no track. */
+  completion?: 0 | 1 | 2 | 3;
+  /** Named to the student, but not open yet: in no list. */
+  closed?: boolean;
+  /** Hidden from the student on Moodle too. */
+  hidden?: boolean;
+};
+
+/** The same two, with the dates as Moodle writes them in Melbourne's time. */
+export const essayWork: MadeUpActivity = {
+  unitId: 101,
+  cmid: 1011,
+  module: 'assign',
+  name: 'Essay',
+  written: 'Friday, 6 November 2026, 11:55 PM',
+  state: 'No submission',
+  completion: 0,
+};
+export const quizWork: MadeUpActivity = {
+  unitId: 102,
+  cmid: 1021,
+  module: 'quiz',
+  name: 'Quiz 1',
+  written: 'Friday, 20 November 2026, 12:00 PM',
+  state: '',
+};
+
+/** The answer is JSON inside JSON, as Moodle sends it. */
+export const contents = (activities: MadeUpActivity[]) =>
+  JSON.stringify({
+    course: { id: 1 },
+    section: [],
+    cm: activities.map(({ cmid, name, module, completion, ...rest }) => ({
+      id: String(cmid),
+      name,
+      module,
+      uservisible: !rest.closed && !rest.hidden,
+      hascmrestrictions: rest.closed ?? false,
+      istrackeduser: true,
+      ...(completion === undefined
+        ? {}
+        : { completionstate: completion, isoverallcomplete: completion > 0 }),
+    })),
+  });
+
+const TITLES = {
+  assign: ['Section', 'Assignments', 'Due date', 'Submission', 'Grade'],
+  quiz: ['Section', 'Name', 'Quiz closes', 'Grade'],
+};
+
+/** A unit's list page, with a rule between two sections as Moodle has it. */
+export function listPage(
+  kind: 'assign' | 'quiz',
+  activities: MadeUpActivity[],
+  { titles = TITLES[kind], userId = 7 } = {},
+): string {
+  const head = titles.map((title) => `<th scope="col">${title}</th>`).join('');
+  const link = (one: MadeUpActivity) =>
+    kind === 'assign'
+      ? `<a href="https://learning.monash.edu/mod/assign/view.php?id=${one.cmid}">${one.name}</a>`
+      : `<a href="view.php?id=${one.cmid}">${one.name}</a>`;
+  const rows = activities.map((one) => {
+    const cells = ['Week 1', link(one), one.written ?? '', one.state ?? ''];
+    while (cells.length < titles.length) cells.push('');
+    cells.length = titles.length;
+    return `<tr>${cells.map((cell) => `<td class="cell">${cell}</td>`).join('')}</tr>`;
+  });
+  const rule = `<tr><td colspan="${titles.length}"><div class="tabledivider"></div></td></tr>`;
+  const table =
+    activities.length === 0
+      ? '<div class="alert">There are none in this unit</div>'
+      : `<table class="generaltable"><thead><tr>${head}</tr></thead><tbody>${rows.join(rule)}</tbody></table>`;
+  return page(userId, `<div role="main">${table}</div>`);
+}
+
 const text = (value: unknown): Answer => ({
   kind: 'text',
   status: 200,
@@ -63,15 +150,16 @@ export const callAnswer = (data: unknown) => text([{ error: false, data }]);
 export const callFailure = (errorcode: string) =>
   text([{ error: true, exception: { message: 'Made up', errorcode } }]);
 
-export const startPage = (userId: number, sesskey = 'madeUpKey1') =>
-  text(
-    `<html><head><script>
+const page = (userId: number, body = '', sesskey = 'madeUpKey1') =>
+  `<html><head><script>
 //<![CDATA[
 var M = {}; M.yui = {};
 M.cfg = {"wwwroot":"https:\\/\\/moodle.example","sesskey":"${sesskey}","usertimezone":"Australia\\/Melbourne","userId":${userId}};var yui1ConfigFn = function(me) {};
 //]]>
-</script></head><body></body></html>`,
-  );
+</script></head><body>${body}</body></html>`;
+
+export const startPage = (userId: number, sesskey?: string) =>
+  text(page(userId, '', sesskey));
 
 /** A month with all its events on its first day, unless `days` says otherwise. */
 export const monthView = (
@@ -92,6 +180,7 @@ export type MadeUpMoodle = {
   userId?: number;
   courses: unknown[];
   events: MadeUpEvent[];
+  activities?: MadeUpActivity[];
   /** An answer to give instead, for the requests it picks. */
   instead?: (request: MoodleRequest) => Answer | undefined;
 };
@@ -99,12 +188,30 @@ export type MadeUpMoodle = {
 /** A gate to the made-up Moodle that writes down every request. */
 export function madeUpGate(moodle: MadeUpMoodle) {
   const requests: MoodleRequest[] = [];
+  const activities = moodle.activities ?? [essayWork, quizWork];
   const answer = (request: MoodleRequest): Answer => {
     const instead = moodle.instead?.(request);
     if (instead) return instead;
     if ('page' in request)
       return moodle.userId ? startPage(moodle.userId) : { kind: 'redirect' };
+    if ('list' in request) {
+      if (!moodle.userId) return { kind: 'redirect' };
+      const inList = activities.filter(
+        (one) =>
+          one.unitId === request.unitId &&
+          one.module === request.list &&
+          !one.closed &&
+          !one.hidden,
+      );
+      return text(listPage(request.list, inList, { userId: moodle.userId }));
+    }
     if (!moodle.userId) return callFailure('servicerequireslogin');
+    if (request.call === 'core_courseformat_get_state')
+      return callAnswer(
+        contents(
+          activities.filter((one) => one.unitId === request.args.courseid),
+        ),
+      );
     if (request.call !== 'core_calendar_get_calendar_monthly_view')
       return callAnswer({ courses: moodle.courses, nextoffset: 0 });
     const asked = {

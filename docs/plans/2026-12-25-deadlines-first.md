@@ -12,8 +12,8 @@ In this order, one after another. After each, something new works in the owner's
 | | Task | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|
 | .1 | Scaffold the extension | the Unidock icon opens a page in Chrome and Edge; one check command is green | approval of this plan | done; owner 2026-12-26: ".1 通过，开始" |
-| .2 | Read Moodle's calendar | "Sync now" fills a plain list with the owner's own real dates | .1 | built 2026-12-26; waits for the first real read |
-| .3 | Nothing missing, nothing wrong | every assignment and quiz is there; handed-in work is under done; a doubtful date says "Check the date on Moodle" | .2 | not started |
+| .2 | Read Moodle's calendar | "Sync now" fills a plain list with the owner's own real dates | .1 | done; owner 2026-12-26: "都对，开始 .3" |
+| .3 | Nothing missing, nothing wrong | every assignment and quiz is there; handed-in work is under done; a doubtful date says "Check the date on Moodle" | .2 | built 2026-12-26; waits for the owner's look |
 | .4 | Sync by itself, checked | the list is current without a press, and says so when Moodle could not be read | .3 | not started |
 | .5 | The Deadlines page as designed | the page matches the mock, light and dark, and works by keyboard | .4 | not started |
 
@@ -59,7 +59,7 @@ Installs the packages named in D-03 to D-18 into the project folder, nothing glo
 
 ## .2 · Read Moodle's calendar
 
-1. **Now**: built (UD-14.2). By the test program, in Chrome and Edge against a made-up Moodle on this computer: the list fills, and signed out, suddenly empty and another account behave as below. Open: the owner's own Moodle, which has not been read yet.
+1. **Now**: done (UD-14.2), passed by the owner on 2026-12-26 on their own Moodle: the number for the month they compared matches Moodle's calendar, and signing out keeps the list. By the test program, in Chrome and Edge against a made-up Moodle on this computer: the list fills, and signed out, suddenly empty and another account behave as below.
 2. **Waits for**: .1.
 3. **Files**: `src/connectors/` (the gate, Moodle's account, units, calendar), `src/core/` (the commands from page to background, the date type), `src/store/` (units, items, dates found), `src/sync/` (one run, started by a press), `src/pages/` (a plain list, "Sync now", the text tables), `src/university/` (Monash's addresses, unit code form), the permission list (`learning.monash.edu`), made-up answers for the tests.
 4. **Change**:
@@ -76,7 +76,7 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 
 ## .3 · Nothing missing, nothing wrong
 
-1. **Now**: not started. After .2, dates from the calendar alone. The calendar can miss an item or hold two dates for it (P-20, E8).
+1. **Now**: built (UD-14.3). The readers, the rule and the saving were run once on the owner's account, reading only and keeping the result in memory: every assignment and quiz in Moodle's lists was there with the same date and name, and what the lists call submitted was under done. By the test program, in Chrome and Edge against a made-up Moodle: the lists fill, a disagreement is shown, a changed page is reported, and data of the version before is kept. Open: the owner's own look, in the real extension.
 2. **Waits for**: .2.
 3. **Files**: `src/connectors/` (assignment list, quiz list, completion, the account's time zone), `src/core/` (the deadline rule), `src/store/`, `src/sync/`, `src/pages/` (the list and a done list), made-up Moodle pages for the tests.
 4. **Change**:
@@ -153,6 +153,15 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 - .2: a deadline that leaves the calendar stays with "No longer in Moodle's calendar". If its activity has another date that is still listed, it was moved and only the new date shows.
 - .2: Monash has two Moodles. The owner signed in to the older one, `lms.monash.edu`, and Unidock, which reads `learning.monash.edu`, only said "Sign in to Moodle". The page now links to the right one and names both.
 - .2: with another account signed in, saved data is hidden until the first account is back. The choice to delete it (G-08) is in no task of this plan.
+
+- .3: Moodle's assignment list says "Submitted for grading", "Draft" or "No submission", so no assignment is opened. In units that are over the column is blank, and only Moodle's own tick tells what was done.
+- .3: the account's time zone stands in every Moodle page, the start page included, which Unidock reads anyway. So the settings page that D-06 names is not opened, and the zone is known at every sync instead of once a day.
+- .3: the contents of a unit (`core_courseformat_get_state`) name every assignment and quiz. A list is compared with them, so a missing line or a list cut off is noticed. Quizzes that are named but not open to the student yet stand under "No date set" with the reason.
+- .3: owner, 2026-12-26 ("可以，继续"): Moodle's "should be completed" dates are shown too, as "Suggested completion dates", apart from deadlines and never late.
+- .3: page text is understood in Moodle's English only. With Moodle in another language every date counts as "could not be read" and says so.
+- .3: Moodle can count an assignment as done although nothing was submitted, for example when opening it is enough. By P-15 it goes under done; its line says that no submission is shown. The owner is asked whether that is safe enough.
+- .3: if Moodle's calendar is filtered, assignments and quizzes still come from the lists, but other kinds (SCORM, forum, group selection) are missing without a word. The message for it (D-11, S-09) is in no task of this plan.
+- .3: cheerio 1.2.0, the parser of D-07, has open security notices in the packages it uses (`domutils`, `css-what`, `parse5`), and there is no newer cheerio. They are about pages nested so deeply that reading them is slow or fails. Unidock gives it only Moodle's own list pages, uses fixed selectors and counts a failure as "could not be read". Look again at each update.
 
 ## What the approval also decided
 

@@ -13,13 +13,19 @@ import {
   callAnswer,
   callFailure,
   essay,
+  essayWork,
+  listPage,
+  type MadeUpActivity,
+  type MadeUpMoodle,
   madeUpGate,
   monthView,
   outage,
   quiz,
+  quizWork,
   seconds,
   startPage,
 } from './moodle.fixture';
+import { readPageDate } from './moodle-lists';
 
 const NOVEMBER = { year: 2026, month: 11 };
 const status = (code: number): Answer => ({
@@ -31,8 +37,25 @@ const status = (code: number): Answer => ({
 describe('who is signed in', () => {
   test('the account and the key are read from Moodle’s start page', () => {
     expect(readSession(startPage(7, 'abc'))).toEqual(
-      read({ accountId: 7, sesskey: 'abc' }),
+      read({
+        accountId: 7,
+        sesskey: 'abc',
+        timeZone: 'Australia/Melbourne',
+      }),
     );
+  });
+
+  test('a time zone the browser does not know is left out', () => {
+    const answer = startPage(7);
+    const text = answer.kind === 'text' ? answer.text : '';
+    for (const zone of ['Atlantis', '', '99'])
+      expect(
+        readSession({
+          kind: 'text',
+          status: 200,
+          text: text.replace('Australia\\/Melbourne', zone),
+        }),
+      ).toEqual(read({ accountId: 7, sesskey: 'madeUpKey1' }));
   });
 
   test('a visitor or guest is nobody', () => {
@@ -146,7 +169,7 @@ describe('units', () => {
 
 describe('a month of the calendar', () => {
   const month = (events: Record<string, unknown>[]) =>
-    readMonth(read(monthView(NOVEMBER, events)), NOVEMBER);
+    readMonth(read(monthView(NOVEMBER, events)), NOVEMBER, 7);
 
   test('assignments and quizzes are found with their unit and date', () => {
     expect(month([essay, quiz])).toEqual(
@@ -156,20 +179,34 @@ describe('a month of the calendar', () => {
           { id: 102, name: 'Knots', code: 'XYZ2001/XYZ5001' },
         ],
         items: [
-          { id: 'moodle:assign:11', unitId: 101, name: 'Essay' },
-          { id: 'moodle:quiz:21', unitId: 102, name: 'Quiz 1' },
+          {
+            id: 'moodle:1011',
+            unitId: 101,
+            name: 'Essay',
+            module: 'assign',
+            path: '/mod/assign/view.php?id=1011',
+          },
+          {
+            id: 'moodle:1021',
+            unitId: 102,
+            name: 'Quiz 1',
+            module: 'quiz',
+            path: '/mod/quiz/view.php?id=1021',
+          },
         ],
         dates: [
           {
             id: 'calendar:1',
-            itemId: 'moodle:assign:11',
+            itemId: 'moodle:1011',
             source: 'calendar',
+            kind: 'due',
             at: Date.parse('2026-11-06T12:55:00Z'),
           },
           {
             id: 'calendar:2',
-            itemId: 'moodle:quiz:21',
+            itemId: 'moodle:1021',
             source: 'calendar',
+            kind: 'due',
             at: Date.parse('2026-11-20T01:00:00Z'),
           },
         ],
@@ -188,17 +225,15 @@ describe('a month of the calendar', () => {
     expect(found([])).toEqual([]);
   });
 
-  test('opening times, reminders and notices are no deadlines', () => {
+  test('opening times, marking dates and notices are no deadlines', () => {
     expect(
       found([
         outage,
         { ...quiz, eventtype: 'open' },
         { ...essay, eventtype: 'gradingdue' },
-        { ...essay, eventtype: 'expectcompletionon' },
         {
           ...outage,
           modulename: null,
-          instance: null,
           course: COURSES.boats,
           eventtype: 'course',
         },
@@ -208,7 +243,14 @@ describe('a month of the calendar', () => {
 
   test('an unknown kind of activity date is shown rather than dropped', () => {
     expect(
-      found([{ ...essay, modulename: 'newthing', eventtype: 'finish' }]),
+      found([
+        {
+          ...essay,
+          modulename: 'newthing',
+          eventtype: 'finish',
+          url: 'https://learning.monash.edu/mod/newthing/view.php?id=5',
+        },
+      ]),
     ).toEqual(['calendar:1']);
   });
 
@@ -219,17 +261,33 @@ describe('a month of the calendar', () => {
     );
   });
 
-  test('two dates for one assignment are both kept', () => {
-    const own = { ...essay, id: 9, timestart: seconds('2026-11-03T12:55:00Z') };
-    const result = month([essay, own]);
+  test('two dates for one assignment are both kept, and the own one is known', () => {
+    const own = {
+      ...essay,
+      id: 9,
+      userid: 7,
+      timestart: seconds('2026-11-03T12:55:00Z'),
+    };
+    const result = month([
+      essay,
+      own,
+      { ...own, id: 10, eventtype: 'extension' },
+      { ...essay, id: 11, eventtype: 'expectcompletionon' },
+    ]);
     expect(result.ok && result.value.items).toHaveLength(1);
-    expect(result.ok && result.value.dates).toHaveLength(2);
+    expect(result.ok && result.value.dates.map((date) => date.kind)).toEqual([
+      'due',
+      'own',
+      'extension',
+      'suggested',
+    ]);
   });
 
   test('an event that stands in several days counts once', () => {
     const days = readMonth(
       read(monthView(NOVEMBER, [], [[essay], [essay]])),
       NOVEMBER,
+      7,
     );
     expect(days.ok && days.value.dates).toHaveLength(1);
   });
@@ -250,11 +308,281 @@ describe('a month of the calendar', () => {
       monthView(NOVEMBER, [{ ...essay, course: undefined }]),
     ],
     [
+      'a deadline without a link to its activity',
+      monthView(NOVEMBER, [{ ...essay, url: 'https://example.com/?id=1' }]),
+    ],
+    [
       'an event of another shape',
       monthView(NOVEMBER, [{ ...essay, timestart: 'soon' }]),
     ],
     ['something else', 'maintenance'],
   ])('%s is “changed”, never empty', (_, data) => {
-    expect(readMonth(read(data), NOVEMBER)).toEqual(unread('changed'));
+    expect(readMonth(read(data), NOVEMBER, 7)).toEqual(unread('changed'));
+  });
+});
+
+describe('the assignments and quizzes of a unit', () => {
+  const session = {
+    accountId: 7,
+    sesskey: 'madeUpKey1',
+    timeZone: 'Australia/Melbourne',
+  };
+  const ask = async (
+    activities: MadeUpActivity[],
+    instead?: MadeUpMoodle['instead'],
+    who = session,
+  ) => {
+    const { gate, requests } = madeUpGate({
+      userId: 7,
+      courses: [],
+      events: [],
+      activities: activities.map((one) => ({ ...one, unitId: 101 })),
+      ...(instead ? { instead } : {}),
+    });
+    const result = await createMoodle(gate).unitWork(who, 101);
+    if (!result.ok) return { reason: result.reason, requests };
+    const { complete, items, dates, done } = result.value;
+    return {
+      complete,
+      says: items.map((item) => [item.name, item.list, item.progress]),
+      dates: dates.map((date) => new Date(date.at).toISOString()),
+      items,
+      done,
+      requests,
+    };
+  };
+  const page = (html: string): Answer => ({
+    kind: 'text',
+    status: 200,
+    text: html,
+  });
+  const listed = (kind: string, answer: Answer): MadeUpMoodle['instead'] =>
+    function instead(request) {
+      return 'list' in request && request.list === kind ? answer : undefined;
+    };
+
+  test('each has its date, in the zone of the account, and the way to its page', async () => {
+    const found = await ask([essayWork, quizWork]);
+    expect(found.complete).toBe(true);
+    expect(found.dates).toEqual([
+      '2026-11-06T12:55:00.000Z',
+      '2026-11-20T01:00:00.000Z',
+    ]);
+    expect(found.items?.[1]).toEqual({
+      id: 'moodle:1021',
+      unitId: 101,
+      name: 'Quiz 1',
+      module: 'quiz',
+      path: '/mod/quiz/view.php?id=1021',
+      list: 'dated',
+    });
+  });
+
+  test('without a date, not open yet and hidden are told apart', async () => {
+    const found = await ask([
+      { ...essayWork, written: '-' },
+      { ...quizWork, written: 'No close date' },
+      { ...quizWork, cmid: 1022, name: 'Later', closed: true },
+      { ...quizWork, cmid: 1023, name: 'Secret', hidden: true },
+    ]);
+    expect(found).toMatchObject({ complete: true, dates: [] });
+    expect(found.says).toEqual([
+      ['Essay', 'noDate', undefined],
+      ['Quiz 1', 'noDate', undefined],
+      ['Later', 'closed', undefined],
+    ]);
+  });
+
+  test.each<[string, Partial<MadeUpActivity>, string | undefined]>([
+    ['handed in', { state: 'Submitted for grading' }, 'submitted'],
+    ['a draft', { state: 'Draft (not submitted)' }, 'draft'],
+    ['not begun', { state: 'No submission' }, undefined],
+    ['reopened', { state: 'Reopened' }, undefined],
+    ['a unit that is over says nothing', { state: '' }, undefined],
+    [
+      'ticked without a submission',
+      { completion: 1, state: 'No submission' },
+      'completeUnsubmitted',
+    ],
+    [
+      'marked without a submission',
+      { completion: 2, state: 'No submission' },
+      'complete',
+    ],
+    ['ticked in a unit that is over', { completion: 1, state: '' }, 'complete'],
+  ])('an assignment, %s', async (_, change, progress) => {
+    const found = await ask([{ ...essayWork, ...change }]);
+    expect(found.says).toEqual([['Essay', 'dated', progress]]);
+  });
+
+  test('a quiz with a mark was attempted, and the mark is not kept', async () => {
+    const found = await ask([{ ...quizWork, state: '7.31/10.00' }]);
+    expect(found.says).toEqual([['Quiz 1', 'dated', 'attempted']]);
+    expect(JSON.stringify(found.items)).not.toContain('7.31');
+  });
+
+  test('what Moodle counts as done is known for every kind', async () => {
+    const found = await ask([
+      { ...essayWork, cmid: 5, module: 'scorm', completion: 1 },
+      { ...essayWork, cmid: 6, module: 'forum', completion: 0 },
+    ]);
+    expect(found.done).toEqual(new Set(['moodle:5']));
+    // Nothing that has a list, so none is asked for.
+    expect(found.requests).toHaveLength(1);
+  });
+
+  test('a date written in another way is unreadable, never “none”', async () => {
+    for (const written of [
+      '',
+      '6/11/26, 23:55',
+      'Thursday, 6 November 2026, 11:55 PM',
+      // The day before was a Monday, so only the number is wrong.
+      'Monday, 31 November 2026, 11:55 PM',
+      'Tuesday, 31 November 2026, 11:55 PM',
+      'Friday, 6 November 2026, 23:55 PM',
+      '2026年11月6日 星期五 23:55',
+    ]) {
+      const found = await ask([{ ...essayWork, written }]);
+      expect(found.says).toEqual([['Essay', 'unreadable', undefined]]);
+      expect(found.dates).toEqual([]);
+    }
+  });
+
+  test('without the zone of the account no written date is trusted', async () => {
+    const { timeZone: _, ...unknown } = session;
+    const found = await ask(
+      [essayWork, { ...essayWork, cmid: 2, written: '-' }],
+      undefined,
+      unknown as typeof session,
+    );
+    expect(found.says?.map((one) => one[1])).toEqual(['unreadable', 'noDate']);
+  });
+
+  test.each([
+    ['empty', listPage('assign', [])],
+    [
+      'with other headings',
+      listPage('assign', [essayWork], {
+        titles: ['', 'Tasks', 'Until', 'State', 'Grade'],
+      }),
+    ],
+    [
+      'with a row of another shape',
+      listPage('assign', [essayWork]).replace(
+        '<td class="cell">Week 1</td>',
+        '',
+      ),
+    ],
+    [
+      'with a row that is too short',
+      listPage('assign', [essayWork]).replace('<td class="cell"></td>', ''),
+    ],
+    ['nested too deeply to be read', '<div>'.repeat(50_000)],
+    [
+      'with a row that leads elsewhere',
+      listPage('assign', [essayWork]).replace(
+        '/mod/assign/view',
+        '/mod/x/view',
+      ),
+    ],
+  ])(
+    'a list page %s leaves its items unreadable and the rest right',
+    async (_, html) => {
+      const found = await ask(
+        [essayWork, quizWork],
+        listed('assign', page(html)),
+      );
+      expect(found.complete).toBe(false);
+      expect(found.says).toEqual([
+        ['Essay', 'unreadable', undefined],
+        ['Quiz 1', 'dated', undefined],
+      ]);
+    },
+  );
+
+  test('one that is missing from its list is noticed', async () => {
+    const found = await ask(
+      [essayWork, { ...essayWork, cmid: 1012, name: 'Report' }],
+      listed('assign', page(listPage('assign', [essayWork]))),
+    );
+    expect(found.complete).toBe(false);
+    expect(found.says).toEqual([
+      ['Essay', 'dated', undefined],
+      ['Report', 'unreadable', undefined],
+    ]);
+  });
+
+  test('without the unit’s contents the lists are still read', async () => {
+    const found = await ask([essayWork, quizWork], (request) =>
+      'call' in request ? callAnswer('{"cm":[{}]}') : undefined,
+    );
+    expect(found.complete).toBe(false);
+    expect(found.dates).toHaveLength(2);
+  });
+
+  test('a list closed to the student is told apart from signed out', async () => {
+    const closed = await ask(
+      [essayWork],
+      listed('assign', { kind: 'redirect' }),
+    );
+    expect(closed).toMatchObject({ complete: false });
+
+    let calls = 0;
+    const out = await ask([essayWork], (request) => {
+      if ('list' in request) return { kind: 'redirect' };
+      calls += 1;
+      return calls > 1 ? callFailure('servicerequireslogin') : undefined;
+    });
+    expect(out.reason).toBe('signedOut');
+  });
+
+  test('a page for another account is not mixed in', async () => {
+    const other = page(listPage('assign', [essayWork], { userId: 8 }));
+    expect((await ask([essayWork], listed('assign', other))).reason).toBe(
+      'unreachable',
+    );
+    const nobody = page(listPage('assign', [essayWork], { userId: 0 }));
+    expect((await ask([essayWork], listed('assign', nobody))).reason).toBe(
+      'signedOut',
+    );
+  });
+});
+
+describe('dates as Moodle writes them', () => {
+  const at = (text: string, zone = 'Australia/Melbourne') => {
+    const found = readPageDate(text, zone);
+    return found && new Date(found).toISOString();
+  };
+
+  test('noon and midnight', () => {
+    expect(at('Friday, 6 November 2026, 12:00 AM', 'UTC')).toBe(
+      '2026-11-06T00:00:00.000Z',
+    );
+    expect(at('Friday, 6 November 2026, 12:00 PM', 'UTC')).toBe(
+      '2026-11-06T12:00:00.000Z',
+    );
+  });
+
+  test('the same words mean another time after clocks went forward', () => {
+    // In Melbourne on Sunday 4 October 2026.
+    expect(at('Saturday, 3 October 2026, 11:55 PM')).toBe(
+      '2026-10-03T13:55:00.000Z',
+    );
+    expect(at('Sunday, 4 October 2026, 11:55 PM')).toBe(
+      '2026-10-04T12:55:00.000Z',
+    );
+  });
+
+  test('of an hour that comes twice, the first counts', () => {
+    // Clocks went back on Sunday 5 April 2026 at 3 am.
+    expect(at('Sunday, 5 April 2026, 02:30 AM')).toBe(
+      '2026-04-04T15:30:00.000Z',
+    );
+  });
+
+  test('the zone is the account’s, not the computer’s', () => {
+    expect(at('Friday, 6 November 2026, 11:55 PM', 'Asia/Kuala_Lumpur')).toBe(
+      '2026-11-06T15:55:00.000Z',
+    );
   });
 });

@@ -27,3 +27,81 @@ export function monthsAround(
     return { year: Math.floor(n / 12), month: (n % 12) + 1 };
   });
 }
+
+/** A date and time as written on a page: what a clock and a calendar show. */
+export type ClockTime = Readonly<{
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}>;
+
+/** Whether the browser knows this name of a time zone. */
+export function isZone(name: string): boolean {
+  try {
+    Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * When the clocks in `zone` show this. Undefined for a date that does not
+ * exist, such as 31 June. When clocks go back, one hour comes twice: then it is
+ * the first, because a deadline read too early does no harm.
+ */
+export function atClockTime(
+  time: ClockTime,
+  zone: string,
+): PointInTime | undefined {
+  try {
+    const { epochMilliseconds } = Temporal.PlainDateTime.from(time, {
+      overflow: 'reject',
+    }).toZonedDateTime(zone, { disambiguation: 'earlier' });
+    return pointInTime(epochMilliseconds);
+  } catch {
+    return undefined;
+  }
+}
+
+const onTheClock = (at: PointInTime, zone: string) =>
+  Temporal.Instant.fromEpochMilliseconds(at)
+    .toZonedDateTimeISO(zone)
+    .toPlainDateTime()
+    .round({ smallestUnit: 'minute', roundingMode: 'floor' });
+
+/**
+ * Whether two dates look the same on a page of Moodle, which writes no seconds
+ * and does not say which of two equal hours it means when clocks go back.
+ */
+export function sameOnTheClock(
+  a: PointInTime,
+  b: PointInTime,
+  zone: string,
+): boolean {
+  return onTheClock(a, zone).equals(onTheClock(b, zone));
+}
+
+/**
+ * Whether clocks in the two zones ever differ in the year before and after
+ * `around`. Names alone do not tell: Kuala Lumpur and Singapore agree.
+ */
+export function clocksDiffer(
+  a: string,
+  b: string,
+  around: PointInTime,
+): boolean {
+  if (a === b) return false;
+  const middle = Temporal.Instant.fromEpochMilliseconds(around);
+  for (let week = -52; week <= 52; week += 1) {
+    const then = middle.add({ hours: week * 7 * 24 });
+    if (
+      then.toZonedDateTimeISO(a).offsetNanoseconds !==
+      then.toZonedDateTimeISO(b).offsetNanoseconds
+    )
+      return true;
+  }
+  return false;
+}

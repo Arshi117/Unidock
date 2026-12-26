@@ -1,7 +1,17 @@
-import type { CalendarMonth, Moodle, Session } from '../connectors/moodle';
-import type { FoundDate, Item, Unit } from '../core/deadlines';
-import { type Read, read, type SyncOutcome } from '../core/reading';
-import { type Month, monthsAround, pointInTime } from '../core/time';
+import type { CalendarMonth, Moodle, UnitWork } from '../connectors/moodle';
+import type { FoundDate, Item, SavedUnit, Unit } from '../core/deadlines';
+import {
+  type Read,
+  type Reason,
+  read,
+  type SyncOutcome,
+} from '../core/reading';
+import {
+  type Month,
+  monthsAround,
+  type PointInTime,
+  pointInTime,
+} from '../core/time';
 import type { Database } from '../store/database';
 import { checkAccount, noteFailure, saveRead } from '../store/moodle';
 
@@ -16,33 +26,28 @@ export type SyncParts = Readonly<{
   moodle: Moodle;
   database: Database;
   now: () => Date;
-  /**
-   * One small call to the browser with each request. Without it the browser
-   * stops the background program after 30 seconds (D-08).
-   */
-  stillHere: () => void;
 }>;
 
 /**
- * One sync: who is signed in, the units, then the calendar month by month.
- * Saved only when all of it was read. The account is compared before anything
- * else is asked, and again in the same step that saves.
+ * One sync: who is signed in, the units, the calendar month by month, then the
+ * assignments and quizzes of each unit. Saved only when Moodle answered to the
+ * end; a single unit that cannot be read is marked and holds nothing up. The
+ * account is compared before anything else is asked, and again in the same step
+ * that saves.
  */
 export async function syncOnce(parts: SyncParts): Promise<SyncOutcome> {
-  const { moodle, database, now, stillHere } = parts;
+  const { moodle, database, now } = parts;
   const at = pointInTime(now().getTime());
   const fail = async (outcome: Exclude<SyncOutcome, 'done'>) => {
     await noteFailure(database, outcome, at);
     return outcome;
   };
 
-  stillHere();
   const session = await moodle.whoIsSignedIn();
   if (!session.ok) return fail(session.reason);
-  const { accountId } = session.value;
+  const { accountId, timeZone } = session.value;
   if (!(await checkAccount(database, accountId))) return fail('otherAccount');
 
-  stillHere();
   const units = await moodle.units(session.value);
   if (!units.ok) return fail(units.reason);
 
@@ -52,49 +57,99 @@ export async function syncOnce(parts: SyncParts): Promise<SyncOutcome> {
     MONTHS_BACK,
     MONTHS_AHEAD,
   );
-  const calendar = await readMonths(moodle, session.value, months, stillHere);
+  const calendar = await askAll(months, (month) =>
+    moodle.calendarMonth(session.value, month),
+  );
   if (!calendar.ok) return fail(calendar.reason);
+
+  const work = await askAll(
+    units.value,
+    allowOneSilent((unit) => moodle.unitWork(session.value, unit.id)),
+  );
+  if (!work.ok) return fail(work.reason);
 
   return saveRead(database, {
     accountId,
-    ...joined(units.value, calendar.value),
+    ...(timeZone ? { timeZone } : {}),
+    ...joined(units.value, calendar.value, work.value, at),
     read: { at, ...covered(months) },
   });
 }
 
-async function readMonths(
-  moodle: Moodle,
-  session: Session,
-  months: readonly Month[],
-  stillHere: () => void,
-): Promise<Read<CalendarMonth[]>> {
-  const found: CalendarMonth[] = [];
-  for (let i = 0; i < months.length; i += AT_A_TIME) {
-    stillHere();
-    const answers = await Promise.all(
-      months
-        .slice(i, i + AT_A_TIME)
-        .map((month) => moodle.calendarMonth(session, month)),
-    );
-    for (const answer of answers) {
-      if (!answer.ok) return answer;
-      found.push(answer.value);
+/** Asks for all, two at a time and in order. The first failure ends it. */
+async function askAll<Asked, Found>(
+  asked: readonly Asked[],
+  ask: (one: Asked) => Promise<Read<Found>>,
+): Promise<Read<Found[]>> {
+  const found: Found[] = [];
+  let failure: { ok: false; reason: Reason } | undefined;
+  const waiting = asked.entries();
+  const work = async () => {
+    for (const [i, one] of waiting) {
+      const answer = await ask(one);
+      if (answer.ok) found[i] = answer.value;
+      else failure ??= answer;
+      if (failure) return;
     }
-  }
-  return read(found);
+  };
+  await Promise.all(Array.from({ length: AT_A_TIME }, work));
+  return failure ?? read(found);
 }
 
-/** The unit list wins over what the calendar says about the same course. */
-function joined(units: readonly Unit[], months: readonly CalendarMonth[]) {
-  const unitById = new Map<number, Unit>();
+/**
+ * One unit without an answer may be a fault of that unit's page, and is marked
+ * as not read. A second one means that Moodle itself does not answer.
+ */
+function allowOneSilent(
+  ask: (unit: Unit) => Promise<Read<UnitWork>>,
+): (unit: Unit) => Promise<Read<UnitWork>> {
+  let silent = 0;
+  return async (unit) => {
+    const answer = await ask(unit);
+    if (answer.ok || answer.reason !== 'unreachable') return answer;
+    silent += 1;
+    return silent > 1 ? answer : read(NOTHING_READ);
+  };
+}
+const NOTHING_READ: UnitWork = {
+  complete: false,
+  items: [],
+  dates: [],
+  done: new Set(),
+};
+
+/**
+ * One record for each unit, item and date. The unit list wins over what the
+ * calendar says about a course, and a unit's lists over what it says about an
+ * item. The dates of both stay, because comparing them is the point (D-11).
+ */
+function joined(
+  units: readonly Unit[],
+  months: readonly CalendarMonth[],
+  work: readonly UnitWork[],
+  at: PointInTime,
+) {
+  const unitById = new Map<number, SavedUnit>();
   const itemById = new Map<string, Item>();
   const dateById = new Map<string, FoundDate>();
+  const done = new Set(work.flatMap((unit) => [...unit.done]));
   for (const month of months) {
     for (const unit of month.units) unitById.set(unit.id, unit);
-    for (const item of month.items) itemById.set(item.id, item);
+    for (const item of month.items)
+      itemById.set(
+        item.id,
+        done.has(item.id) ? { ...item, progress: 'complete' } : item,
+      );
     for (const date of month.dates) dateById.set(date.id, date);
   }
-  for (const unit of units) unitById.set(unit.id, unit);
+  units.forEach((unit, i) => {
+    const complete = work[i]?.complete ?? false;
+    unitById.set(unit.id, { ...unit, lists: { at, complete } });
+  });
+  for (const unit of work) {
+    for (const item of unit.items) itemById.set(item.id, item);
+    for (const date of unit.dates) dateById.set(date.id, date);
+  }
   return {
     units: [...unitById.values()],
     items: [...itemById.values()],
@@ -104,7 +159,7 @@ function joined(units: readonly Unit[], months: readonly CalendarMonth[]) {
 
 /**
  * The time span these months surely cover. Moodle cuts months in the zone of
- * the account, which is not known yet, so a day at each end is left out.
+ * the account, so a day at each end is left out.
  */
 function covered(months: readonly Month[]) {
   const first = months[0];

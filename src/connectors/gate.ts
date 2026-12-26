@@ -11,9 +11,16 @@ const PAGES = {
   myCourses: '/my/courses.php',
 } as const;
 
+/** The lists of one unit. They open no single activity (P-15 rule 4). */
+const LISTS = {
+  assign: '/mod/assign/index.php',
+  quiz: '/mod/quiz/index.php',
+} as const;
+
 const CALLS = [
   'core_course_get_enrolled_courses_by_timeline_classification',
   'core_calendar_get_calendar_monthly_view',
+  'core_courseformat_get_state',
 ] as const;
 
 export type MoodlePage = keyof typeof PAGES;
@@ -21,6 +28,7 @@ export type MoodleCall = (typeof CALLS)[number];
 
 export type MoodleRequest =
   | { readonly page: MoodlePage }
+  | { readonly list: keyof typeof LISTS; readonly unitId: number }
   | {
       readonly call: MoodleCall;
       readonly args: Readonly<Record<string, string | number | boolean>>;
@@ -43,6 +51,13 @@ function build(request: MoodleRequest): [URL, RequestInit] {
     if (!Object.hasOwn(PAGES, request.page)) throw refused(request.page);
     return [new URL(PAGES[request.page], MOODLE_ORIGIN), { method: 'GET' }];
   }
+  if ('list' in request) {
+    if (!Object.hasOwn(LISTS, request.list)) throw refused(request.list);
+    if (!Number.isSafeInteger(request.unitId)) throw refused('unit');
+    const url = new URL(LISTS[request.list], MOODLE_ORIGIN);
+    url.searchParams.set('id', String(request.unitId));
+    return [url, { method: 'GET' }];
+  }
   if (!CALLS.includes(request.call)) throw refused(request.call);
   const url = new URL('/lib/ajax/service.php', MOODLE_ORIGIN);
   url.searchParams.set('sesskey', request.sesskey);
@@ -62,9 +77,14 @@ function build(request: MoodleRequest): [URL, RequestInit] {
 const refused = (what: string) =>
   new Error(`The gate does not know this request: ${what}`);
 
-export function createGate(send: typeof fetch): Gate {
+/**
+ * `stillHere` makes one small call to the browser before each request. Without
+ * it the browser stops the background program after 30 seconds (D-08).
+ */
+export function createGate(send: typeof fetch, stillHere: () => void): Gate {
   return async (request) => {
     const [url, init] = build(request);
+    stillHere();
     try {
       const response = await send(url, {
         ...init,

@@ -1,16 +1,25 @@
 import * as v from 'valibot';
-import type { FoundDate, Item, Unit } from '../core/deadlines';
+import type { FoundDate, Item, Progress, Unit } from '../core/deadlines';
 import { type Read, type Reason, read, unread } from '../core/reading';
-import { fromUnixSeconds, type Month } from '../core/time';
+import { fromUnixSeconds, isZone, type Month } from '../core/time';
 import { unitCode } from '../university/monash';
 import type { Answer, Gate, MoodleCall } from './gate';
+import { type Line, type ListKind, pageNumber, readList } from './moodle-lists';
 
 /**
  * Who is signed in. The key belongs to one signed-in session: when somebody
  * else signs in during a sync, Moodle refuses it, so answers of two accounts
  * cannot mix.
  */
-export type Session = Readonly<{ accountId: number; sesskey: string }>;
+export type Session = Readonly<{
+  accountId: number;
+  sesskey: string;
+  /**
+   * The zone set in the account, in which Moodle writes dates on its pages.
+   * Missing when the browser does not know it.
+   */
+  timeZone?: string;
+}>;
 
 export type CalendarMonth = Readonly<{
   units: Unit[];
@@ -18,10 +27,21 @@ export type CalendarMonth = Readonly<{
   dates: FoundDate[];
 }>;
 
+/** The assignments and quizzes of one unit, and what Moodle counts as done. */
+export type UnitWork = Readonly<{
+  /** False when a part of it could not be read. */
+  complete: boolean;
+  items: Item[];
+  dates: FoundDate[];
+  /** The IDs of all items, of any kind, that Moodle counts as done. */
+  done: ReadonlySet<string>;
+}>;
+
 export interface Moodle {
   whoIsSignedIn(): Promise<Read<Session>>;
   units(session: Session): Promise<Read<Unit[]>>;
   calendarMonth(session: Session, month: Month): Promise<Read<CalendarMonth>>;
+  unitWork(session: Session, unitId: number): Promise<Read<UnitWork>>;
 }
 
 export function createMoodle(gate: Gate): Moodle {
@@ -39,6 +59,39 @@ export function createMoodle(gate: Gate): Moodle {
       { classification: 'allincludinghidden', limit: 0, offset: 0 },
     );
 
+  const contents = async ({ sesskey }: Session, unitId: number) =>
+    readContents(
+      await call('core_courseformat_get_state', sesskey, { courseid: unitId }),
+    );
+
+  const list = async (
+    session: Session,
+    kind: ListKind,
+    unitId: number,
+  ): Promise<Read<Line[]>> => {
+    const answer = await gate({ list: kind, unitId });
+    if (answer.kind === 'redirect') {
+      // Signed out meanwhile, or this list is closed to the student. The data
+      // call tells the two apart (D-09).
+      const other = await contents(session, unitId);
+      return unread(other.ok ? 'notAllowed' : other.reason);
+    }
+    const owner = readSession(answer);
+    if (!owner.ok) return owner;
+    // A page comes for whoever is signed in now. It carries no key of ours, so
+    // another account could answer; its pages must not be mixed in (P-17).
+    if (
+      owner.value.accountId !== session.accountId ||
+      owner.value.sesskey !== session.sesskey
+    )
+      return unread('unreachable');
+    return readList(
+      answer.kind === 'text' ? answer.text : '',
+      kind,
+      session.timeZone,
+    );
+  };
+
   return {
     async whoIsSignedIn() {
       for (const page of ['dashboard', 'myCourses'] as const) {
@@ -53,16 +106,42 @@ export function createMoodle(gate: Gate): Moodle {
     async units({ sesskey }) {
       return readUnits(await unitList(sesskey));
     },
-    async calendarMonth({ sesskey }, { year, month }) {
+    async calendarMonth({ sesskey, accountId }, { year, month }) {
       const answer = await call(
         'core_calendar_get_calendar_monthly_view',
         sesskey,
         { year, month, includenavigation: false, mini: false },
       );
-      return readMonth(answer, { year, month });
+      return readMonth(answer, { year, month }, accountId);
+    },
+    async unitWork(session, unitId) {
+      const inUnit = await contents(session, unitId);
+      if (!inUnit.ok && stopsAll(inUnit.reason)) return inUnit;
+      const lists: Partial<Record<ListKind, Line[]>> = {};
+      let complete = inUnit.ok;
+      for (const kind of ['assign', 'quiz'] as const) {
+        // The unit's contents say what must be in a list, so an empty or cut
+        // off one is noticed, and a list of nothing is not asked for.
+        if (
+          inUnit.ok &&
+          !inUnit.value.some((entry) => entry.module === kind && entry.open)
+        )
+          continue;
+        const lines = await list(session, kind, unitId);
+        if (lines.ok) lists[kind] = lines.value;
+        else if (stopsAll(lines.reason)) return lines;
+        else complete = false;
+      }
+      return read(
+        joinWork(unitId, inUnit.ok ? inUnit.value : undefined, lists, complete),
+      );
     },
   };
 }
+
+/** Reasons that hold for the whole of Moodle, not for one page of it. */
+const stopsAll = (reason: Reason) =>
+  reason === 'signedOut' || reason === 'unreachable';
 
 function refusal(answer: Answer): Reason | undefined {
   if (answer.kind === 'none') return 'unreachable';
@@ -78,6 +157,7 @@ const GUEST_ID = 1;
 const Config = v.object({
   sesskey: v.pipe(v.string(), v.minLength(1)),
   userId: v.pipe(v.number(), v.integer()),
+  usertimezone: v.optional(v.string()),
 });
 
 /** Every Moodle page carries its settings, `M.cfg = {…};`, in its head. */
@@ -90,9 +170,11 @@ export function readSession(answer: Answer): Read<Session> {
     parseJson(/M\.cfg\s*=\s*(\{.*?\})\s*;/s.exec(text)?.[1]),
   );
   if (!config.success) return unread('changed');
-  const { userId, sesskey } = config.output;
+  const { userId, sesskey, usertimezone } = config.output;
   if (userId <= GUEST_ID) return unread('signedOut');
-  return read({ accountId: userId, sesskey });
+  const timeZone =
+    usertimezone && isZone(usertimezone) ? { timeZone: usertimezone } : {};
+  return read({ accountId: userId, sesskey, ...timeZone });
 }
 
 const Failure = v.object({
@@ -160,14 +242,142 @@ export function readUnits(answer: Read<unknown>): Read<Unit[]> {
     : unread('changed');
 }
 
+const Contents = v.object({
+  cm: v.array(
+    v.object({
+      id: v.pipe(v.union([v.number(), v.string()]), v.transform(Number), Id),
+      name: v.string(),
+      module: v.string(),
+      uservisible: v.boolean(),
+      hascmrestrictions: v.boolean(),
+      // Both are missing where Moodle does not keep track.
+      isoverallcomplete: v.optional(v.boolean()),
+      completionstate: v.optional(v.number()),
+    }),
+  ),
+});
+
+type Entry = Readonly<{
+  cmid: number;
+  name: string;
+  module: string;
+  /** False for one that is named, but not open to the student yet. */
+  open: boolean;
+  done: boolean;
+  /** Done because of a mark, not only ticked. */
+  passed: boolean;
+}>;
+
+/** Everything that stands on the page of a unit. */
+export function readContents(answer: Read<unknown>): Read<Entry[]> {
+  if (!answer.ok) return answer;
+  const parsed = v.safeParse(
+    Contents,
+    typeof answer.value === 'string' ? parseJson(answer.value) : undefined,
+  );
+  if (!parsed.success) return unread('changed');
+  return read(
+    parsed.output.cm
+      // The rest is hidden from the student on Moodle too.
+      .filter((entry) => entry.uservisible || entry.hascmrestrictions)
+      .map((entry) => ({
+        cmid: entry.id,
+        name: plain(entry.name),
+        module: entry.module,
+        open: entry.uservisible,
+        done: entry.isoverallcomplete ?? false,
+        passed: (entry.completionstate ?? 0) > 1,
+      })),
+  );
+}
+
+const itemId = (cmid: number) => `moodle:${cmid}`;
+const itemPath = (module: string, cmid: number) =>
+  `/mod/${module}/view.php?id=${cmid}`;
+
+/** The list's own words come first, then Moodle's tick (P-15). */
+function progressOf(
+  entry: Entry | undefined,
+  line: Line | undefined,
+): Progress | undefined {
+  if (line?.progress === 'submitted') return 'submitted';
+  if (!entry?.done) return line?.progress;
+  return line?.nothingSubmitted && !entry.passed
+    ? 'completeUnsubmitted'
+    : 'complete';
+}
+
+/**
+ * Puts the unit's contents and its two lists together, so that each assignment
+ * and quiz ends as dated, without a date, unreadable or closed (P-20).
+ */
+function joinWork(
+  unitId: number,
+  contents: readonly Entry[] | undefined,
+  lists: Partial<Record<ListKind, Line[]>>,
+  complete: boolean,
+): UnitWork {
+  const items: Item[] = [];
+  const dates: FoundDate[] = [];
+  let missing = false;
+  for (const kind of ['assign', 'quiz'] as const) {
+    const lines = new Map(lists[kind]?.map((line) => [line.cmid, line]));
+    const entries = new Map(
+      contents
+        ?.filter((entry) => entry.module === kind)
+        .map((entry) => [entry.cmid, entry]),
+    );
+    for (const cmid of new Set([...entries.keys(), ...lines.keys()])) {
+      const entry = entries.get(cmid);
+      const line = lines.get(cmid);
+      const id = itemId(cmid);
+      const closed = !line && entry && !entry.open;
+      if (!line && !closed) missing = true;
+      const progress = progressOf(entry, line);
+      items.push({
+        id,
+        unitId,
+        name: line?.name || entry?.name || '',
+        module: kind,
+        path: itemPath(kind, cmid),
+        list: closed
+          ? 'closed'
+          : !line || line.date === 'unreadable'
+            ? 'unreadable'
+            : line.date === 'none'
+              ? 'noDate'
+              : 'dated',
+        ...(progress ? { progress } : {}),
+      });
+      if (typeof line?.date === 'number')
+        dates.push({
+          id: `list:${cmid}`,
+          itemId: id,
+          source: 'list',
+          kind: 'due',
+          at: line.date,
+        });
+    }
+  }
+  return {
+    complete: complete && !missing,
+    items,
+    dates,
+    done: new Set(
+      contents?.filter((entry) => entry.done).map(({ cmid }) => itemId(cmid)),
+    ),
+  };
+}
+
 const CalendarEvent = v.object({
   id: Id,
   name: v.string(),
   eventtype: v.string(),
   timestart: v.number(),
   timeduration: v.number(),
+  userid: v.nullish(v.number()),
   modulename: v.nullish(v.string()),
-  instance: v.nullish(Id),
+  url: v.nullish(v.string()),
   activityname: v.nullish(v.string()),
   course: v.nullish(Course),
 });
@@ -196,9 +406,14 @@ const NO_DEADLINE = new Set([
   'openassessment',
   // The teacher's date for marking.
   'gradingdue',
-  // Moodle's reminder to tick something off.
-  'expectcompletionon',
 ]);
+
+/** Kinds of date that are more, or less, than a deadline for everybody. */
+const KIND: Record<string, FoundDate['kind']> = {
+  extension: 'extension',
+  // Moodle's "should be completed", without a consequence.
+  expectcompletionon: 'suggested',
+};
 
 function isDeadline(event: v.InferOutput<typeof CalendarEvent>): boolean {
   // Without an activity: outage notices, class events, own notes.
@@ -208,9 +423,17 @@ function isDeadline(event: v.InferOutput<typeof CalendarEvent>): boolean {
   return !NO_DEADLINE.has(event.eventtype);
 }
 
+/**
+ * Whose date it is. Moodle keeps a date set for one student beside the general
+ * one, as a second event that belongs to that student.
+ */
+const kindOf = (event: v.InferOutput<typeof CalendarEvent>, me: number) =>
+  KIND[event.eventtype] ?? (event.userid === me ? 'own' : 'due');
+
 export function readMonth(
   answer: Read<unknown>,
   asked: Month,
+  accountId: number,
 ): Read<CalendarMonth> {
   if (!answer.ok) return answer;
   const parsed = v.safeParse(MonthView, answer.value);
@@ -226,17 +449,26 @@ export function readMonth(
     if (!isDeadline(event)) continue;
     const at = fromUnixSeconds(event.timestart + event.timeduration);
     // A deadline we cannot place must not be dropped in silence.
-    if (!at || !event.instance || !event.course) return unread('changed');
-    const itemId = `moodle:${event.modulename}:${event.instance}`;
+    const module = event.modulename ?? '';
+    const cmid = pageNumber(event.url ?? undefined, module);
+    if (!at || !cmid || !event.course) return unread('changed');
     units.set(event.course.id, toUnit(event.course));
-    items.set(itemId, {
-      id: itemId,
+    items.set(itemId(cmid), {
+      id: itemId(cmid),
       unitId: event.course.id,
       name: plain(event.activityname || event.name),
+      module,
+      path: itemPath(module, cmid),
     });
     // An event that lasts several days stands in each of them.
     const id = `calendar:${event.id}`;
-    dates.set(id, { id, itemId, source: 'calendar', at });
+    dates.set(id, {
+      id,
+      itemId: itemId(cmid),
+      source: 'calendar',
+      kind: kindOf(event, accountId),
+      at,
+    });
   }
   return read({
     units: [...units.values()],

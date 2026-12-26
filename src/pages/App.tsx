@@ -1,14 +1,22 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { Command } from '../core/commands';
-import type { Row } from '../core/deadlines';
+import type { DeadlineLists, Row } from '../core/deadlines';
 import type { SyncOutcome } from '../core/reading';
+import { type PointInTime, pointInTime } from '../core/time';
 import type { Overview } from '../store/moodle';
-import { MOODLE_START } from '../university/monash';
-import { byMonth, type DateWriter, dateWriter } from './dates';
+import { MOODLE_ORIGIN, MOODLE_START } from '../university/monash';
+import {
+  aroundNow,
+  byMonth,
+  type DateWriter,
+  dateWriter,
+  zoneShown,
+} from './dates';
 import { type Language, type Texts, texts } from './texts';
 
 type Props = {
   language: Language;
+  /** The computer's. */
   timeZone: string;
   /** Calls back with the saved data, now and after every change. */
   watch: (show: (overview: Overview) => void, fail: () => void) => () => void;
@@ -41,7 +49,6 @@ export function App({ language, timeZone, watch, send }: Props) {
   const [updating, setUpdating] = useState(false);
   const [interrupted, setInterrupted] = useState(false);
   const t = texts[language];
-  const write = dateWriter(language, timeZone);
 
   useEffect(() => watch(setOverview, () => setOverview('failed')), [watch]);
 
@@ -58,6 +65,8 @@ export function App({ language, timeZone, watch, send }: Props) {
   };
 
   const saved = overview === 'failed' ? undefined : overview;
+  const now = pointInTime(Date.now());
+  const write = dateWriter(language, zoneShown(saved?.timeZone, timeZone, now));
   const problem =
     overview === 'failed'
       ? t.storeFailed
@@ -79,7 +88,14 @@ export function App({ language, timeZone, watch, send }: Props) {
       {saved && needsSignIn(saved) && <SignIn t={t} />}
       {saved && !saved.hidden && (
         <>
-          <List rows={saved.rows} t={t} write={write} />
+          {saved.partly.length > 0 && (
+            <p>
+              {t.partly}: {saved.partly.join(', ')}
+            </p>
+          )}
+          {saved.lists && (
+            <Lists lists={saved.lists} now={now} t={t} write={write} />
+          )}
           <Footer lastRead={saved.lastRead} t={t} write={write} />
         </>
       )}
@@ -87,28 +103,140 @@ export function App({ language, timeZone, watch, send }: Props) {
   );
 }
 
+type ListsProps = {
+  lists: DeadlineLists;
+  now: PointInTime;
+  t: Texts;
+  write: DateWriter;
+};
+
+/** Doubtful dates first, handed-in work last (P-20). */
+function Lists({ lists, now, t, write }: ListsProps) {
+  const { coming, past } = aroundNow(lists.dated, now);
+  const list = (rows: readonly Row[]) => (
+    <List rows={rows} t={t} write={write} />
+  );
+  const months = (rows: readonly Row[]) =>
+    byMonth(rows, write).map((month) => (
+      <section key={month.name}>
+        <h3>
+          {month.name} ({month.rows.length})
+        </h3>
+        {list(month.rows)}
+      </section>
+    ));
+  return (
+    <>
+      {lists.check.length > 0 && (
+        <section>
+          <h2>
+            {t.check} ({lists.check.length})
+          </h2>
+          <p>{t.checkWhy}</p>
+          {list(lists.check)}
+        </section>
+      )}
+      {coming.length > 0 && (
+        <section>
+          <h2>
+            {t.coming} ({coming.length})
+          </h2>
+          {months(coming)}
+        </section>
+      )}
+      {lists.suggested.length > 0 && (
+        <section>
+          <h2>
+            {t.suggested} ({lists.suggested.length})
+          </h2>
+          <p>{t.suggestedWhy}</p>
+          <ul>
+            {lists.suggested.map((row) => (
+              <li key={row.id}>
+                <Name row={row} />
+                <br />
+                {row.suggested && <Time at={row.suggested} write={write} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {past.length > 0 && (
+        <section>
+          <h2>
+            {t.past} ({past.length})
+          </h2>
+          {months(past)}
+        </section>
+      )}
+      {lists.noDate.length > 0 && (
+        <section>
+          <h2>
+            {t.noDate} ({lists.noDate.length})
+          </h2>
+          {list(lists.noDate)}
+        </section>
+      )}
+      {lists.done.length > 0 && (
+        <details>
+          <summary>
+            {t.done} ({lists.done.length})
+          </summary>
+          {list(lists.done)}
+        </details>
+      )}
+    </>
+  );
+}
+
+function Name({ row }: { row: Row }) {
+  return (
+    <>
+      <strong>{row.unit}</strong>{' '}
+      {row.path ? (
+        <a href={MOODLE_ORIGIN + row.path} target="_blank" rel="noreferrer">
+          {row.name}
+        </a>
+      ) : (
+        row.name
+      )}
+    </>
+  );
+}
+
+function Time({ at, write }: { at: PointInTime; write: DateWriter }) {
+  return <time dateTime={new Date(at).toISOString()}>{write.full(at)}</time>;
+}
+
 type ListProps = { rows: readonly Row[]; t: Texts; write: DateWriter };
 
 function List({ rows, t, write }: ListProps) {
-  return byMonth(rows, write).map((month) => (
-    <section key={month.name}>
-      <h2>
-        {month.name} ({month.rows.filter((row) => !row.gone).length})
-      </h2>
-      <ul>
-        {month.rows.map((row) => (
-          <li key={row.id}>
-            <strong>{row.unit}</strong> {row.name}
-            <br />
-            <time dateTime={new Date(row.at).toISOString()}>
-              {write.full(row.at)}
-            </time>
-            {row.gone && <> · {t.noLongerListed}</>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  ));
+  return (
+    <ul>
+      {rows.map((row) => (
+        <li key={row.id}>
+          <Name row={row} />
+          <br />
+          {row.dates.map((at, i) => (
+            <Fragment key={at}>
+              {i > 0 && ` ${t.or} `}
+              <Time at={at} write={write} />
+            </Fragment>
+          ))}
+          {row.dates.length === 0 &&
+            (row.doubtful ? t.dateUnread : row.closed ? t.closed : t.noDate)}
+          {row.gone && <> · {t.noLongerListed}</>}
+          {row.progress && <> · {t[row.progress]}</>}
+          {row.progress && row.progress !== 'draft' && row.suggested && (
+            <>
+              <br />
+              {t.suggestedDate}: <Time at={row.suggested} write={write} />
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 type FooterProps = {
@@ -128,7 +256,6 @@ function Footer({ lastRead, t, write }: FooterProps) {
         {t.monthsRead}: {write.month(lastRead.from)} –{' '}
         {write.month(lastRead.until)}
       </p>
-      <p>{t.noSubmitted}</p>
     </footer>
   );
 }

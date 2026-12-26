@@ -1,5 +1,10 @@
 import { Dexie, type EntityTable } from 'dexie';
-import type { Item, LastRead, SavedDate, Unit } from '../core/deadlines';
+import type {
+  LastRead,
+  SavedDate,
+  SavedItem,
+  SavedUnit,
+} from '../core/deadlines';
 import type { SyncOutcome } from '../core/reading';
 import type { PointInTime } from '../core/time';
 
@@ -10,13 +15,15 @@ export type SiteState = {
   accountId?: number;
   /** A different account was seen last: nothing saved may be shown. */
   otherAccount: boolean;
+  /** The zone of the account, in which its pages write dates (P-16). */
+  timeZone?: string;
   lastTry?: { at: PointInTime; outcome: SyncOutcome };
   lastRead?: LastRead;
 };
 
 export type Database = Dexie & {
-  units: EntityTable<Unit, 'id'>;
-  items: EntityTable<Item, 'id'>;
+  units: EntityTable<SavedUnit, 'id'>;
+  items: EntityTable<SavedItem, 'id'>;
   dates: EntityTable<SavedDate, 'id'>;
   sites: EntityTable<SiteState, 'site'>;
 };
@@ -35,6 +42,13 @@ export async function openDatabase(): Promise<Database> {
     items: 'id',
     dates: 'id',
     sites: 'site',
+  });
+  // Items are now known by the number of their page on Moodle, because the
+  // lists of a unit know no other. The dates keep their numbers, so the next
+  // sync leads each to its new item, and none is lost before that.
+  database.version(3).upgrade(async (change) => {
+    await change.table('items').toCollection().modify({ seenAt: 0 });
+    await change.table('dates').toCollection().modify({ kind: 'due' });
   });
   await database.open();
   return database;

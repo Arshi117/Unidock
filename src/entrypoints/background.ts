@@ -10,7 +10,12 @@ import { syncOnce } from '../sync/run';
 // The browser starts this program for an event and stops it when idle (D-08),
 // so listeners are set at once, before anything that waits.
 export default defineBackground(() => {
-  const moodle = createMoodle(createGate((...request) => fetch(...request)));
+  const moodle = createMoodle(
+    createGate(
+      (...request) => fetch(...request),
+      () => void browser.runtime.getPlatformInfo(),
+    ),
+  );
   // A failure lands in the browser's error list for Unidock; the page tells
   // the student.
   const database = openDatabase();
@@ -20,7 +25,6 @@ export default defineBackground(() => {
       moodle,
       database: await database,
       now: () => new Date(),
-      stillHere: () => void browser.runtime.getPlatformInfo(),
     });
 
   // Only one sync at a time: a second press waits for the one that runs.

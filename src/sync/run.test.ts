@@ -7,10 +7,13 @@ import {
   COURSES,
   callFailure,
   essay,
+  essayWork,
+  type MadeUpActivity,
   type MadeUpMoodle,
   madeUpGate,
   outage,
   quiz,
+  quizWork,
 } from '../connectors/moodle.fixture';
 import { type Database, openDatabase } from '../store/database';
 import { readOverview } from '../store/moodle';
@@ -33,39 +36,54 @@ let clock = Date.UTC(2026, 10, 15);
 async function sync(moodle: MadeUpMoodle) {
   clock += 60_000;
   const { gate, requests } = madeUpGate(moodle);
-  let calls = 0;
   const outcome = await syncOnce({
     moodle: createMoodle(gate),
     database,
     now: () => new Date(clock),
-    stillHere: () => {
-      calls += 1;
-    },
   });
-  return { outcome, requests, calls };
+  return { outcome, requests };
 }
-const names = async () =>
-  (await readOverview(database)).rows.map(
-    (row) => `${row.unit} ${row.name}${row.gone ? ' (gone)' : ''}`,
+/** What each list shows, with its first date. */
+async function shown() {
+  const { lists } = await readOverview(database);
+  return Object.fromEntries(
+    Object.entries(lists ?? {})
+      .filter(([, rows]) => rows.length > 0)
+      .map(([name, rows]) => [
+        name,
+        rows.map(
+          (row) =>
+            `${row.unit} ${row.name}${row.dates.length > 1 ? ' (two dates)' : ''}${row.gone ? ' (gone)' : ''}`,
+        ),
+      ]),
   );
+}
 
-const BOTH = ['ABC1234 Essay', 'XYZ2001/XYZ5001 Quiz 1'];
+const BOTH = { dated: ['ABC1234 Essay', 'XYZ2001/XYZ5001 Quiz 1'] };
 
-test('a sync reads account, units and twelve months, and shows the deadlines', async () => {
-  const { outcome, requests, calls } = await sync(signedIn);
+test('a sync reads account, units, twelve months and the lists that have something in them', async () => {
+  const { outcome, requests } = await sync(signedIn);
   expect(outcome).toBe('done');
-  expect(await names()).toEqual(BOTH);
-  expect(requests.map((r) => ('page' in r ? r.page : r.call))).toEqual([
+  expect(await shown()).toEqual(BOTH);
+  const asked = requests.map((r) =>
+    'page' in r ? r.page : 'list' in r ? `${r.list} ${r.unitId}` : r.call,
+  );
+  expect(asked.slice(0, 14)).toEqual([
     'dashboard',
     'core_course_get_enrolled_courses_by_timeline_classification',
     ...Array(12).fill('core_calendar_get_calendar_monthly_view'),
+  ]);
+  // Three units, two of them with one kind of work. Which of two requests at
+  // the same time comes first does not matter.
+  expect(asked.slice(14).sort()).toEqual([
+    'assign 101',
+    ...Array(3).fill('core_courseformat_get_state'),
+    'quiz 102',
   ]);
   const months = requests.flatMap((r) =>
     'call' in r && r.args.year ? [`${r.args.year}-${r.args.month}`] : [],
   );
   expect([months[0], months.at(-1)]).toEqual(['2026-6', '2027-5']);
-  // Enough small calls to keep the background program alive (D-08).
-  expect(calls).toBe(8);
 });
 
 test.each<[string, Partial<MadeUpMoodle>, string]>([
@@ -111,13 +129,166 @@ test.each<[string, Partial<MadeUpMoodle>, string]>([
   },
 );
 
-test('a new student with an empty calendar gets an empty list, not a failure', async () => {
+test('no more than two requests are under way at a time', async () => {
+  const { gate } = madeUpGate(signedIn);
+  let now = 0;
+  let most = 0;
+  await syncOnce({
+    moodle: createMoodle(async (request) => {
+      now += 1;
+      most = Math.max(most, now);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      now -= 1;
+      return gate(request);
+    }),
+    database,
+    now: () => new Date(clock),
+  });
+  expect(most).toBe(2);
+});
+
+const listOf =
+  (unitId: number, answer: Answer): NonNullable<MadeUpMoodle['instead']> =>
+  (request) =>
+    'list' in request && request.unitId === unitId ? answer : undefined;
+const FAULT: Answer = { kind: 'text', status: 500, text: '' };
+
+test.each<[string, Answer]>([
+  ['altered', { kind: 'text', status: 200, text: '<html></html>' }],
+  ['closed to the student', { kind: 'redirect' }],
+  ['broken', FAULT],
+])(
+  'one unit’s list is %s: it is named, its deadline is doubted, the rest is right',
+  async (_, answer) => {
+    await sync(signedIn);
+    const { outcome } = await sync({
+      ...signedIn,
+      instead: listOf(101, answer),
+    });
+    expect(outcome).toBe('done');
+    expect(await shown()).toEqual({
+      check: ['ABC1234 Essay'],
+      dated: ['XYZ2001/XYZ5001 Quiz 1'],
+    });
+    expect((await readOverview(database)).partly).toEqual(['ABC1234']);
+
+    await sync(signedIn);
+    expect(await shown()).toEqual(BOTH);
+    expect((await readOverview(database)).partly).toEqual([]);
+  },
+);
+
+test.each<[string, NonNullable<MadeUpMoodle['instead']>, string]>([
+  [
+    'every list page is broken',
+    (request) => ('list' in request ? FAULT : undefined),
+    'unreachable',
+  ],
+  [
+    'signed out before the last unit',
+    (request) =>
+      'call' in request && request.args.courseid === 103
+        ? callFailure('servicerequireslogin')
+        : undefined,
+    'signedOut',
+  ],
+])('%s: nothing saved changes', async (_, instead, reason) => {
+  await sync(signedIn);
+  const before = await readOverview(database);
+  const events = [{ ...essay, timestart: Number(essay.timestart) + 60 }, quiz];
+  const { outcome } = await sync({ ...signedIn, events, instead });
+  expect(outcome).toBe(reason);
+  expect(await readOverview(database)).toEqual({ ...before, lastTry: reason });
+});
+
+test('what was handed in is under done, and stays there when a unit cannot be read', async () => {
+  const activities = [
+    { ...essayWork, state: 'Submitted for grading' },
+    { ...quizWork, completion: 1 as const },
+  ];
+  await sync({ ...signedIn, activities });
+  const done = { done: ['XYZ2001/XYZ5001 Quiz 1', 'ABC1234 Essay'] };
+  expect(await shown()).toEqual(done);
+  await sync({ ...signedIn, activities, instead: listOf(101, FAULT) });
+  expect(await shown()).toEqual(done);
+  // Taken back on Moodle, it is open again.
+  await sync(signedIn);
+  expect(await shown()).toEqual(BOTH);
+});
+
+test('other kinds are done when Moodle ticks them', async () => {
+  const module: MadeUpActivity = {
+    unitId: 103,
+    cmid: 31,
+    module: 'scorm',
+    name: 'Safety',
+    completion: 1,
+  };
+  const event = {
+    ...essay,
+    id: 31,
+    activityname: 'Safety',
+    modulename: 'scorm',
+    eventtype: 'close',
+    url: 'https://learning.monash.edu/mod/scorm/view.php?id=31',
+    course: COURSES.lounge,
+  };
+  const events = [event, quiz, essay];
+  const activities = (completion: 0 | 1) => [
+    essayWork,
+    quizWork,
+    { ...module, completion },
+  ];
+  await sync({ ...signedIn, events, activities: activities(0) });
+  expect((await shown()).done).toBeUndefined();
+  await sync({ ...signedIn, events, activities: activities(1) });
+  expect((await shown()).done).toEqual(['Sailors’ lounge Safety']);
+});
+
+test('one that only the lists know is there, even far outside the months read', async () => {
+  const far = {
+    ...essayWork,
+    cmid: 1012,
+    name: 'Thesis',
+    written: 'Monday, 6 November 2028, 11:55 PM',
+  };
+  await sync({ ...signedIn, activities: [essayWork, quizWork, far] });
+  expect(await shown()).toEqual({ dated: [...BOTH.dated, 'ABC1234 Thesis'] });
+});
+
+test('the two sources disagree: both dates are shown and doubted', async () => {
+  const later = { ...essayWork, written: 'Monday, 9 November 2026, 11:55 PM' };
+  await sync({ ...signedIn, activities: [later, quizWork] });
+  expect(await shown()).toEqual({
+    check: ['ABC1234 Essay (two dates)'],
+    dated: ['XYZ2001/XYZ5001 Quiz 1'],
+  });
+});
+
+test('a unit that suddenly has no work is doubted once, then believed', async () => {
+  await sync(signedIn);
+  const without = { ...signedIn, events: [quiz], activities: [quizWork] };
+  await sync(without);
+  expect(await shown()).toEqual({
+    check: ['ABC1234 Essay'],
+    dated: ['XYZ2001/XYZ5001 Quiz 1'],
+  });
+  await sync(without);
+  expect(await shown()).toEqual({
+    dated: ['ABC1234 Essay (gone)', 'XYZ2001/XYZ5001 Quiz 1'],
+  });
+});
+
+test('the zone of the account is kept for the page', async () => {
+  await sync(signedIn);
+  expect((await readOverview(database)).timeZone).toBe('Australia/Melbourne');
+});
+
+test('a new student with an empty calendar gets empty lists, not a failure', async () => {
   const { outcome } = await sync({ ...signedIn, courses: [], events: [] });
   expect(outcome).toBe('done');
-  expect(await readOverview(database)).toMatchObject({
-    rows: [],
-    hidden: false,
-  });
+  expect(await shown()).toEqual({});
+  expect((await readOverview(database)).lists).toBeDefined();
 });
 
 test('another account: nothing more is asked, nothing is saved, what is saved is hidden', async () => {
@@ -130,30 +301,38 @@ test('another account: nothing more is asked, nothing is saved, what is saved is
   expect(outcome).toBe('otherAccount');
   expect(requests).toHaveLength(1);
   expect(await readOverview(database)).toEqual({
-    rows: [],
     hidden: true,
+    partly: [],
     lastTry: 'otherAccount',
   });
 
   // Signing out does not bring it back; the first account does (P-17).
   await sync({ ...signedIn, userId: 0 });
-  expect(await readOverview(database)).toMatchObject({
-    rows: [],
-    hidden: true,
-  });
+  expect(await shown()).toEqual({});
   await sync(signedIn);
-  expect(await names()).toEqual(BOTH);
+  expect(await shown()).toEqual(BOTH);
 });
 
-test('a deadline that leaves the calendar stays and says so; a moved one moves', async () => {
-  await sync(signedIn);
-  await sync({ ...signedIn, events: [quiz] });
-  expect(await names()).toEqual([
-    'ABC1234 Essay (gone)',
-    'XYZ2001/XYZ5001 Quiz 1',
-  ]);
+test('a deadline that leaves both sources stays and says so; a moved one moves', async () => {
+  const report = { ...essayWork, cmid: 1012, name: 'Report' };
+  await sync({ ...signedIn, activities: [essayWork, report, quizWork] });
+  await sync({ ...signedIn, events: [quiz], activities: [report, quizWork] });
+  expect(await shown()).toEqual({
+    dated: ['ABC1234 Essay (gone)', 'ABC1234 Report', 'XYZ2001/XYZ5001 Quiz 1'],
+  });
 
   const moved = { ...essay, id: 77, timestart: Number(quiz.timestart) + 60 };
-  await sync({ ...signedIn, events: [quiz, moved] });
-  expect(await names()).toEqual(['XYZ2001/XYZ5001 Quiz 1', 'ABC1234 Essay']);
+  await sync({
+    ...signedIn,
+    events: [quiz, moved],
+    activities: [
+      { ...essayWork, written: 'Friday, 20 November 2026, 12:01 PM' },
+      quizWork,
+    ],
+  });
+  expect((await shown()).dated).toEqual([
+    'ABC1234 Report (gone)',
+    'XYZ2001/XYZ5001 Quiz 1',
+    'ABC1234 Essay',
+  ]);
 });
