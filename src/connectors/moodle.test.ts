@@ -125,7 +125,7 @@ describe('a data call', () => {
     [{ kind: 'redirect' } as Answer, 'changed'],
     [status(403), 'notAllowed'],
     [status(404), 'changed'],
-    [status(429), 'unreachable'],
+    [status(429), 'tooMany'],
     [status(503), 'unreachable'],
     [{ kind: 'text', status: 200, text: '<html>' } as Answer, 'changed'],
     [{ kind: 'text', status: 200, text: '[]' } as Answer, 'changed'],

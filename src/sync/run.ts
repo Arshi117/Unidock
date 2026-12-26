@@ -1,172 +1,143 @@
-import type { CalendarMonth, Moodle, UnitWork } from '../connectors/moodle';
-import type { FoundDate, Item, SavedUnit, Unit } from '../core/deadlines';
-import {
-  type Read,
-  type Reason,
-  read,
-  type SyncOutcome,
-} from '../core/reading';
-import {
-  type Month,
-  monthsAround,
-  type PointInTime,
-  pointInTime,
-} from '../core/time';
+import type { Moodle, Session } from '../connectors/moodle';
+import { covered, gather, type Job, openJobs, planJobs } from '../core/jobs';
+import type { Read, Reason, SyncOutcome } from '../core/reading';
+import { monthsAround, pointInTime } from '../core/time';
 import type { Database } from '../store/database';
-import { checkAccount, noteFailure, saveRead } from '../store/moodle';
+import {
+  beginOrGoOn,
+  checkAccount,
+  noteFailure,
+  readBefore,
+  readJobs,
+  saveJobs,
+  saveRead,
+} from '../store/moodle';
 
 /** A semester back, for what is overdue, and half a year ahead. */
 const MONTHS_BACK = 5;
 const MONTHS_AHEAD = 6;
 /** At most this many requests at a time to Moodle (D-08). */
 const AT_A_TIME = 2;
-const DAY = 24 * 60 * 60 * 1000;
+/** The browser ends any task after 5 minutes, so a run ends itself before. */
+const RUN_ENDS_AFTER = 4 * 60 * 1000;
+/** So many jobs without an answer, one after another: Moodle is away. */
+const SILENT_IN_A_ROW = 3;
 
 export type SyncParts = Readonly<{
   moodle: Moodle;
   database: Database;
   now: () => Date;
+  /** False when the computer surely has no network. */
+  online: () => boolean;
 }>;
 
 /**
- * One sync: who is signed in, the units, the calendar month by month, then the
- * assignments and quizzes of each unit. Saved only when Moodle answered to the
- * end; a single unit that cannot be read is marked and holds nothing up. The
- * account is compared before anything else is asked, and again in the same step
- * that saves.
+ * Begins a sync, or goes on with the one that was interrupted: who is signed
+ * in, the units, then one saved job for each month of the calendar and for each
+ * unit. `paused` means that jobs are left for the next run.
+ *
+ * What the jobs find becomes visible only when all is there, in one step. The
+ * account is compared at the start of each run and again in that step, so
+ * nothing of two accounts is ever mixed (P-17).
  */
-export async function syncOnce(parts: SyncParts): Promise<SyncOutcome> {
-  const { moodle, database, now } = parts;
-  const at = pointInTime(now().getTime());
+export async function sync(parts: SyncParts): Promise<SyncOutcome | 'paused'> {
+  const { moodle, database, now, online } = parts;
+  const started = now().getTime();
+  const at = await beginOrGoOn(database, pointInTime(started));
   const fail = async (outcome: Exclude<SyncOutcome, 'done'>) => {
-    await noteFailure(database, outcome, at);
+    await noteFailure(database, outcome, pointInTime(now().getTime()));
     return outcome;
   };
 
+  if (!online()) return fail('offline');
+  // The key of the session is never saved, so each run asks for it again.
   const session = await moodle.whoIsSignedIn();
   if (!session.ok) return fail(session.reason);
   const { accountId, timeZone } = session.value;
   if (!(await checkAccount(database, accountId))) return fail('otherAccount');
 
-  const units = await moodle.units(session.value);
-  if (!units.ok) return fail(units.reason);
+  if ((await readJobs(database)).length === 0) {
+    const units = await moodle.units(session.value);
+    if (!units.ok) return fail(units.reason);
+    const today = new Date(at);
+    await saveJobs(database, planJobs(monthsToRead(today), units.value));
+  }
 
-  const today = now();
-  const months = monthsAround(
+  const before = await readBefore(
+    database,
+    covered(monthsToRead(new Date(at))),
+  );
+  for (;;) {
+    const open = openJobs(await readJobs(database), before);
+    if (open.length === 0) break;
+    const stopped = await work(open, session.value, parts, started);
+    if (stopped === 'paused') return stopped;
+    if (stopped) return fail(stopped);
+  }
+
+  const found = gather(await readJobs(database), at);
+  if (typeof found === 'string') return fail(found);
+  return saveRead(database, {
+    accountId,
+    ...(timeZone ? { timeZone } : {}),
+    ...found,
+  });
+}
+
+const monthsToRead = (today: Date) =>
+  monthsAround(
     { year: today.getFullYear(), month: today.getMonth() + 1 },
     MONTHS_BACK,
     MONTHS_AHEAD,
   );
-  const calendar = await askAll(months, (month) =>
-    moodle.calendarMonth(session.value, month),
-  );
-  if (!calendar.ok) return fail(calendar.reason);
 
-  const work = await askAll(
-    units.value,
-    allowOneSilent((unit) => moodle.unitWork(session.value, unit.id)),
-  );
-  if (!work.ok) return fail(work.reason);
-
-  return saveRead(database, {
-    accountId,
-    ...(timeZone ? { timeZone } : {}),
-    ...joined(units.value, calendar.value, work.value, at),
-    read: { at, ...covered(months) },
-  });
-}
-
-/** Asks for all, two at a time and in order. The first failure ends it. */
-async function askAll<Asked, Found>(
-  asked: readonly Asked[],
-  ask: (one: Asked) => Promise<Read<Found>>,
-): Promise<Read<Found[]>> {
-  const found: Found[] = [];
-  let failure: { ok: false; reason: Reason } | undefined;
-  const waiting = asked.entries();
-  const work = async () => {
-    for (const [i, one] of waiting) {
-      const answer = await ask(one);
-      if (answer.ok) found[i] = answer.value;
-      else failure ??= answer;
-      if (failure) return;
+/**
+ * Does the jobs in order, two at a time, and saves each result at once. Gives
+ * back why it stopped early: the time is up, or going on makes no sense.
+ */
+async function work(
+  jobs: readonly Job[],
+  session: Session,
+  { moodle, database, now, online }: SyncParts,
+  started: number,
+): Promise<Reason | 'offline' | 'paused' | undefined> {
+  let stopped: Reason | 'offline' | 'paused' | undefined;
+  let silent = 0;
+  const waiting = jobs.values();
+  const oneAfterAnother = async () => {
+    for (const job of waiting) {
+      if (stopped) return;
+      if (now().getTime() - started >= RUN_ENDS_AFTER) {
+        stopped = 'paused';
+        return;
+      }
+      const done = await doJob(job, moodle, session);
+      await saveJobs(database, [done]);
+      const { reason } = done;
+      silent = reason === 'unreachable' ? silent + 1 : 0;
+      if (reason === 'signedOut' || reason === 'tooMany') stopped ??= reason;
+      else if (reason === 'unreachable' && !online()) stopped ??= 'offline';
+      else if (silent >= SILENT_IN_A_ROW) stopped ??= 'unreachable';
     }
   };
-  await Promise.all(Array.from({ length: AT_A_TIME }, work));
-  return failure ?? read(found);
+  await Promise.all(Array.from({ length: AT_A_TIME }, oneAfterAnother));
+  return stopped;
 }
 
-/**
- * One unit without an answer may be a fault of that unit's page, and is marked
- * as not read. A second one means that Moodle itself does not answer.
- */
-function allowOneSilent(
-  ask: (unit: Unit) => Promise<Read<UnitWork>>,
-): (unit: Unit) => Promise<Read<UnitWork>> {
-  let silent = 0;
-  return async (unit) => {
-    const answer = await ask(unit);
-    if (answer.ok || answer.reason !== 'unreachable') return answer;
-    silent += 1;
-    return silent > 1 ? answer : read(NOTHING_READ);
-  };
-}
-const NOTHING_READ: UnitWork = {
-  complete: false,
-  items: [],
-  dates: [],
-  done: new Set(),
-};
-
-/**
- * One record for each unit, item and date. The unit list wins over what the
- * calendar says about a course, and a unit's lists over what it says about an
- * item. The dates of both stay, because comparing them is the point (D-11).
- */
-function joined(
-  units: readonly Unit[],
-  months: readonly CalendarMonth[],
-  work: readonly UnitWork[],
-  at: PointInTime,
-) {
-  const unitById = new Map<number, SavedUnit>();
-  const itemById = new Map<string, Item>();
-  const dateById = new Map<string, FoundDate>();
-  const done = new Set(work.flatMap((unit) => [...unit.done]));
-  for (const month of months) {
-    for (const unit of month.units) unitById.set(unit.id, unit);
-    for (const item of month.items)
-      itemById.set(
-        item.id,
-        done.has(item.id) ? { ...item, progress: 'complete' } : item,
-      );
-    for (const date of month.dates) dateById.set(date.id, date);
+/** One try. What an earlier try found stays when this one finds nothing. */
+async function doJob(
+  { reason: _, ...job }: Job,
+  moodle: Moodle,
+  session: Session,
+): Promise<Job> {
+  const tries = job.tries + 1;
+  if ('month' in job) {
+    const found = await moodle.calendarMonth(session, job.month);
+    return { ...job, tries, ...result(found) };
   }
-  units.forEach((unit, i) => {
-    const complete = work[i]?.complete ?? false;
-    unitById.set(unit.id, { ...unit, lists: { at, complete } });
-  });
-  for (const unit of work) {
-    for (const item of unit.items) itemById.set(item.id, item);
-    for (const date of unit.dates) dateById.set(date.id, date);
-  }
-  return {
-    units: [...unitById.values()],
-    items: [...itemById.values()],
-    dates: [...dateById.values()],
-  };
+  const found = await moodle.unitWork(session, job.unit.id);
+  return { ...job, tries, ...result(found) };
 }
 
-/**
- * The time span these months surely cover. Moodle cuts months in the zone of
- * the account, so a day at each end is left out.
- */
-function covered(months: readonly Month[]) {
-  const first = months[0];
-  const last = months[months.length - 1];
-  if (!first || !last) throw new Error('no months to read');
-  return {
-    from: pointInTime(Date.UTC(first.year, first.month - 1) + DAY),
-    until: pointInTime(Date.UTC(last.year, last.month) - DAY),
-  };
-}
+const result = <T>(answer: Read<T>) =>
+  answer.ok ? { found: answer.value } : { reason: answer.reason };

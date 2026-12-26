@@ -2,14 +2,24 @@ import { liveQuery } from 'dexie';
 import {
   type DeadlineLists,
   deadlineLists,
-  type FoundDate,
   type Item,
   type LastRead,
   type SavedItem,
   type SavedUnit,
   suddenlyEmpty,
+  type UnreadUnit,
+  unreadUnits,
 } from '../core/deadlines';
+import {
+  type Before,
+  type Gathered,
+  inCalendar,
+  type Job,
+  unitsWithWork,
+  whatWasThere,
+} from '../core/jobs';
 import type { SyncOutcome } from '../core/reading';
+import { isRunning, type SyncState } from '../core/schedule';
 import type { PointInTime } from '../core/time';
 import type { Database, SiteState } from './database';
 
@@ -35,55 +45,56 @@ export function checkAccount(
   });
 }
 
-export type CompleteRead = Readonly<{
-  accountId: number;
-  timeZone?: string;
-  units: readonly SavedUnit[];
-  items: readonly Item[];
-  dates: readonly FoundDate[];
-  read: LastRead;
-}>;
+/** A list that stays empty for this long is believed. */
+const BELIEVE_EMPTY = 24 * 60 * 60 * 1000;
+
+export type CompleteRead = Gathered &
+  Readonly<{ accountId: number; timeZone?: string }>;
+
+const NOT_RUNNING = { running: undefined };
 
 /**
- * Saves one complete read, all of it or nothing. Nothing is ever removed: a
+ * Ends the sync by saving all it found, or nothing. Nothing is ever removed: a
  * date that is no longer listed keeps its old `seenAt`, which marks it.
  */
 export function saveRead(
   database: Database,
   { accountId, timeZone, units, items, dates, read }: CompleteRead,
 ): Promise<SyncOutcome> {
-  const { sites } = database;
+  const { sites, jobs } = database;
   return database.transaction(
     'rw',
-    [database.units, database.items, database.dates, sites],
+    [database.units, database.items, database.dates, sites, jobs],
     async (): Promise<SyncOutcome> => {
       const state = await siteState(database);
+      await jobs.clear();
       if (state.accountId !== undefined && state.accountId !== accountId) {
-        await sites.put({
-          ...state,
-          otherAccount: true,
-          lastTry: { at: read.at, outcome: 'otherAccount' },
-        });
+        await sites.put(
+          defined({
+            ...state,
+            ...NOT_RUNNING,
+            otherAccount: true,
+            lastTry: { at: read.at, outcome: 'otherAccount' as const },
+          }),
+        );
         return 'otherAccount';
       }
-      const inCalendar = (date: FoundDate) =>
-        date.source === 'calendar' && date.kind !== 'suggested';
-      const before = await database.dates
-        .filter(
-          (date) =>
-            inCalendar(date) &&
-            date.at >= read.from &&
-            date.at < read.until &&
-            date.seenAt >= (state.lastRead?.at ?? 0),
-        )
-        .count();
-      const cutOff =
-        suddenlyEmpty(before, dates.filter(inCalendar).length) ||
+      const saved = await database.items.toArray();
+      const before = whatWasThere(
+        saved,
+        await database.dates.toArray(),
+        state.lastRead,
+        read,
+      );
+      const isEmpty =
+        suddenlyEmpty(before.inCalendar, dates.filter(inCalendar).length) ||
         suddenlyEmpty(await database.units.count(), units.length);
+      const emptySince = isEmpty ? (state.emptySince ?? read.at) : undefined;
+      const cutOff =
+        emptySince !== undefined && read.at - emptySince < BELIEVE_EMPTY;
       const outcome = cutOff ? 'changed' : 'done';
       if (!cutOff) {
-        const saved = await database.items.toArray();
-        const checked = doubtEmptyUnits(units, items, saved, state.lastRead);
+        const checked = doubtEmptyUnits(units, items, before.units);
         await database.units.bulkPut(checked);
         await database.items.bulkPut(
           keepProgress(checked, items, saved).map((item) => ({
@@ -95,18 +106,30 @@ export function saveRead(
           dates.map((date) => ({ ...date, seenAt: read.at })),
         );
       }
-      await sites.put({
-        ...state,
-        accountId,
-        otherAccount: false,
-        lastTry: { at: read.at, outcome },
-        ...(cutOff
-          ? {}
-          : { lastRead: read, ...(timeZone ? { timeZone } : {}) }),
-      });
+      await sites.put(
+        defined({
+          ...state,
+          ...NOT_RUNNING,
+          accountId,
+          otherAccount: false,
+          lastTry: { at: read.at, outcome },
+          emptySince: cutOff ? emptySince : undefined,
+          ...(cutOff ? {} : { lastRead: read }),
+          ...(!cutOff && timeZone ? { timeZone } : {}),
+        }),
+      );
       return outcome;
     },
   );
+}
+
+/** Leaves out what is undefined, which the types keep apart from missing. */
+function defined<T extends object>(
+  record: T,
+): { [K in keyof T]: Exclude<T[K], undefined> } {
+  return Object.fromEntries(
+    Object.entries(record).filter(([, value]) => value !== undefined),
+  ) as { [K in keyof T]: Exclude<T[K], undefined> };
 }
 
 /**
@@ -116,15 +139,9 @@ export function saveRead(
 function doubtEmptyUnits(
   units: readonly SavedUnit[],
   items: readonly Item[],
-  saved: readonly SavedItem[],
-  last: LastRead | undefined,
+  before: ReadonlySet<number>,
 ): SavedUnit[] {
-  const listing = (all: readonly Item[]) =>
-    new Set(all.filter((item) => item.list).map((item) => item.unitId));
-  const now = listing(items);
-  const before = listing(
-    saved.filter((item) => last !== undefined && item.seenAt >= last.at),
-  );
+  const now = unitsWithWork(items);
   return units.map((unit) =>
     unit.lists && before.has(unit.id) && !now.has(unit.id)
       ? { ...unit, lists: { ...unit.lists, complete: false } }
@@ -148,59 +165,119 @@ function keepProgress(
   });
 }
 
-/** Notes a sync that ended without a complete read. Saved data stays. */
+/** Ends a sync that did not get a complete read. Saved data stays. */
 export function noteFailure(
   database: Database,
   outcome: Exclude<SyncOutcome, 'done'>,
   at: PointInTime,
 ): Promise<void> {
-  return database.transaction('rw', database.sites, async () => {
-    const state = await siteState(database);
-    await database.sites.put({ ...state, lastTry: { at, outcome } });
-  });
+  return database.transaction(
+    'rw',
+    [database.sites, database.jobs],
+    async () => {
+      const state = await siteState(database);
+      await database.jobs.clear();
+      await database.sites.put(
+        defined({ ...state, ...NOT_RUNNING, lastTry: { at, outcome } }),
+      );
+    },
+  );
+}
+
+/**
+ * The sync to go on with, or a new one from `now` when there is none or it is
+ * too old to finish. Gives back when it began: the time its data is from.
+ */
+export function beginOrGoOn(
+  database: Database,
+  now: PointInTime,
+): Promise<PointInTime> {
+  return database.transaction(
+    'rw',
+    [database.sites, database.jobs],
+    async () => {
+      const state = await siteState(database);
+      if (state.running !== undefined && isRunning(state, now))
+        return state.running;
+      await database.jobs.clear();
+      await database.sites.put({ ...state, running: now });
+      return now;
+    },
+  );
+}
+
+/** Forgets the sync under way after a fault in Unidock itself. */
+export function dropRun(database: Database): Promise<void> {
+  return database.transaction(
+    'rw',
+    [database.sites, database.jobs],
+    async () => {
+      await database.jobs.clear();
+      const state = await siteState(database);
+      await database.sites.put(defined({ ...state, ...NOT_RUNNING }));
+    },
+  );
+}
+
+export const readJobs = (database: Database): Promise<Job[]> =>
+  database.jobs.toArray();
+export const saveJobs = (database: Database, jobs: readonly Job[]) =>
+  database.jobs.bulkPut([...jobs]);
+
+export const readSyncState = (database: Database): Promise<SyncState> =>
+  siteState(database);
+
+/** What the last complete sync had found, for the check after this one. */
+export async function readBefore(
+  database: Database,
+  window: Pick<LastRead, 'from' | 'until'>,
+): Promise<Before> {
+  const [state, items, dates] = await Promise.all([
+    siteState(database),
+    database.items.toArray(),
+    database.dates.toArray(),
+  ]);
+  return whatWasThere(items, dates, state.lastRead, window);
 }
 
 /** What the deadlines page shows. */
-export type Overview = Readonly<{
-  /** Missing before the first read, and while the data is hidden. */
-  lists?: DeadlineLists;
-  /** Another account is signed in, so nothing saved is shown, on purpose. */
-  hidden: boolean;
-  lastTry?: SyncOutcome;
-  lastRead?: LastRead;
-  /** The zone of the Moodle account, when it is known. */
-  timeZone?: string;
-  /** Units whose assignments or quizzes could not all be read. */
-  partly: readonly string[];
-}>;
+export type Overview = SyncState &
+  Readonly<{
+    /** Missing before the first read, and while the data is hidden. */
+    lists?: DeadlineLists;
+    /** Another account is signed in, so nothing saved is shown, on purpose. */
+    hidden: boolean;
+    /** The zone of the Moodle account, when it is known. */
+    timeZone?: string;
+    /** What the last sync could not read, by unit (G-09). */
+    unread: readonly UnreadUnit[];
+  }>;
 
 export async function readOverview(database: Database): Promise<Overview> {
-  const { otherAccount, lastTry, lastRead, timeZone } =
+  const { otherAccount, lastTry, lastRead, timeZone, running } =
     await siteState(database);
-  const tried = lastTry ? { lastTry: lastTry.outcome } : {};
+  const state = defined({ lastTry, running });
   if (otherAccount || !lastRead)
-    return { hidden: otherAccount, partly: [], ...tried };
+    return { ...state, hidden: otherAccount, unread: [] };
   const [units, items, dates] = await Promise.all([
     database.units.toArray(),
     database.items.toArray(),
     database.dates.toArray(),
   ]);
+  const saved = {
+    units,
+    items,
+    dates,
+    last: lastRead,
+    timeZone: timeZone ?? 'UTC',
+  };
   return {
-    lists: deadlineLists({
-      units,
-      items,
-      dates,
-      last: lastRead,
-      timeZone: timeZone ?? 'UTC',
-    }),
+    ...state,
     hidden: false,
-    ...tried,
+    lists: deadlineLists(saved),
     lastRead,
     ...(timeZone ? { timeZone } : {}),
-    partly: units
-      .filter(({ lists }) => lists?.at === lastRead.at && !lists.complete)
-      .map((unit) => unit.code ?? unit.name)
-      .sort(),
+    unread: unreadUnits(saved),
   };
 }
 

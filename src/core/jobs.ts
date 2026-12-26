@@ -1,0 +1,189 @@
+import {
+  type FoundDate,
+  type Item,
+  type LastRead,
+  type SavedDate,
+  type SavedItem,
+  type SavedUnit,
+  suddenlyEmpty,
+  type Unit,
+} from './deadlines';
+import type { Reason } from './reading';
+import { type Month, type PointInTime, pointInTime } from './time';
+
+/** What one month of the calendar holds. */
+export type MonthFound = Readonly<{
+  units: Unit[];
+  items: Item[];
+  dates: FoundDate[];
+}>;
+
+/** The assignments and quizzes of one unit, and what Moodle counts as done. */
+export type UnitWork = Readonly<{
+  /** False when a part of it could not be read. */
+  complete: boolean;
+  items: Item[];
+  dates: FoundDate[];
+  /** The IDs of all items, of any kind, that Moodle counts as done. */
+  done: ReadonlySet<string>;
+}>;
+
+type Tried = Readonly<{
+  id: string;
+  tries: number;
+  /** Why the last try failed. What an earlier one found is kept. */
+  reason?: Reason;
+}>;
+export type MonthJob = Tried & Readonly<{ month: Month; found?: MonthFound }>;
+export type UnitJob = Tried & Readonly<{ unit: Unit; found?: UnitWork }>;
+
+/**
+ * One small piece of a sync, saved with its result, so that a sync goes on
+ * where it was when the browser stopped the background program (D-08).
+ */
+export type Job = MonthJob | UnitJob;
+
+const isMonth = (job: Job): job is MonthJob => 'month' in job;
+const isUnit = (job: Job): job is UnitJob => 'unit' in job;
+
+/** Their IDs sort in the order they are done: deadlines first (D-08). */
+export function planJobs(
+  months: readonly Month[],
+  units: readonly Unit[],
+): Job[] {
+  return [
+    ...months.map((month) => ({
+      id: `month:${month.year}-${String(month.month).padStart(2, '0')}`,
+      tries: 0,
+      month,
+    })),
+    ...units.map((unit) => ({ id: `unit:${unit.id}`, tries: 0, unit })),
+  ];
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * The time span these months surely cover. Moodle cuts months in the zone of
+ * the account, so a day at each end is left out.
+ */
+export function covered(months: readonly Month[]) {
+  const first = months[0];
+  const last = months[months.length - 1];
+  if (!first || !last) throw new Error('no months to read');
+  return {
+    from: pointInTime(Date.UTC(first.year, first.month - 1) + DAY),
+    until: pointInTime(Date.UTC(last.year, last.month) - DAY),
+  };
+}
+
+export const inCalendar = (date: FoundDate) =>
+  date.source === 'calendar' && date.kind !== 'suggested';
+
+/** What the last complete sync found, for noticing what is suddenly missing. */
+export type Before = Readonly<{
+  /** Units that had assignments or quizzes. */
+  units: ReadonlySet<number>;
+  /** How many deadlines the calendar had in the months that are read now. */
+  inCalendar: number;
+}>;
+
+export const unitsWithWork = (items: readonly Item[]) =>
+  new Set(items.filter((item) => item.list).map((item) => item.unitId));
+
+export function whatWasThere(
+  items: readonly SavedItem[],
+  dates: readonly SavedDate[],
+  last: LastRead | undefined,
+  now: Readonly<{ from: PointInTime; until: PointInTime }>,
+): Before {
+  if (!last) return { units: new Set(), inCalendar: 0 };
+  return {
+    units: unitsWithWork(items.filter((item) => item.seenAt >= last.at)),
+    inCalendar: dates.filter(
+      (date) =>
+        inCalendar(date) &&
+        date.at >= now.from &&
+        date.at < now.until &&
+        date.seenAt >= last.at,
+    ).length,
+  };
+}
+
+/**
+ * The jobs to do now: first each once, then the check of P-21, which gives a
+ * second try to whatever failed, is incomplete or is suddenly empty. There is
+ * no third; the next sync tries again.
+ */
+export function openJobs(jobs: readonly Job[], before: Before): Job[] {
+  const untried = jobs.filter((job) => job.tries === 0);
+  if (untried.length > 0) return untried;
+  const calendarGone = suddenlyEmpty(
+    before.inCalendar,
+    jobs
+      .filter(isMonth)
+      .flatMap((job) => job.found?.dates.filter(inCalendar) ?? []).length,
+  );
+  return jobs.filter((job) => {
+    if (job.tries !== 1) return false;
+    if (!job.found) return true;
+    if (isMonth(job)) return calendarGone;
+    const { complete, items } = job.found;
+    return !complete || (before.units.has(job.unit.id) && items.length === 0);
+  });
+}
+
+export type Gathered = Readonly<{
+  units: SavedUnit[];
+  items: Item[];
+  dates: FoundDate[];
+  read: LastRead;
+}>;
+
+/**
+ * What all jobs found together, or why it is not enough. A month that cannot be
+ * read ends the sync, because its silence would look like "nothing due". One
+ * unit without an answer may be a fault of that unit's page, and is marked as
+ * not read; a second one means that Moodle itself does not answer.
+ */
+export function gather(
+  jobs: readonly Job[],
+  at: PointInTime,
+): Gathered | Reason {
+  const months = jobs.filter(isMonth);
+  const units = jobs.filter(isUnit);
+  for (const job of months) if (!job.found) return job.reason ?? 'unreachable';
+  const silent = units.filter(
+    (job) => !job.found && job.reason === 'unreachable',
+  );
+  if (silent.length > 1) return 'unreachable';
+
+  // The unit list wins over what the calendar says about a course, and a
+  // unit's lists over what it says about an item. The dates of both stay,
+  // because comparing them is the point (D-11).
+  const unitById = new Map<number, SavedUnit>();
+  const itemById = new Map<string, Item>();
+  const dateById = new Map<string, FoundDate>();
+  const done = new Set(units.flatMap((job) => [...(job.found?.done ?? [])]));
+  for (const { found } of months) {
+    for (const unit of found?.units ?? []) unitById.set(unit.id, unit);
+    for (const item of found?.items ?? [])
+      itemById.set(
+        item.id,
+        done.has(item.id) ? { ...item, progress: 'complete' } : item,
+      );
+    for (const date of found?.dates ?? []) dateById.set(date.id, date);
+  }
+  for (const { unit, found } of units) {
+    const complete = found?.complete ?? false;
+    unitById.set(unit.id, { ...unit, lists: { at, complete } });
+    for (const item of found?.items ?? []) itemById.set(item.id, item);
+    for (const date of found?.dates ?? []) dateById.set(date.id, date);
+  }
+  return {
+    units: [...unitById.values()],
+    items: [...itemById.values()],
+    dates: [...dateById.values()],
+    read: { at, ...covered(months.map((job) => job.month)) },
+  };
+}

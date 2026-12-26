@@ -111,6 +111,16 @@ export type Saved = Readonly<{
   timeZone: string;
 }>;
 
+/** What of a unit could not be read in the last sync, for the student (G-09). */
+export type UnreadUnit = Readonly<{
+  unit: string;
+  /** The unit's page on Moodle. */
+  path: string;
+  /** False when there may be items that Unidock does not know. */
+  complete: boolean;
+  items: readonly Readonly<{ id: string; name: string; path?: string }>[];
+}>;
+
 /** The kinds that have a list of their own in each unit. */
 export const isListed = (module: string | undefined) =>
   module === 'assign' || module === 'quiz';
@@ -288,6 +298,41 @@ export function deadlineLists(saved: Saved): DeadlineLists {
   lists.done.sort((a, b) => bySoonest(b, a));
   lists.suggested.sort((a, b) => (a.suggested ?? 0) - (b.suggested ?? 0));
   return lists;
+}
+
+/**
+ * The result of the check, turned round: every assignment and quiz of a unit
+ * that was asked for is read, gone, or named here (P-21).
+ */
+export function unreadUnits({
+  units,
+  items,
+  last,
+}: Pick<Saved, 'units' | 'items' | 'last'>): UnreadUnit[] {
+  const unread: UnreadUnit[] = [];
+  for (const { id, code, name, lists } of units) {
+    if (!lists || lists.at < last.at) continue;
+    const failed = items.filter(
+      (item) =>
+        item.unitId === id &&
+        isListed(item.module) &&
+        (item.seenAt >= last.at && item.list
+          ? item.list === 'unreadable'
+          : !lists.complete),
+    );
+    if (lists.complete && failed.length === 0) continue;
+    unread.push({
+      unit: code ?? name,
+      path: `/course/view.php?id=${id}`,
+      complete: lists.complete,
+      items: failed.map((item) => ({
+        id: item.id,
+        name: item.name,
+        ...(item.path ? { path: item.path } : {}),
+      })),
+    });
+  }
+  return unread.sort((a, b) => a.unit.localeCompare(b.unit));
 }
 
 /**

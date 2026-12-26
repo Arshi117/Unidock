@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import type { FoundDate, Item, Progress, Unit } from '../core/deadlines';
+import type { MonthFound, UnitWork } from '../core/jobs';
 import { type Read, type Reason, read, unread } from '../core/reading';
 import { fromUnixSeconds, isZone, type Month } from '../core/time';
 import { unitCode } from '../university/monash';
@@ -21,26 +22,10 @@ export type Session = Readonly<{
   timeZone?: string;
 }>;
 
-export type CalendarMonth = Readonly<{
-  units: Unit[];
-  items: Item[];
-  dates: FoundDate[];
-}>;
-
-/** The assignments and quizzes of one unit, and what Moodle counts as done. */
-export type UnitWork = Readonly<{
-  /** False when a part of it could not be read. */
-  complete: boolean;
-  items: Item[];
-  dates: FoundDate[];
-  /** The IDs of all items, of any kind, that Moodle counts as done. */
-  done: ReadonlySet<string>;
-}>;
-
 export interface Moodle {
   whoIsSignedIn(): Promise<Read<Session>>;
   units(session: Session): Promise<Read<Unit[]>>;
-  calendarMonth(session: Session, month: Month): Promise<Read<CalendarMonth>>;
+  calendarMonth(session: Session, month: Month): Promise<Read<MonthFound>>;
   unitWork(session: Session, unitId: number): Promise<Read<UnitWork>>;
 }
 
@@ -141,7 +126,7 @@ export function createMoodle(gate: Gate): Moodle {
 
 /** Reasons that hold for the whole of Moodle, not for one page of it. */
 const stopsAll = (reason: Reason) =>
-  reason === 'signedOut' || reason === 'unreachable';
+  reason === 'signedOut' || reason === 'unreachable' || reason === 'tooMany';
 
 function refusal(answer: Answer): Reason | undefined {
   if (answer.kind === 'none') return 'unreachable';
@@ -149,7 +134,8 @@ function refusal(answer: Answer): Reason | undefined {
   if (answer.kind === 'redirect') return 'changed';
   if (answer.status === 200) return undefined;
   if (answer.status === 401 || answer.status === 403) return 'notAllowed';
-  if (answer.status === 429 || answer.status >= 500) return 'unreachable';
+  if (answer.status === 429) return 'tooMany';
+  if (answer.status >= 500) return 'unreachable';
   return 'changed';
 }
 
@@ -434,7 +420,7 @@ export function readMonth(
   answer: Read<unknown>,
   asked: Month,
   accountId: number,
-): Read<CalendarMonth> {
+): Read<MonthFound> {
   if (!answer.ok) return answer;
   const parsed = v.safeParse(MonthView, answer.value);
   if (!parsed.success) return unread('changed');

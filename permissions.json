@@ -1,7 +1,8 @@
 {
   "extension_id": "obpedamgmfpikjjkbhgcjmdfllihnpfa",
   "permissions": {
-    "unlimitedStorage": "saved data is exempt from the browser's quota and clean-up (D-05)"
+    "unlimitedStorage": "saved data is exempt from the browser's quota and clean-up (D-05)",
+    "alarms": "syncs every 30 minutes while the browser is open, and goes on with a sync that the browser interrupted (D-08)"
   },
   "host_permissions": {
     "https://learning.monash.edu/*": "the gate reads who is signed in, the units, the calendar and each unit's contents, assignment list and quiz list on Monash's Moodle (D-06)"

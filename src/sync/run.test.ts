@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { Answer } from '../connectors/gate';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import type { Answer, MoodleRequest } from '../connectors/gate';
 import { createMoodle } from '../connectors/moodle';
 import {
   COURSES,
+  callAnswer,
   callFailure,
   essay,
   essayWork,
@@ -17,7 +18,7 @@ import {
 } from '../connectors/moodle.fixture';
 import { type Database, openDatabase } from '../store/database';
 import { readOverview } from '../store/moodle';
-import { syncOnce } from './run';
+import { sync as runSync } from './run';
 
 let database: Database;
 beforeEach(async () => {
@@ -33,13 +34,14 @@ const signedIn: MadeUpMoodle = {
 };
 
 let clock = Date.UTC(2026, 10, 15);
-async function sync(moodle: MadeUpMoodle) {
+async function sync(moodle: MadeUpMoodle, online = true) {
   clock += 60_000;
   const { gate, requests } = madeUpGate(moodle);
-  const outcome = await syncOnce({
+  const outcome = await runSync({
     moodle: createMoodle(gate),
     database,
     now: () => new Date(clock),
+    online: () => online,
   });
   return { outcome, requests };
 }
@@ -124,7 +126,7 @@ test.each<[string, Partial<MadeUpMoodle>, string]>([
     expect(outcome).toBe(reason);
     expect(await readOverview(database)).toEqual({
       ...before,
-      lastTry: reason,
+      lastTry: { at: clock, outcome: reason },
     });
   },
 );
@@ -133,7 +135,7 @@ test('no more than two requests are under way at a time', async () => {
   const { gate } = madeUpGate(signedIn);
   let now = 0;
   let most = 0;
-  await syncOnce({
+  await runSync({
     moodle: createMoodle(async (request) => {
       now += 1;
       most = Math.max(most, now);
@@ -143,6 +145,7 @@ test('no more than two requests are under way at a time', async () => {
     }),
     database,
     now: () => new Date(clock),
+    online: () => true,
   });
   expect(most).toBe(2);
 });
@@ -170,11 +173,24 @@ test.each<[string, Answer]>([
       check: ['ABC1234 Essay'],
       dated: ['XYZ2001/XYZ5001 Quiz 1'],
     });
-    expect((await readOverview(database)).partly).toEqual(['ABC1234']);
+    expect((await readOverview(database)).unread).toEqual([
+      {
+        unit: 'ABC1234',
+        path: '/course/view.php?id=101',
+        complete: false,
+        items: [
+          {
+            id: 'moodle:1011',
+            name: 'Essay',
+            path: '/mod/assign/view.php?id=1011',
+          },
+        ],
+      },
+    ]);
 
     await sync(signedIn);
     expect(await shown()).toEqual(BOTH);
-    expect((await readOverview(database)).partly).toEqual([]);
+    expect((await readOverview(database)).unread).toEqual([]);
   },
 );
 
@@ -198,7 +214,10 @@ test.each<[string, NonNullable<MadeUpMoodle['instead']>, string]>([
   const events = [{ ...essay, timestart: Number(essay.timestart) + 60 }, quiz];
   const { outcome } = await sync({ ...signedIn, events, instead });
   expect(outcome).toBe(reason);
-  expect(await readOverview(database)).toEqual({ ...before, lastTry: reason });
+  expect(await readOverview(database)).toEqual({
+    ...before,
+    lastTry: { at: clock, outcome: reason },
+  });
 });
 
 test('what was handed in is under done, and stays there when a unit cannot be read', async () => {
@@ -302,8 +321,8 @@ test('another account: nothing more is asked, nothing is saved, what is saved is
   expect(requests).toHaveLength(1);
   expect(await readOverview(database)).toEqual({
     hidden: true,
-    partly: [],
-    lastTry: 'otherAccount',
+    unread: [],
+    lastTry: { at: clock, outcome: 'otherAccount' },
   });
 
   // Signing out does not bring it back; the first account does (P-17).
@@ -335,4 +354,194 @@ test('a deadline that leaves both sources stays and says so; a moved one moves',
     'XYZ2001/XYZ5001 Quiz 1',
     'ABC1234 Essay',
   ]);
+});
+
+describe('a sync that is interrupted', () => {
+  /** Runs until the given number of requests, then the browser stops it. */
+  async function stoppedAfter(requests: number, moodle: MadeUpMoodle) {
+    const { gate } = madeUpGate(moodle);
+    let made = 0;
+    const stop = new Promise<'stopped'>((resolve) => {
+      runSync({
+        moodle: createMoodle((request) => {
+          made += 1;
+          if (made > requests) {
+            resolve('stopped');
+            return new Promise(() => {});
+          }
+          return gate(request);
+        }),
+        database,
+        now: () => new Date(clock),
+        online: () => true,
+      });
+    });
+    expect(await stop).toBe('stopped');
+    // What was under way is saved by then.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+
+  test('shows nothing half done, and goes on where it was', async () => {
+    await sync(signedIn);
+    const before = await readOverview(database);
+    const later = { ...signedIn, activities: [quizWork], events: [quiz] };
+    clock += 60_000;
+    const began = clock;
+    await stoppedAfter(10, later);
+    expect(await readOverview(database)).toEqual({ ...before, running: began });
+
+    const { outcome, requests } = await sync(later);
+    expect(outcome).toBe('done');
+    // Account and units again or not, but no month a second time.
+    const months = requests.filter((r) => 'call' in r && r.args.year);
+    expect(requests.some((r) => 'page' in r)).toBe(true);
+    expect(months.length).toBeGreaterThan(0);
+    expect(months.length).toBeLessThan(8);
+    const after = await readOverview(database);
+    // The data is as old as its first request.
+    expect(after.lastRead?.at).toBe(began);
+    expect(after.running).toBeUndefined();
+    expect(await database.jobs.count()).toBe(0);
+  });
+
+  test('starts afresh when that was too long ago', async () => {
+    await stoppedAfter(10, signedIn);
+    clock += 31 * 60_000;
+    const { requests } = await sync(signedIn);
+    expect(requests.filter((r) => 'call' in r && r.args.year)).toHaveLength(12);
+    expect((await readOverview(database)).lastRead?.at).toBe(clock);
+  });
+
+  test('goes on only for the same account', async () => {
+    await sync(signedIn);
+    await stoppedAfter(10, signedIn);
+    const { outcome, requests } = await sync({ ...signedIn, userId: 8 });
+    expect(outcome).toBe('otherAccount');
+    expect(requests).toHaveLength(1);
+    expect(await database.jobs.count()).toBe(0);
+  });
+
+  test('ends itself before the browser does, and the rest comes next', async () => {
+    const { gate } = madeUpGate(signedIn);
+    const slow = () =>
+      runSync({
+        moodle: createMoodle((request) => {
+          clock += 25_000;
+          return gate(request);
+        }),
+        database,
+        now: () => new Date(clock),
+        online: () => true,
+      });
+    expect(await slow()).toBe('paused');
+    expect((await readOverview(database)).lists).toBeUndefined();
+    expect(await slow()).toBe('done');
+    expect(await shown()).toEqual(BOTH);
+  });
+});
+
+describe('the check after a sync', () => {
+  /** Answers wrongly the first time only. */
+  const once = (
+    pick: (request: MoodleRequest) => boolean,
+    answer: Answer,
+  ): NonNullable<MadeUpMoodle['instead']> => {
+    let left = 1;
+    return (request) => {
+      if (!pick(request) || left === 0) return undefined;
+      left -= 1;
+      return answer;
+    };
+  };
+
+  test.each<[string, (request: MoodleRequest) => boolean, Answer]>([
+    ['a list that failed', (r) => 'list' in r, FAULT],
+    ['a list in a new form', (r) => 'list' in r, callAnswer({})],
+    [
+      'a month cut off',
+      (r) => 'call' in r && r.args.month === 11,
+      callAnswer({ weeks: [] }),
+    ],
+  ])('%s is fetched once more, and nobody notices', async (_, pick, answer) => {
+    const { outcome } = await sync({
+      ...signedIn,
+      instead: once(pick, answer),
+    });
+    expect(outcome).toBe('done');
+    expect(await shown()).toEqual(BOTH);
+    expect((await readOverview(database)).unread).toEqual([]);
+  });
+
+  test('a calendar that stays empty is doubted for a day, then believed', async () => {
+    await sync(signedIn);
+    const empty = { ...signedIn, events: [] };
+    expect((await sync(empty)).outcome).toBe('changed');
+    clock += 23 * 60 * 60_000;
+    expect((await sync(empty)).outcome).toBe('changed');
+    clock += 60 * 60_000;
+    expect((await sync(empty)).outcome).toBe('done');
+    // The lists still know both, so nothing is gone.
+    expect(await shown()).toEqual(BOTH);
+  });
+
+  test('entries that come back end the doubt', async () => {
+    await sync(signedIn);
+    const empty = { ...signedIn, events: [] };
+    await sync(empty);
+    await sync(signedIn);
+    clock += 25 * 60 * 60_000;
+    expect((await sync(empty)).outcome).toBe('changed');
+  });
+});
+
+test('too many requests: Unidock stops at once and changes nothing', async () => {
+  await sync(signedIn);
+  const before = await readOverview(database);
+  const { outcome, requests } = await sync({
+    ...signedIn,
+    instead: (r) =>
+      'call' in r && r.args.year
+        ? { kind: 'text', status: 429, text: '' }
+        : undefined,
+  });
+  expect(outcome).toBe('tooMany');
+  // Account, units and the two that were under way.
+  expect(requests).toHaveLength(4);
+  expect((await readOverview(database)).lists).toEqual(before.lists);
+});
+
+test('Moodle does not answer: it is not asked for everything', async () => {
+  await sync(signedIn);
+  const { outcome, requests } = await sync({
+    ...signedIn,
+    instead: (r) => ('call' in r && r.args.year ? { kind: 'none' } : undefined),
+  });
+  expect(outcome).toBe('unreachable');
+  expect(requests.length).toBeLessThan(8);
+});
+
+test('without a network nothing is asked, and the data stays', async () => {
+  await sync(signedIn);
+  const { outcome, requests } = await sync(signedIn, false);
+  expect(outcome).toBe('offline');
+  expect(requests).toEqual([]);
+  expect(await shown()).toEqual(BOTH);
+});
+
+test('the key of the session is never saved', async () => {
+  await sync(signedIn);
+  const { gate } = madeUpGate(signedIn);
+  let saved = '';
+  await runSync({
+    moodle: createMoodle(async (request) => {
+      for (const table of database.tables)
+        saved += JSON.stringify(await table.toArray());
+      return gate(request);
+    }),
+    database,
+    now: () => new Date(clock),
+    online: () => true,
+  });
+  expect(saved).toContain('unit:101');
+  expect(saved).not.toContain('madeUpKey1');
 });

@@ -1,7 +1,13 @@
-import { Fragment, useEffect, useState } from 'react';
+import {
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { Command } from '../core/commands';
-import type { DeadlineLists, Row } from '../core/deadlines';
-import type { SyncOutcome } from '../core/reading';
+import type { DeadlineLists, Row, UnreadUnit } from '../core/deadlines';
+import { isRunning } from '../core/schedule';
 import { type PointInTime, pointInTime } from '../core/time';
 import type { Overview } from '../store/moodle';
 import { MOODLE_ORIGIN, MOODLE_START } from '../university/monash';
@@ -12,7 +18,7 @@ import {
   dateWriter,
   zoneShown,
 } from './dates';
-import { type Language, type Texts, texts } from './texts';
+import { fill, type Language, type Texts, texts } from './texts';
 
 type Props = {
   language: Language;
@@ -24,12 +30,24 @@ type Props = {
   send: (command: Command) => Promise<void>;
 };
 
-const message = (outcome: SyncOutcome | undefined, t: Texts) =>
-  outcome === undefined || outcome === 'done' ? undefined : t[outcome];
+/** Whether the computer has a network, as far as the browser knows. */
+function useOnline(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      window.addEventListener('online', changed);
+      window.addEventListener('offline', changed);
+      return () => {
+        window.removeEventListener('online', changed);
+        window.removeEventListener('offline', changed);
+      };
+    },
+    () => navigator.onLine,
+  );
+}
 
 /** The first time, and whenever Moodle asks for a sign-in. */
 const needsSignIn = ({ hidden, lastTry, lastRead }: Overview) =>
-  lastTry === 'signedOut' || (!hidden && !lastRead);
+  lastTry?.outcome === 'signedOut' || (!hidden && !lastRead);
 
 function SignIn({ t }: { t: Texts }) {
   return (
@@ -46,53 +64,77 @@ function SignIn({ t }: { t: Texts }) {
 /** Deadlines as a plain list. The page as designed is task .5 of plan 1. */
 export function App({ language, timeZone, watch, send }: Props) {
   const [overview, setOverview] = useState<Overview | 'failed'>();
-  const [updating, setUpdating] = useState(false);
-  const [interrupted, setInterrupted] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  /** Which was the last try when a press failed. A later one makes it old. */
+  const [faultAfter, setFaultAfter] = useState<number>();
+  const online = useOnline();
   const t = texts[language];
 
   useEffect(() => watch(setOverview, () => setOverview('failed')), [watch]);
 
-  const syncNow = async () => {
-    if (updating) return;
-    setUpdating(true);
-    setInterrupted(false);
-    try {
-      await send({ type: 'syncNow' });
-    } catch {
-      setInterrupted(true);
-    }
-    setUpdating(false);
-  };
+  // Back from signing in, back online, or just opened: read, if it is time.
+  useEffect(() => {
+    const look = () => {
+      if (!document.hidden && online) send({ type: 'opened' }).catch(() => {});
+    };
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [send, online]);
 
   const saved = overview === 'failed' ? undefined : overview;
   const now = pointInTime(Date.now());
   const write = dateWriter(language, zoneShown(saved?.timeZone, timeZone, now));
-  const problem =
-    overview === 'failed'
-      ? t.storeFailed
-      : interrupted
-        ? t.interrupted
-        : saved?.hidden
-          ? t.otherAccount
-          : message(saved?.lastTry, t);
+  const updating = pressed || (saved !== undefined && isRunning(saved, now));
+  const lastTry = saved?.lastTry;
+
+  const syncNow = async () => {
+    if (updating || !online) return;
+    setPressed(true);
+    setFaultAfter(undefined);
+    try {
+      await send({ type: 'syncNow' });
+    } catch {
+      setFaultAfter(lastTry?.at ?? 0);
+    }
+    setPressed(false);
+  };
+
+  const problem = () => {
+    if (overview === 'failed') return t.storeFailed;
+    if (!saved) return undefined;
+    const from = saved.lastRead
+      ? ` ${fill(t.showingFrom, { time: write.full(saved.lastRead.at) })}`
+      : '';
+    if (!online) return `${t.offline}.${from}`;
+    if (saved.hidden) return t.otherAccount;
+    if (faultAfter === (lastTry?.at ?? 0)) return t.interrupted + from;
+    if (!lastTry || lastTry.outcome === 'done') return undefined;
+    // The network is back, and the next try is under way.
+    const reason =
+      lastTry.outcome === 'offline' ? 'unreachable' : lastTry.outcome;
+    return t[reason] + from;
+  };
+  const trouble = problem();
 
   return (
     <main>
       <h1>{t.deadlines}</h1>
-      <button type="button" onClick={syncNow} aria-disabled={updating}>
+      <button
+        type="button"
+        onClick={syncNow}
+        aria-disabled={updating || !online}
+      >
         {t.syncNow}
       </button>
       <div role="status">
-        {updating ? <p>{t.updating}</p> : problem && <p>{problem}</p>}
+        {trouble && <p>{trouble}</p>}
+        {updating && <p>{t.updating}</p>}
       </div>
       {saved && needsSignIn(saved) && <SignIn t={t} />}
       {saved && !saved.hidden && (
         <>
-          {saved.partly.length > 0 && (
-            <p>
-              {t.partly}: {saved.partly.join(', ')}
-            </p>
-          )}
+          <Unread units={saved.unread} t={t} />
           {saved.lists && (
             <Lists lists={saved.lists} now={now} t={t} write={write} />
           )}
@@ -189,17 +231,59 @@ function Lists({ lists, now, t, write }: ListsProps) {
   );
 }
 
+/** What could not be read, by name, with the way to the original (G-09). */
+function Unread({ units, t }: { units: readonly UnreadUnit[]; t: Texts }) {
+  if (units.length === 0) return null;
+  const n = units.reduce((sum, unit) => sum + unit.items.length, 0);
+  return (
+    <section>
+      <p>
+        {n === 0
+          ? t.unreadUnits
+          : n === 1
+            ? t.unreadOne
+            : fill(t.unreadItems, { n })}
+      </p>
+      <ul>
+        {units.map((unit) => (
+          <li key={unit.path}>
+            <Original path={unit.path}>{unit.unit}</Original>
+            {unit.items.map((item) => (
+              <Fragment key={item.id}>
+                {' · '}
+                <Original path={item.path}>{item.name}</Original>
+              </Fragment>
+            ))}
+            {!unit.complete && ` · ${t.mayBeMore}`}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** A link to Moodle, or only its words while there is no network (G-04). */
+function Original({
+  path,
+  children,
+}: {
+  path: string | undefined;
+  children: ReactNode;
+}) {
+  const online = useOnline();
+  if (!path || !online) return children;
+  return (
+    <a href={MOODLE_ORIGIN + path} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}
+
 function Name({ row }: { row: Row }) {
   return (
     <>
       <strong>{row.unit}</strong>{' '}
-      {row.path ? (
-        <a href={MOODLE_ORIGIN + row.path} target="_blank" rel="noreferrer">
-          {row.name}
-        </a>
-      ) : (
-        row.name
-      )}
+      <Original path={row.path}>{row.name}</Original>
     </>
   );
 }

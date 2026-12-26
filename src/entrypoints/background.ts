@@ -4,8 +4,24 @@ import { createGate } from '../connectors/gate';
 import { createMoodle } from '../connectors/moodle';
 import { readCommand } from '../core/commands';
 import type { SyncOutcome } from '../core/reading';
+import {
+  dueSoon,
+  isDue,
+  isRunning,
+  MINUTES_BETWEEN_SYNCS,
+} from '../core/schedule';
+import { pointInTime } from '../core/time';
+import { badgeTitle, texts } from '../pages/texts';
 import { openDatabase } from '../store/database';
-import { syncOnce } from '../sync/run';
+import { dropRun, readOverview, readSyncState } from '../store/moodle';
+import { sync } from '../sync/run';
+
+/** Every half hour (P-04). */
+const REGULAR = 'sync';
+/** Goes on with a sync when the browser stopped this program in the middle. */
+const GO_ON = 'go on';
+
+const now = () => pointInTime(Date.now());
 
 // The browser starts this program for an event and stops it when idle (D-08),
 // so listeners are set at once, before anything that waits.
@@ -20,30 +36,95 @@ export default defineBackground(() => {
   // the student.
   const database = openDatabase();
 
-  const sync = async () =>
-    syncOnce({
-      moodle,
-      database: await database,
-      now: () => new Date(),
-    });
+  const showBadge = async () => {
+    const count = dueSoon(await readOverview(await database), now());
+    const text =
+      count === undefined
+        ? '?'
+        : count === 0
+          ? ''
+          : count > 99
+            ? '99+'
+            : String(count);
+    await browser.action.setBadgeText({ text });
+    await browser.action.setTitle({ title: badgeTitle(texts.en, count) });
+  };
 
-  // Only one sync at a time: a second press waits for the one that runs.
-  let running: Promise<SyncOutcome> | undefined;
+  const run = async (): Promise<SyncOutcome | 'paused'> => {
+    // Set before the first job and removed after the last, so that a sync goes
+    // on however early the browser stops this program.
+    await browser.alarms.create(GO_ON, { periodInMinutes: 1 });
+    let outcome: SyncOutcome | 'paused' | undefined;
+    try {
+      outcome = await sync({
+        moodle,
+        database: await database,
+        now: () => new Date(),
+        online: () => navigator.onLine,
+      });
+      return outcome;
+    } catch (fault) {
+      // Not tried again every minute; the next regular sync starts afresh.
+      await dropRun(await database).catch(() => {});
+      throw fault;
+    } finally {
+      if (outcome !== 'paused') await browser.alarms.clear(GO_ON);
+      await showBadge();
+    }
+  };
+
+  // Only one sync at a time: whoever asks meanwhile waits for the one that
+  // runs. The lock holds for the whole browser, this variable only for us.
+  let running: Promise<SyncOutcome | 'paused'> | undefined;
+  const syncNow = () => {
+    running ??= navigator.locks.request('sync', run).finally(() => {
+      running = undefined;
+    });
+    return running;
+  };
+  const syncIfDue = async () => {
+    if (running || isDue(await readSyncState(await database), now()))
+      await syncNow();
+  };
+
+  browser.alarms.onAlarm.addListener(async ({ name }) => {
+    if (name === GO_ON) {
+      const state = await readSyncState(await database);
+      if (running) return;
+      if (isRunning(state, now())) await syncNow();
+      else await browser.alarms.clear(GO_ON);
+    } else {
+      // The number ages even when nothing new can be read.
+      await showBadge();
+      await syncIfDue();
+    }
+  });
+  browser.runtime.onStartup.addListener(syncIfDue);
 
   browser.action.onClicked.addListener(async () => {
     await browser.tabs.create({ url: browser.runtime.getURL('/app.html') });
   });
 
   browser.runtime.onMessage.addListener((message, _sender, answer) => {
-    if (!readCommand(message)) return;
-    running ??= sync().finally(() => {
-      running = undefined;
-    });
-    running.then(
-      (outcome) => answer({ outcome }),
-      () => answer({ outcome: 'failed' }),
+    const command = readCommand(message);
+    if (!command) return;
+    (command.type === 'syncNow' ? syncNow() : syncIfDue()).then(
+      () => answer({ ok: true }),
+      () => answer({ ok: false }),
     );
     // Keeps the way back to the page open until the sync has ended.
     return true;
   });
+
+  // An update of Unidock or a restart of the browser can remove the alarm.
+  const keepAlarm = async () => {
+    if (!(await browser.alarms.get(REGULAR)))
+      await browser.alarms.create(REGULAR, {
+        periodInMinutes: MINUTES_BETWEEN_SYNCS,
+      });
+  };
+  void keepAlarm();
+  void browser.action.setBadgeBackgroundColor({ color: '#1d1f24' });
+  void browser.action.setBadgeTextColor({ color: '#ffffff' });
+  void showBadge();
 });

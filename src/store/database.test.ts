@@ -31,6 +31,7 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
   expect(now.tables.map((table) => table.name).sort()).toEqual([
     'dates',
     'items',
+    'jobs',
     'sites',
     'units',
   ]);

@@ -35,7 +35,7 @@ export default defineConfig({
     // Lowest version with the browser's own Temporal (D-11).
     minimum_chrome_version: '144',
     // Must equal permissions.json; scripts/check_permissions.py compares them.
-    permissions: ['unlimitedStorage'],
+    permissions: ['unlimitedStorage', 'alarms'],
     host_permissions: [`${MOODLE_ORIGIN}/*`],
     icons: Object.fromEntries(
       ICON_SIZES.map((size) => [size, `icon/${size}.png`]),

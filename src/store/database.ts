@@ -5,6 +5,7 @@ import type {
   SavedItem,
   SavedUnit,
 } from '../core/deadlines';
+import type { Job } from '../core/jobs';
 import type { SyncOutcome } from '../core/reading';
 import type { PointInTime } from '../core/time';
 
@@ -19,6 +20,10 @@ export type SiteState = {
   timeZone?: string;
   lastTry?: { at: PointInTime; outcome: SyncOutcome };
   lastRead?: LastRead;
+  /** When the sync that is under way began. Its jobs are in `jobs`. */
+  running?: PointInTime;
+  /** Since when a list that had entries comes back empty (P-21). */
+  emptySince?: PointInTime;
 };
 
 export type Database = Dexie & {
@@ -26,6 +31,8 @@ export type Database = Dexie & {
   items: EntityTable<SavedItem, 'id'>;
   dates: EntityTable<SavedDate, 'id'>;
   sites: EntityTable<SiteState, 'site'>;
+  /** The jobs of the sync that is under way, with what they found. */
+  jobs: EntityTable<Job, 'id'>;
 };
 
 /**
@@ -50,6 +57,7 @@ export async function openDatabase(): Promise<Database> {
     await change.table('items').toCollection().modify({ seenAt: 0 });
     await change.table('dates').toCollection().modify({ kind: 'due' });
   });
+  database.version(4).stores({ jobs: 'id' });
   await database.open();
   return database;
 }

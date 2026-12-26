@@ -26,7 +26,7 @@ function watch(show: (overview: Overview) => void, fail: () => void) {
 
 async function send(command: Command) {
   const answer = await browser.runtime.sendMessage(command);
-  if (!answer || answer.outcome === 'failed') throw new Error('sync stopped');
+  if (!answer?.ok) throw new Error('sync stopped');
 }
 
 createRoot(root).render(

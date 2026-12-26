@@ -13,8 +13,8 @@ In this order, one after another. After each, something new works in the owner's
 |---|---|---|---|---|
 | .1 | Scaffold the extension | the Unidock icon opens a page in Chrome and Edge; one check command is green | approval of this plan | done; owner 2026-12-26: ".1 通过，开始" |
 | .2 | Read Moodle's calendar | "Sync now" fills a plain list with the owner's own real dates | .1 | done; owner 2026-12-26: "都对，开始 .3" |
-| .3 | Nothing missing, nothing wrong | every assignment and quiz is there; handed-in work is under done; a doubtful date says "Check the date on Moodle" | .2 | built 2026-12-26; waits for the owner's look |
-| .4 | Sync by itself, checked | the list is current without a press, and says so when Moodle could not be read | .3 | not started |
+| .3 | Nothing missing, nothing wrong | every assignment and quiz is there; handed-in work is under done; a doubtful date says "Check the date on Moodle" | .2 | done; owner 2026-12-26: ".3 通过，开始 .4" |
+| .4 | Sync by itself, checked | the list is current without a press, and says so when Moodle could not be read | .3 | built 2026-12-26; waits for the owner's look |
 | .5 | The Deadlines page as designed | the page matches the mock, light and dark, and works by keyboard | .4 | not started |
 
 **Why this order**: the riskiest first. Whether Unidock reads the owner's Moodle completely and correctly decides whether it is worth anything, so real dates come right after the scaffold. How the page looks comes last, because the design is settled and nothing waits for it. Until .5 the page is plain.
@@ -76,7 +76,7 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 
 ## .3 · Nothing missing, nothing wrong
 
-1. **Now**: built (UD-14.3). The readers, the rule and the saving were run once on the owner's account, reading only and keeping the result in memory: every assignment and quiz in Moodle's lists was there with the same date and name, and what the lists call submitted was under done. By the test program, in Chrome and Edge against a made-up Moodle: the lists fill, a disagreement is shown, a changed page is reported, and data of the version before is kept. Open: the owner's own look, in the real extension.
+1. **Now**: done (UD-14.3), passed by the owner on 2026-12-26 (".3 通过，开始 .4"). The readers, the rule and the saving were run once on the owner's account, reading only and keeping the result in memory: every assignment and quiz in Moodle's lists was there with the same date and name, and what the lists call submitted was under done. By the test program, in Chrome and Edge against a made-up Moodle: the lists fill, a disagreement is shown, a changed page is reported, and data of the version before is kept.
 2. **Waits for**: .2.
 3. **Files**: `src/connectors/` (assignment list, quiz list, completion, the account's time zone), `src/core/` (the deadline rule), `src/store/`, `src/sync/`, `src/pages/` (the list and a done list), made-up Moodle pages for the tests.
 4. **Change**:
@@ -91,7 +91,7 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 
 ## .4 · Sync by itself, checked
 
-1. **Now**: not started. After .3, everything is right after a press, and grows old without one.
+1. **Now**: built (UD-14.4). By the test program, in Chrome and Edge against a made-up Moodle: an alarm syncs with no Unidock page open; a background program that is stopped in the middle goes on by itself within about a minute and repeats only the requests that were under way; signed out, the icon shows "?" and the saved deadlines stay; coming back to the page after signing in syncs without a press; offline, the page says so and its links and button are off. The half hour itself was not waited for: the test rang the alarm early. Open: half a day in the owner's Chrome, and one read of the real Moodle in Edge.
 2. **Waits for**: .3.
 3. **Files**: `src/sync/` (job list, alarm, check), `src/core/` (the check's rules), `src/store/` (jobs, a result per item), `src/pages/` (messages), the icon's badge, the permission list (`alarms`).
 4. **Change**:
@@ -162,6 +162,15 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 - .3: Moodle can count an assignment as done although nothing was submitted, for example when opening it is enough. By P-15 it goes under done; its line says that no submission is shown. Keeping it with the open ones until its date was proposed; the owner kept it as it is (2026-12-26: "保持现状").
 - .3: if Moodle's calendar is filtered, assignments and quizzes still come from the lists, but other kinds (SCORM, forum, group selection) are missing without a word. The message for it (D-11, S-09) is in no task of this plan.
 - .3: cheerio 1.2.0, the parser of D-07, has open security notices in the packages it uses (`domutils`, `css-what`, `parse5`), and there is no newer cheerio. They are about pages nested so deeply that reading them is slow or fails. Unidock gives it only Moodle's own list pages, uses fixed selectors and counts a failure as "could not be read". Look again at each update.
+
+- .4: what a sync finds becomes visible when all of it is there, in one step, not piece by piece as D-08 says. A half-read sync would show deadlines as gone or doubtful that are not. Showing parts early matters for the first sync with Ed and material, in a later plan (S-02).
+- .4: the result of the check for each assignment and quiz (read, unreadable, gone) is worked out from what is saved, not saved a second time. The other three results of P-21 belong to material, which is not read yet.
+- .4: "due soon" on the icon means open and due in the next 7 days, as on Today (S-03). Overdue work is not counted, because units cannot be sorted into "Completed" yet and old work would drown the number.
+- .4: the icon shows "?" also when a unit could not be read in full or an open item has no readable date.
+- .4: opening Unidock, or coming back to its page, does not read again what was read less than 5 minutes ago. "Sync now" always reads.
+- .4: a calendar or unit list that is suddenly empty counts as a failed read for 24 hours; if it is still empty then, it is believed. Before this, a calendar that really became empty would have failed for ever.
+- .4: Moodle's "too many requests" ends the sync at once; three requests in a row without an answer do too. The growing wait after other errors that D-08 names is not built: a failed request is tried only once more in a sync, after all others, and then at the next sync.
+- .4: signing in to Moodle again by itself (P-10 rule 2) stays in the next plan, so after Moodle has signed the student out the icon shows "?" until they sign in.
 
 ## What the approval also decided
 
