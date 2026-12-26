@@ -11,8 +11,8 @@ In this order, one after another. After each, something new works in the owner's
 
 | | Task | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|
-| .1 | Scaffold the extension | the Unidock icon opens a page in Chrome and Edge; one check command is green | approval of this plan | built 2026-12-26; waits for the owner's look |
-| .2 | Read Moodle's calendar | "Sync now" fills a plain list with the owner's own real dates | .1 | not started |
+| .1 | Scaffold the extension | the Unidock icon opens a page in Chrome and Edge; one check command is green | approval of this plan | done; owner 2026-12-26: ".1 通过，开始" |
+| .2 | Read Moodle's calendar | "Sync now" fills a plain list with the owner's own real dates | .1 | built 2026-12-26; waits for the first real read |
 | .3 | Nothing missing, nothing wrong | every assignment and quiz is there; handed-in work is under done; a doubtful date says "Check the date on Moodle" | .2 | not started |
 | .4 | Sync by itself, checked | the list is current without a press, and says so when Moodle could not be read | .3 | not started |
 | .5 | The Deadlines page as designed | the page matches the mock, light and dark, and works by keyboard | .4 | not started |
@@ -42,7 +42,7 @@ In this order, one after another. After each, something new works in the owner's
 
 ## .1 · Scaffold the extension
 
-1. **Now**: built (UD-14.1). By the test program, in Chrome and Edge with new empty profiles: the folder loads, the icon opens the page, and the database is still there after a browser restart and after the folder was replaced and reloaded. Open: being there by itself after a restart, which only loading by hand can show.
+1. **Now**: done (UD-14.1), passed by the owner on 2026-12-26. The owner did not say whether the browser restart was tried by hand; a test program cannot show it. By the test program, in Chrome and Edge with new empty profiles: the folder loads, the icon opens the page, and the database is still there after a browser restart and after the folder was replaced and reloaded.
 2. **Waits for**: approval of this plan.
 3. **Files**: new `package.json`, `package-lock.json`, `wxt.config.ts`, `tsconfig.json`, `biome.json`, the permission list, and `src/` with a first page, the background program and an empty database. Changed: `scripts/check.py`, `scripts/check_repo_hygiene.py`, `.gitignore`, `docs/agents/validation.md`, `docs/agents/project-profile.md`.
 4. **Change**:
@@ -59,7 +59,7 @@ Installs the packages named in D-03 to D-18 into the project folder, nothing glo
 
 ## .2 · Read Moodle's calendar
 
-1. **Now**: not started. After .1, an empty page. E10 read Moodle from a test extension; that code was thrown away and is not reused.
+1. **Now**: built (UD-14.2). By the test program, in Chrome and Edge against a made-up Moodle on this computer: the list fills, and signed out, suddenly empty and another account behave as below. Open: the owner's own Moodle, which has not been read yet.
 2. **Waits for**: .1.
 3. **Files**: `src/connectors/` (the gate, Moodle's account, units, calendar), `src/core/` (the commands from page to background, the date type), `src/store/` (units, items, dates found), `src/sync/` (one run, started by a press), `src/pages/` (a plain list, "Sync now", the text tables), `src/university/` (Monash's addresses, unit code form), the permission list (`learning.monash.edu`), made-up answers for the tests.
 4. **Change**:
@@ -148,6 +148,10 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 - .1: both languages are in the program, but no task has the switch between them: Settings is in the next plan. Until then the page is in English.
 - .1: the private half of the extension's key is on the owner's computer, outside the repository. Loading by hand does not need it.
 - .1: both READMEs still say "There is no app code yet". They are not among the files of .1; the owner decides when they change.
+- .2: "Sync now" reads the calendar from 5 months back to 6 months ahead, and the page names these months. A deadline further away is not in the list yet.
+- .2: a calendar event of an activity counts as a deadline unless it is an opening time, a marking date for teachers or a reminder. Events without an activity (outage notices, class events, own notes) are left out.
+- .2: a deadline that leaves the calendar stays with "No longer in Moodle's calendar". If its activity has another date that is still listed, it was moved and only the new date shows.
+- .2: with another account signed in, saved data is hidden until the first account is back. The choice to delete it (G-08) is in no task of this plan.
 
 ## What the approval also decided
 

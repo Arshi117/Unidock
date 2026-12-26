@@ -1,4 +1,5 @@
 import { defineConfig } from 'wxt';
+import { MOODLE_ORIGIN } from './src/university/monash';
 
 // The public half of Unidock's own key. It fixes the extension's ID, and with
 // it the saved data, across updates (D-02). Never change it. The private half
@@ -35,6 +36,7 @@ export default defineConfig({
     minimum_chrome_version: '144',
     // Must equal permissions.json; scripts/check_permissions.py compares them.
     permissions: ['unlimitedStorage'],
+    host_permissions: [`${MOODLE_ORIGIN}/*`],
     icons: Object.fromEntries(
       ICON_SIZES.map((size) => [size, `icon/${size}.png`]),
     ),
@@ -43,7 +45,9 @@ export default defineConfig({
       // Nothing from outside the package. Pictures and players of Moodle and
       // Ed are added by the task that shows them (D-13).
       extension_pages:
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'",
+        // This holds for the background program too, whose gate reads Moodle.
+        // That no page makes requests is held by scripts/check_layers.py.
+        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${MOODLE_ORIGIN}; base-uri 'none'; form-action 'none'`,
     },
   },
 });

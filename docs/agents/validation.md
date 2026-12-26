@@ -63,7 +63,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### layers
 
 - Command: `python3 scripts/check_layers.py` (exit 0 = pass)
-- Proves: each folder of `src/` uses only the folders that D-17 of the [architecture](../architecture/2026-12-25-architecture-v1.md) allows it, `core` and `university` use no package, and only the entry files in `src/entrypoints/` use WXT (D-03). A new folder needs a row in the script's table, which follows D-17.
+- Proves: each folder of `src/` uses only the folders that D-17 of the [architecture](../architecture/2026-12-25-architecture-v1.md) allows it, `core` and `university` use no package, only the entry files in `src/entrypoints/` use WXT (D-03), and only the gate, `src/connectors/gate.ts`, makes requests (invariant 5). The browser alone would let a page ask Moodle too, because pages and the background program share one content policy. A new folder needs a row in the script's table, which follows D-17.
 
 ### types
 
@@ -73,7 +73,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### tests
 
 - Command: `npm run test` (exit 0 = pass)
-- Proves: what the `*.test.ts` files beside the code say, in Node.js with a stand-in for the browser's database. Nothing here runs in a browser.
+- Proves: what the `*.test.ts` files beside the code say, in Node.js with a stand-in for the browser's database. Nothing here runs in a browser. Answers of Moodle are made up, in `src/connectors/moodle.fixture.ts`, so a pass does not show that the real Moodle still answers in that shape.
 
 ### build
 
@@ -90,7 +90,6 @@ Each check is listed as: name, command, what it proves, when to run it.
 ## Not yet
 
 - Screen tests in a browser (D-18): with the first finished screen, task .5 of the [plan](../plans/2026-12-25-deadlines-first.md). Until then loading, the icon and updating are tried by hand.
-- A check that only the gate makes requests (invariant 5 in the architecture): with the gate, task .2.
 
 ## Repairing checks
 

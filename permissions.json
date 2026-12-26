@@ -3,7 +3,9 @@
   "permissions": {
     "unlimitedStorage": "saved data is exempt from the browser's quota and clean-up (D-05)"
   },
-  "host_permissions": {},
+  "host_permissions": {
+    "https://learning.monash.edu/*": "the gate reads who is signed in, the units and the calendar on Monash's Moodle (D-06)"
+  },
   "optional_permissions": {},
   "optional_host_permissions": {},
   "content_scripts": {}
