@@ -105,7 +105,7 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 
 ## .5 · The Deadlines page as designed
 
-1. **Now**: not started. After .4, right and current data on a plain page. S-04 is specified and drawn.
+1. **Now**: built (UD-14.5). The owner asked for it before trying .4 (2026-12-26: "这个等下再来试，你先继续往下做"). The screen tests pass in Edge, and by the test program the built extension works in Chrome and Edge against a made-up Moodle. Open: the owner's look beside the mock, by day and by night, with their own data.
 2. **Waits for**: .4.
 3. **Files**: `src/pages/` (side panel, Deadlines, styles, fonts, text tables), `src/core/` (sorting into boxes), made-up units, screen tests, `scripts/check.py`, `docs/agents/validation.md`.
 4. **Change**:
@@ -171,6 +171,15 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 - .4: a calendar or unit list that is suddenly empty counts as a failed read for 24 hours; if it is still empty then, it is believed. Before this, a calendar that really became empty would have failed for ever.
 - .4: Moodle's "too many requests" ends the sync at once; three requests in a row without an answer do too. The growing wait after other errors that D-08 names is not built: a failed request is tried only once more in a sync, after all others, and then at the next sync.
 - .4: signing in to Moodle again by itself (P-10 rule 2) stays in the next plan, so after Moodle has signed the student out the icon shows "?" until they sign in.
+
+- .5: work that is handed in stands in its week with a tick until its date, as S-04 says, and then under done. In .3 it went under done at once.
+- .5: Overdue shows the latest first, and four before "Show more": units cannot be sorted into "Completed" yet, so old work would push the recent one away.
+- .5: "without a date" and "with a suggested completion date" are not in the mock. They stand as folded lists above the done list.
+- .5: the side panel shows Moodle, "Sync now" and Deadlines only. "Report a problem" (A-17), the buttons that switch the time zone and the choice to delete another account's data (G-08) are in no task of this plan, so they are not shown.
+- .5: which months of the calendar were read now stands in the card behind the Moodle icon.
+- .5: a deadline that moved says for 7 days which date it had. It is noted by comparing what was saved before and after a sync, and only where both dates are certain.
+- .5: Inter comes with the extension (D-04). The mock names it too, but shows Segoe UI on a computer without Inter, so the letters differ slightly from the mock there.
+- .5: the screen tests show the page in a test page instead of in the loaded extension that D-18 names, because state, clock and language cannot be set there.
 
 ## What the approval also decided
 

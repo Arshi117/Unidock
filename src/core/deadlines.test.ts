@@ -350,3 +350,15 @@ test('Moodle’s 0 means no date', () => {
   expect(fromUnixSeconds(Number.NaN)).toBeUndefined();
   expect(fromUnixSeconds(10)).toBe(10_000);
 });
+
+test.each([
+  ['Boats', 'ABC1234', 'Boats'],
+  ['ABC1234 - Boats & Tides - S2 2026', 'ABC1234', 'Boats & Tides - S2 2026'],
+  ['ABC1234/XYZ1234: Knots', 'ABC1234/XYZ1234', 'Knots'],
+  ['Boats after ABC1234', 'ABC1234', 'Boats after ABC1234'],
+])('the name "%s" beside its code %s is "%s"', (name, code, shown) => {
+  const units = [{ ...boats, name, code }];
+  const saved = { units, items: [essay()], dates: [listed(20)], last };
+  const { dated } = deadlineLists({ ...saved, timeZone: 'UTC' });
+  expect(dated.map((row) => row.unitName)).toEqual([shown]);
+});

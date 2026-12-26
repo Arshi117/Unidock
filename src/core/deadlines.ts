@@ -50,7 +50,12 @@ export type Item = Readonly<{
   progress?: Progress;
 }>;
 
-export type SavedItem = Item & Readonly<{ seenAt: PointInTime }>;
+export type SavedItem = Item &
+  Readonly<{
+    seenAt: PointInTime;
+    /** The deadline it had before, and when Unidock saw the new one. */
+    changed?: Readonly<{ from: PointInTime; at: PointInTime }>;
+  }>;
 
 /** One date found for an item, together with where it was found (D-05). */
 export type FoundDate = Readonly<{
@@ -77,8 +82,15 @@ export type LastRead = Readonly<{
 
 export type Row = Readonly<{
   id: string;
+  /** Moodle's number of the course, or 0 when it is not known. */
+  unitId: number;
+  /** The unit's code, or the page's name where there is none (P-03). */
   unit: string;
+  /** The unit's name beside its code. Missing on pages that are no unit. */
+  unitName?: string;
   name: string;
+  /** Moodle's name of the kind. */
+  module?: string;
   path?: string;
   /** Soonest first. More than one only when they disagree; the first counts. */
   dates: readonly PointInTime[];
@@ -90,6 +102,8 @@ export type Row = Readonly<{
   closed: boolean;
   progress?: Progress;
   suggested?: PointInTime;
+  /** The deadline until a few days ago (S-04). */
+  changedFrom?: PointInTime;
 }>;
 
 /** Every row stands in one list, only `suggested` repeats some of them. */
@@ -235,8 +249,20 @@ function calendarOnly(all: SavedDate[], last: LastRead): Outcome[] {
     .filter(({ gone }) => !(gone && listed));
 }
 
+/** For so long a new date says which one it replaced (S-04). */
+const NEWS = 7 * 24 * 60 * 60 * 1000;
+
 const bySoonest = (a: Row, b: Row) =>
   (a.dates[0] ?? 0) - (b.dates[0] ?? 0) || a.id.localeCompare(b.id);
+
+/** "ABC1234 - Boats" beside the code ABC1234 is "Boats". */
+function withoutCode(name: string, code: string): string {
+  const codes = code.split('/');
+  const words = name.split(/[\s/_:|–—-]+/);
+  const first = words.findIndex((word) => word && !codes.includes(word));
+  const start = first < 0 ? '' : (words[first] ?? '');
+  return start && first > 0 ? name.slice(name.indexOf(start)) : name;
+}
 
 /** Works out every deadline anew from what is saved. Changes nothing. */
 export function deadlineLists(saved: Saved): DeadlineLists {
@@ -264,8 +290,11 @@ export function deadlineLists(saved: Saved): DeadlineLists {
     );
     const row = (outcome: Outcome, id = itemId): Row => ({
       id,
+      unitId: item?.unitId ?? 0,
       unit: unit?.code ?? unit?.name ?? '',
+      ...(unit?.code ? { unitName: withoutCode(unit.name, unit.code) } : {}),
       name: item?.name ?? '',
+      ...(item?.module ? { module: item.module } : {}),
       ...(item?.path ? { path: item.path } : {}),
       dates: outcome.dates,
       doubtful: outcome.doubtful ?? false,
@@ -273,6 +302,9 @@ export function deadlineLists(saved: Saved): DeadlineLists {
       closed: item?.list === 'closed',
       ...(item?.progress ? { progress: item.progress } : {}),
       ...(suggested ? { suggested: suggested.at } : {}),
+      ...(item?.changed && last.at - item.changed.at < NEWS
+        ? { changedFrom: item.changed.from }
+        : {}),
     });
 
     const rows =
@@ -341,4 +373,39 @@ export function unreadUnits({
  */
 export function suddenlyEmpty(before: number, now: number): boolean {
   return before > 0 && now === 0;
+}
+
+/**
+ * Which items have another deadline than before, with the old one. Only where
+ * both are certain: one date, and no doubt about it.
+ */
+export function changedDeadlines(
+  before: Saved,
+  after: Saved,
+): Map<string, PointInTime> {
+  const certain = (saved: Saved) => {
+    const { check, dated, noDate, done } = deadlineLists(saved);
+    const all = [...check, ...dated, ...noDate, ...done];
+    // An item with several deadlines has rows such as "id#1".
+    const several = new Set(
+      all
+        .filter(({ id }) => id.includes('#'))
+        .map(({ id }) => id.split('#')[0]),
+    );
+    return new Map(
+      all.flatMap(({ id, dates, doubtful, gone }) => {
+        const [at] = dates;
+        const sure = !doubtful && !gone && !several.has(id);
+        return at !== undefined && sure ? [[id, at] as const] : [];
+      }),
+    );
+  };
+  const old = certain(before);
+  const changed = new Map<string, PointInTime>();
+  for (const [id, at] of certain(after)) {
+    const from = old.get(id);
+    if (from !== undefined && !sameOnTheClock(from, at, after.timeZone))
+      changed.set(id, from);
+  }
+  return changed;
 }

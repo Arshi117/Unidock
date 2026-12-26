@@ -1,0 +1,124 @@
+import { describe, expect, test } from 'vitest';
+import { inBoxes, unitChoices } from './boxes';
+import type { DeadlineLists, Row } from './deadlines';
+import { pointInTime } from './time';
+
+const ZONE = 'Australia/Melbourne';
+const at = (melbourne: string) =>
+  pointInTime(Date.parse(`${melbourne}:00+11:00`));
+/** A Wednesday. */
+const NOW = at('2026-10-14T09:41');
+
+const row = (id: string, time?: string, more: Partial<Row> = {}): Row => ({
+  id,
+  unitId: 1,
+  unit: 'ABC1001',
+  unitName: 'Coastal Biology',
+  name: id,
+  dates: time ? [at(time)] : [],
+  doubtful: false,
+  gone: false,
+  closed: false,
+  ...more,
+});
+const lists = (more: Partial<DeadlineLists>): DeadlineLists => ({
+  check: [],
+  dated: [],
+  noDate: [],
+  done: [],
+  suggested: [],
+  ...more,
+});
+/** The rows of each box that has any, by name. */
+const boxes = (given: Partial<DeadlineLists>, unitId?: number) => {
+  const { next, ...others } = inBoxes(lists(given), NOW, ZONE, unitId);
+  const filled = Object.entries(others)
+    .filter(([, rows]) => rows.length > 0)
+    .map(([box, rows]) => [box, rows.map(({ id }) => id)]);
+  return { ...(next ? { next: next.id } : {}), ...Object.fromEntries(filled) };
+};
+
+describe('each deadline stands in one box', () => {
+  test('by the weeks of the zone shown, Monday to Sunday', () => {
+    const dated = [
+      row('old', '2026-09-01T12:00'),
+      row('last night', '2026-10-13T23:55'),
+      row('this minute', '2026-10-14T09:41'),
+      row('Sunday', '2026-10-18T23:55'),
+      row('Monday', '2026-10-19T00:00'),
+      row('next Sunday', '2026-10-25T23:59'),
+      row('after', '2026-10-26T00:00'),
+    ];
+    expect(boxes({ dated })).toEqual({
+      next: 'this minute',
+      overdue: ['last night', 'old'],
+      thisWeek: ['Sunday'],
+      nextWeek: ['Monday', 'next Sunday'],
+      later: ['after'],
+    });
+  });
+
+  test('handed-in work stays in its place until its date, then it is done', () => {
+    const submitted = { progress: 'submitted' } as const;
+    expect(
+      boxes({
+        dated: [row('open', '2026-10-16T12:00')],
+        done: [
+          row('first', '2026-10-15T12:00', submitted),
+          row('past', '2026-10-12T12:00', submitted),
+          row('ticked', '2026-10-15T12:00', { progress: 'complete' }),
+          row('unsure', '2026-10-15T12:00', { ...submitted, doubtful: true }),
+          row('no date', undefined, submitted),
+        ],
+      }),
+    ).toEqual({
+      next: 'open',
+      thisWeek: ['first'],
+      done: ['past', 'ticked', 'unsure', 'no date'],
+    });
+  });
+
+  test('handed-in work is never the next thing to do', () => {
+    const done = [row('a', '2026-10-15T12:00', { progress: 'submitted' })];
+    expect(boxes({ done })).toEqual({ thisWeek: ['a'] });
+  });
+
+  test('a doubtful date has its own box, even when it is past', () => {
+    const check = [row('a', '2026-10-01T12:00', { doubtful: true })];
+    expect(boxes({ check })).toEqual({ check: ['a'] });
+  });
+
+  test('nothing is lost or shown twice', () => {
+    const given = {
+      check: [row('1')],
+      noDate: [row('2')],
+      dated: [row('3', '2026-10-01T12:00'), row('4', '2026-12-01T12:00')],
+      done: [row('5', '2026-10-15T12:00', { progress: 'submitted' }), row('6')],
+    };
+    const { next, ...others } = boxes(given);
+    expect([next, ...Object.values(others).flat()].sort()).toEqual([
+      ...'123456',
+    ]);
+  });
+});
+
+test('the filter leaves one unit, and lists pages that are no unit last', () => {
+  const given = {
+    dated: [
+      row('a', '2026-10-16T12:00'),
+      row('b', '2026-10-15T12:00', { unitId: 2, unit: 'ABC1002' }),
+    ],
+    check: [{ ...row('c'), unitId: 9, unit: 'A hub' }].map(
+      ({ unitName: _, ...hub }) => hub,
+    ),
+    done: [row('d', '2026-10-01T12:00', { unitId: 2, unit: 'ABC1002' })],
+  };
+  expect(boxes(given, 2)).toEqual({ next: 'b', done: ['d'] });
+  expect(
+    unitChoices(lists(given)).map(({ unit, name, open }) => [unit, name, open]),
+  ).toEqual([
+    ['ABC1001', 'Coastal Biology', 1],
+    ['ABC1002', 'Coastal Biology', 1],
+    ['A hub', undefined, 1],
+  ]);
+});

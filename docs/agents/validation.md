@@ -75,6 +75,15 @@ Each check is listed as: name, command, what it proves, when to run it.
 - Command: `npm run test` (exit 0 = pass)
 - Proves: what the `*.test.ts` files beside the code say, in Node.js with a stand-in for the browser's database. `Temporal`, which the browsers have built in, is switched on in Node.js by `vitest.config.ts`. Nothing here runs in a browser. Answers of Moodle are made up, in `src/connectors/moodle.fixture.ts`, so a pass does not show that the real Moodle still answers in that shape.
 
+### screens
+
+- Command: `npm run screens` (exit 0 = pass; about a minute; needs Microsoft Edge on this computer, and downloads no browser)
+- Proves: the Deadlines page in the installed Edge, on the made-up units in `tests/screens/made-up.ts`, in every state this version can be in, by day and by night, in both languages:
+  - axe finds no fault, and no text on glass is fainter than AA against the least favourable point behind it;
+  - every control is reached by keyboard and shows a ring, a card gives the focus back, and nothing is wider than the window from 1440 down to 320 px;
+  - what each state says and what it must not say; the page keeps to the extension's own content rules and reaches no address outside.
+- The page is shown by a test page (`tests/screens/main.tsx`), not by the loaded extension, because the state, the clock and the language cannot be set there. So loading, the icon, updating and real syncs are still tried by hand, and likeness to the mock is judged by the owner.
+
 ### build
 
 - Command: `npm run build` (exit 0 = pass)
@@ -89,7 +98,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 
 ## Not yet
 
-- Screen tests in a browser (D-18): with the first finished screen, task .5 of the [plan](../plans/2026-12-25-deadlines-first.md). Until then loading, the icon and updating are tried by hand.
+- The loaded extension in a browser (D-18 names it): loading, the icon, the alarm and an update are tried by hand, with a test program that is not in the repository. Added when a public release is prepared.
 
 ## Repairing checks
 

@@ -2,13 +2,17 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { browser } from 'wxt/browser';
 import type { Command } from '../../core/commands';
+import { pointInTime } from '../../core/time';
 import { App } from '../../pages/App';
 import '../../pages/app.css';
+import { isNight, setNight } from '../../pages/theme';
 import { openDatabase } from '../../store/database';
 import { type Overview, watchOverview } from '../../store/moodle';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('app/index.html has no #root');
+
+setNight(isNight(pointInTime(Date.now())));
 
 const database = openDatabase();
 

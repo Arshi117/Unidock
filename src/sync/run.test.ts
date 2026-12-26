@@ -545,3 +545,51 @@ test('the key of the session is never saved', async () => {
   expect(saved).toContain('unit:101');
   expect(saved).not.toContain('madeUpKey1');
 });
+
+describe('a deadline that is moved', () => {
+  const HOUR = 60 * 60_000;
+  const WAS = Date.parse('2026-11-06T12:55:00Z');
+  const moved: MadeUpMoodle = {
+    ...signedIn,
+    events: [{ ...essay, timestart: WAS / 1000 + 3 * 24 * 3600 }, quiz, outage],
+    activities: [
+      { ...essayWork, written: 'Monday, 9 November 2026, 11:55 PM' },
+      quizWork,
+    ],
+  };
+  const both: MadeUpMoodle = { ...moved, activities: [essayWork, quizWork] };
+  const changes = async () => {
+    const { lists } = await readOverview(database);
+    return Object.fromEntries(
+      Object.values(lists ?? {})
+        .flat()
+        .flatMap((row) =>
+          row.changedFrom ? [[row.name, row.changedFrom]] : [],
+        ),
+    );
+  };
+  const OLD = { Essay: WAS };
+
+  test('says for seven days which date it had', async () => {
+    await sync(signedIn);
+    expect(await changes()).toEqual({});
+    await sync(moved);
+    expect(await changes()).toEqual(OLD);
+    // Later syncs find nothing new and keep it.
+    clock += 6 * 24 * HOUR;
+    await sync(moved);
+    expect(await changes()).toEqual(OLD);
+    clock += 25 * HOUR;
+    await sync(moved);
+    expect(await changes()).toEqual({});
+  });
+
+  test('is not called moved while two places disagree', async () => {
+    await sync(signedIn);
+    await sync(both);
+    expect(await shown()).toMatchObject({
+      check: ['ABC1234 Essay (two dates)'],
+    });
+    expect(await changes()).toEqual({});
+  });
+});

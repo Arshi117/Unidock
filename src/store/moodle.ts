@@ -1,9 +1,11 @@
 import { liveQuery } from 'dexie';
 import {
+  changedDeadlines,
   type DeadlineLists,
   deadlineLists,
   type Item,
   type LastRead,
+  type Saved,
   type SavedItem,
   type SavedUnit,
   suddenlyEmpty,
@@ -94,10 +96,11 @@ export function saveRead(
         emptySince !== undefined && read.at - emptySince < BELIEVE_EMPTY;
       const outcome = cutOff ? 'changed' : 'done';
       if (!cutOff) {
+        const old = await allSaved(database, state);
         const checked = doubtEmptyUnits(units, items, before.units);
         await database.units.bulkPut(checked);
         await database.items.bulkPut(
-          keepProgress(checked, items, saved).map((item) => ({
+          keepWhatIsKnown(checked, items, saved).map((item) => ({
             ...item,
             seenAt: read.at,
           })),
@@ -105,6 +108,13 @@ export function saveRead(
         await database.dates.bulkPut(
           dates.map((date) => ({ ...date, seenAt: read.at })),
         );
+        const all = await allSaved(database, {
+          lastRead: read,
+          timeZone: timeZone ?? state.timeZone,
+        });
+        if (old && all)
+          for (const [id, from] of changedDeadlines(old, all))
+            await database.items.update(id, { changed: { from, at: read.at } });
       }
       await sites.put(
         defined({
@@ -149,19 +159,28 @@ function doubtEmptyUnits(
   );
 }
 
-/** Where a unit was not read in full, what was handed in before stays so. */
-function keepProgress(
+/**
+ * A read says nothing about earlier dates, so what was noted of them is kept.
+ * Where a unit was not read in full, what was handed in before stays so.
+ */
+function keepWhatIsKnown(
   units: readonly SavedUnit[],
   items: readonly Item[],
   saved: readonly SavedItem[],
-): Item[] {
+): Omit<SavedItem, 'seenAt'>[] {
   const partly = new Set(
     units.filter((unit) => unit.lists?.complete === false).map(({ id }) => id),
   );
-  const before = new Map(saved.map((item) => [item.id, item.progress]));
+  const before = new Map(saved.map((item) => [item.id, item]));
   return items.map((item) => {
-    const progress = item.progress ?? before.get(item.id);
-    return partly.has(item.unitId) && progress ? { ...item, progress } : item;
+    const { changed, progress } = before.get(item.id) ?? {};
+    return {
+      ...item,
+      ...(changed ? { changed } : {}),
+      ...(!item.progress && progress && partly.has(item.unitId)
+        ? { progress }
+        : {}),
+    };
   });
 }
 
@@ -240,6 +259,25 @@ export async function readBefore(
   return whatWasThere(items, dates, state.lastRead, window);
 }
 
+/** All that the rules for deadlines need. Nothing before the first read. */
+async function allSaved(
+  database: Database,
+  {
+    lastRead,
+    timeZone,
+  }: Partial<Record<'timeZone', string | undefined>> & {
+    lastRead?: LastRead | undefined;
+  },
+): Promise<Saved | undefined> {
+  if (!lastRead) return undefined;
+  const [units, items, dates] = await Promise.all([
+    database.units.toArray(),
+    database.items.toArray(),
+    database.dates.toArray(),
+  ]);
+  return { units, items, dates, last: lastRead, timeZone: timeZone ?? 'UTC' };
+}
+
 /** What the deadlines page shows. */
 export type Overview = SyncState &
   Readonly<{
@@ -259,18 +297,8 @@ export async function readOverview(database: Database): Promise<Overview> {
   const state = defined({ lastTry, running });
   if (otherAccount || !lastRead)
     return { ...state, hidden: otherAccount, unread: [] };
-  const [units, items, dates] = await Promise.all([
-    database.units.toArray(),
-    database.items.toArray(),
-    database.dates.toArray(),
-  ]);
-  const saved = {
-    units,
-    items,
-    dates,
-    last: lastRead,
-    timeZone: timeZone ?? 'UTC',
-  };
+  const saved = await allSaved(database, { lastRead, timeZone });
+  if (!saved) return { ...state, hidden: false, unread: [] };
   return {
     ...state,
     hidden: false,

@@ -16,7 +16,7 @@ Facts only, each with its source; what is not known yet goes under Unknowns. Rul
 ## Commands
 - check (the one entry): `python3 scripts/check.py`; what it runs is in [validation.md](validation.md) (source: scripts/check.py)
 - claim a task ID: `python3 scripts/task_id.py claim --title … --slug … [--branch-prefix …]` (source: scripts/task_id.py)
-- set up a new checkout: `npm ci`; build: `npm run build`, into `output/chrome-mv3`; test: `npm run test`; repair the form: `npm run fix` (source: `package.json`)
+- set up a new checkout: `npm ci`; build: `npm run build`, into `output/chrome-mv3`; test: `npm run test` and `npm run screens` (in the installed Edge); repair the form: `npm run fix` (source: `package.json`)
 
 ## Conventions
 - language: owned by [document-governance.md](document-governance.md); commits and branches: owned by [planning.md](planning.md); base branch `main`

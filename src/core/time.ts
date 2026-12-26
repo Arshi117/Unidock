@@ -105,3 +105,25 @@ export function clocksDiffer(
   }
   return false;
 }
+
+const zoned = (at: PointInTime, zone: string) =>
+  Temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(zone);
+
+/** What a calendar and a clock in `zone` show then. */
+export function clockTime(at: PointInTime, zone: string): ClockTime {
+  const { year, month, day, hour, minute } = zoned(at, zone);
+  return { year, month, day, hour, minute };
+}
+
+/** How many calendar days after `now` it falls in `zone`: 1 is tomorrow. */
+export const daysFrom = (now: PointInTime, at: PointInTime, zone: string) =>
+  zoned(now, zone).toPlainDate().until(zoned(at, zone).toPlainDate()).days;
+
+/** The same in weeks from Monday to Sunday: 0 is this week. */
+export function weeksFrom(now: PointInTime, at: PointInTime, zone: string) {
+  const monday = (time: PointInTime) => {
+    const date = zoned(time, zone).toPlainDate();
+    return date.subtract({ days: date.dayOfWeek - 1 });
+  };
+  return monday(now).until(monday(at)).days / 7;
+}

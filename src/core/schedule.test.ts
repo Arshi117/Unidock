@@ -37,6 +37,7 @@ describe('when to sync without a press', () => {
 describe('the number on the icon', () => {
   const row = (...days: number[]): Row => ({
     id: String(days),
+    unitId: 0,
     unit: '',
     name: '',
     dates: days.map((n) => pointInTime(NOW + n * DAY)),

@@ -33,6 +33,7 @@ CHECKS = [
     ("layers", [sys.executable, "scripts/check_layers.py"]),
     ("types", [NPM, "run", "--silent", "types"]),
     ("tests", [NPM, "run", "--silent", "test"]),
+    ("screens", [NPM, "run", "--silent", "screens"]),
     ("build", [NPM, "run", "--silent", "build"]),
     ("permissions", [sys.executable, "scripts/check_permissions.py"]),
 ]
