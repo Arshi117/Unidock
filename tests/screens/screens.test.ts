@@ -249,25 +249,24 @@ describe.concurrent('every state', () => {
       });
     }
 
-  test('cards: readable by day and night', async ({ open }) => {
-    for (const now of [DAY, NIGHT])
-      for (const opener of [/Map critique/, /^Moodle/, /^Ed/, 'All units']) {
+  for (const now of [DAY, NIGHT])
+    for (const opener of [/Map critique/, /^Moodle/, /^Ed/, 'All units'])
+      test(`card ${opener}: readable by ${now === NIGHT ? 'night' : 'day'}`, async ({
+        open,
+      }) => {
         const page = await open('check', { now });
         await button(page, opener).click();
         expect(await card(page).count()).toBe(1);
         expect(await findings(page)).toEqual([]);
-        await page.context().close();
-      }
-  });
+      });
 
-  test('narrow windows, as with a page zoomed to 200%', async ({ open }) => {
-    for (const width of [1280, 900, 640, 320])
-      for (const state of ['full', 'twentyUnits', 'news'] as const) {
+  // As with a page zoomed to 200%.
+  for (const width of [1280, 900, 640, 320])
+    for (const state of ['full', 'twentyUnits', 'news'] as const)
+      test(`${state}: fits into a window of ${width} px`, async ({ open }) => {
         const page = await open(state, { width, height: 720 });
-        expect([width, await wide(page)]).toEqual([width, false]);
-        await page.context().close();
-      }
-  });
+        expect(await wide(page)).toBe(false);
+      });
 });
 
 describe.concurrent('what a state says', () => {
@@ -506,20 +505,26 @@ describe.concurrent('by keyboard', () => {
   });
 });
 
-test.concurrent('a card never leaves the window', async ({ open }) => {
-  const page = await open('full', { width: 1280, height: 720 });
-  for (const row of await page.locator('[data-due]').all()) {
-    await row.click();
-    const box = await card(page).boundingBox();
-    expect(box).not.toBeNull();
-    if (!box) continue;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(1280);
-    expect(box.y + box.height).toBeLessThanOrEqual(720);
-    await page.keyboard.press('Escape');
-  }
-});
+// The rows are shared out, so that a busy computer has time for all of them.
+test.concurrent.for([0, 1, 2, 3])(
+  'a card never leaves the window, rows %i of 4',
+  async (part, { open }) => {
+    const page = await open('full', { width: 1280, height: 720 });
+    const rows = await page.locator('[data-due]').all();
+    expect(rows.length).toBeGreaterThan(3);
+    for (const row of rows.filter((_, n) => n % 4 === part)) {
+      await row.click();
+      const box = await card(page).boundingBox();
+      expect(box).not.toBeNull();
+      if (!box) continue;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(1280);
+      expect(box.y + box.height).toBeLessThanOrEqual(720);
+      await page.keyboard.press('Escape');
+    }
+  },
+);
 
 test.concurrent('the piece that is pressed shrinks, unless motion is reduced', async ({
   open,
@@ -957,20 +962,35 @@ describe.concurrent('Announcements', () => {
     expect(await words('newsUnread')).toContain(
       'The announcements of 2 units could not be read:',
     );
+  });
+
+  test('a unit that could not be read has its way to Moodle', async ({
+    open,
+  }) => {
     const failed = await open('newsUnread');
     expect(
       await failed.getByRole('link', { name: 'ABC1006' }).getAttribute('href'),
     ).toBe('https://learning.monash.edu/course/view.php?id=6');
+  });
+
+  test('what is still loading is never shown as nothing there', async ({
+    open,
+  }) => {
     for (const [name, site] of [
       ['newsEdLoading', 'Ed'],
       ['newsMoodleLoading', 'Moodle'],
     ] as const)
-      expect(await words(name)).toContain(
+      expect(await (await open(name)).locator('main').innerText()).toContain(
         `${site} is still loading. Its announcements are not on this page yet.`,
       );
     const loading = await open('newsLoading');
     expect(await loading.locator('main [aria-busy=true]').count()).toBe(1);
     expect(await loading.locator('main').innerText()).not.toContain('No ann');
+  });
+
+  test('signed out, or with another account, there is no list', async ({
+    open,
+  }) => {
     const signIn = await open('newsSignInFirst');
     expect(await signIn.locator('main').innerText()).toContain(
       'Sign in to Moodle',
