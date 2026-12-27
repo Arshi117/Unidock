@@ -1,3 +1,4 @@
+import { isFeedWaiting } from '../core/announcements';
 import { suddenlyEmpty } from '../core/deadlines';
 import { BELIEVE_EMPTY } from '../core/jobs';
 import type { SyncOutcome } from '../core/reading';
@@ -20,22 +21,33 @@ import {
   isSomebodyElse,
   siteState,
 } from './database';
+import { readMoves } from './moodle';
 import { moveUnit } from './units';
 
 export const readEdState = edState;
 
 /** For the same rule as Moodle's: when to read without a press. */
 export async function readEdSyncState(database: Database): Promise<SyncState> {
-  const { lastTry, lastRead: at } = await edState(database);
+  const [{ lastTry, lastRead: at }, courses, feeds, moves] = await Promise.all([
+    edState(database),
+    database.courses.toArray(),
+    database.feeds.toArray(),
+    readMoves(database),
+  ]);
+  const feedOf = new Map(feeds.map((feed) => [feed.id, feed]));
   return defined({
     lastTry,
     lastRead: at === undefined ? undefined : { at, from: at, until: at },
+    waiting: courses.some((course) =>
+      isFeedWaiting(course, feedOf.get(edUnit(course.id)), moves),
+    ),
   });
 }
 
 /**
- * Ends a read of Ed by saving all courses, or nothing. A course that is no
- * longer listed is not removed.
+ * Saves all courses, or nothing. A course that is no longer listed is not
+ * removed, only marked. The read of Ed goes on with the announcements, so "last read" is
+ * written only by `endEdRead`.
  */
 export function saveCourses(
   database: Database,
@@ -71,6 +83,9 @@ export function saveCourses(
       const doubted =
         emptySince !== undefined && at - emptySince < BELIEVE_EMPTY;
       const outcome = doubted ? 'changed' : 'done';
+      if (!doubted)
+        await database.courses.toCollection().modify({ unlisted: true });
+      // Each is written whole, which takes the mark away again.
       await database.courses.bulkPut([...courses]);
       await database.sites.put(
         defined({
@@ -78,13 +93,24 @@ export function saveCourses(
           accountId,
           otherAccount: false,
           lastTry: { at, outcome },
-          lastRead: doubted ? state.lastRead : at,
           emptySince: doubted ? emptySince : undefined,
         }),
       );
       return outcome;
     },
   );
+}
+
+/** Ends a read of Ed in which everything was read. */
+export function endEdRead(database: Database, at: PointInTime): Promise<void> {
+  return database.transaction('rw', database.sites, async () => {
+    const state = await edState(database);
+    await database.sites.put({
+      ...state,
+      lastTry: { at, outcome: 'done' },
+      lastRead: at,
+    });
+  });
 }
 
 /** Notes why Ed could not be read. Saved data stays. */

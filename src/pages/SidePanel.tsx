@@ -9,7 +9,7 @@ import { closeCard, Glass, MoodleLink, WithCard } from './parts';
 import { fill } from './texts';
 
 /** The pages in the menu, by the end of their address: `app.html#units`. */
-export const PAGES = ['deadlines', 'units'] as const;
+export const PAGES = ['deadlines', 'announcements', 'units'] as const;
 export type PageName = (typeof PAGES)[number];
 
 type Props = {
@@ -58,6 +58,9 @@ export function SidePanel({ page, overview, updating, syncNow }: Props) {
       </div>
       <nav aria-label={t.mainMenu}>
         <h2>{t.allUnits}</h2>
+        <a href="#announcements" aria-current={here('announcements')}>
+          {t.announcements}
+        </a>
         <a href="#deadlines" aria-current={here('deadlines')}>
           {t.deadlines}
         </a>

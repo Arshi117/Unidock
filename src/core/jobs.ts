@@ -1,3 +1,4 @@
+import { type Feed, isFeedWaiting, type SavedCourse } from './announcements';
 import {
   type FoundDate,
   type Item,
@@ -10,6 +11,7 @@ import {
 } from './deadlines';
 import type { Reason } from './reading';
 import { type Month, type PointInTime, pointInTime } from './time';
+import { edUnit, type Moves } from './units';
 
 /** What one month of the calendar holds. */
 export type MonthFound = Readonly<{
@@ -59,6 +61,29 @@ export function planJobs(
     })),
     ...units.map((unit) => ({ id: `unit:${unit.id}`, tries: 0, unit })),
   ];
+}
+
+/**
+ * The Ed courses whose announcements a sync reads, without completed ones and
+ * those Ed no longer lists. Each is saved as soon as it is read, so the one that waited longest comes first:
+ * a sync that was interrupted goes on where it was (D-08).
+ */
+export function coursesToRead(
+  courses: readonly SavedCourse[],
+  feeds: readonly Feed[],
+  moves: Moves,
+): SavedCourse[] {
+  const feedOf = new Map(feeds.map((feed) => [feed.id, feed]));
+  const readAt = (course: SavedCourse) => {
+    const feed = feedOf.get(edUnit(course.id));
+    return isFeedWaiting(course, feed, moves) ? 0 : (feed?.readAt ?? 0);
+  };
+  return courses
+    .filter(
+      ({ id, unlisted }) =>
+        !unlisted && moves.get(edUnit(id))?.to !== 'completed',
+    )
+    .sort((a, b) => readAt(a) - readAt(b) || a.id - b.id);
 }
 
 const DAY = 24 * 60 * 60 * 1000;

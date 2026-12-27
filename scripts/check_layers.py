@@ -11,6 +11,7 @@ uses one it may not, when a folder is not in the table below, when `core` or
 makes requests (invariant 5); the background program hands `fetch` to the gate.
 The sign-in to Ed has two places (D-06): only the script on Ed's site reads what
 a web page stored, and only the background program uses the extension's storage.
+Text written by someone else is shown by one component, which cleans it (D-13).
 
 What it cannot see: an import whose path is put together while running. Such
 an import is refused.
@@ -46,6 +47,14 @@ STORAGE = {
     "entrypoints/background.ts": re.compile(r"\bstorage\s*\.\s*(local|session|sync|managed)\b|\{[^}]*\bstorage\b[^}]*\}\s*=\s*(browser|chrome)\b"),
 }
 
+# Every way to turn a text into parts of a page.
+OUTSIDE_TEXT = re.compile(
+    r"\b(dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|setHTML|setHTMLUnsafe"
+    r"|parseHTMLUnsafe|createContextualFragment|DOMParser|srcdoc|srcDoc)\b"
+    r"|\bdocument\s*\.\s*write|['\"]dompurify['\"]"
+)
+MAY_SHOW_OUTSIDE_TEXT = "pages/Cleaned.tsx"
+
 COMMENT = re.compile(r"/\*.*?\*/|(?<![:'\"])//[^\n]*", re.DOTALL)
 IMPORT = re.compile(
     r"\bfrom\s*['\"]([^'\"]+)['\"]"
@@ -80,6 +89,8 @@ def problems(name, text):
         found.append(f"src/{name}: an import whose path cannot be read here")
     if not test and name not in MAY_REQUEST and REQUEST.search(text):
         found.append(f"src/{name}: only the gate makes requests, uses {REQUEST.search(text).group(1)}")
+    if not test and name != MAY_SHOW_OUTSIDE_TEXT and OUTSIDE_TEXT.search(text):
+        found.append(f"src/{name}: only {MAY_SHOW_OUTSIDE_TEXT} shows text from outside, uses {OUTSIDE_TEXT.search(text).group(0)}")
     for owner, use in STORAGE.items():
         if not test and name != owner and use.search(text):
             found.append(f"src/{name}: only {owner} may use {use.search(text).group(0)}")

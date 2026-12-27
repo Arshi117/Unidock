@@ -108,12 +108,39 @@ test.each([
   { ed: 'toString', token: TOKEN },
   { ed: 'account', token: 'two\r\nlines' },
   { ed: 'account', token: '' },
+  { ed: 'staffThreads', token: TOKEN, courseId: 1.5, offset: 0 },
+  { ed: 'staffThreads', token: TOKEN, courseId: '1/../2', offset: 0 },
+  { ed: 'staffThreads', token: TOKEN, courseId: 1, offset: -1 },
+  { ed: 'staffThreads', token: TOKEN, courseId: 1 },
+  { ed: 'staffThreads', token: '', courseId: 1, offset: 0 },
 ])('any other request to Ed is refused and never sent: %o', async (request) => {
   const { gate, sent, history } = recording(() => new Response(''));
   const refused = gate(request as unknown as EdRequest);
   await expect(refused).rejects.toThrow('does not know');
   await expect(refused).rejects.not.toThrow(TOKEN);
   expect([sent, history]).toEqual([[], []]);
+});
+
+test('of the threads in a course only those of staff are asked for', async () => {
+  const { gate, sent } = recording(() => new Response('{}'));
+  const ask = { ed: 'staffThreads', token: TOKEN, courseId: 9001 } as const;
+  await gate({ ...ask, offset: 0 });
+  await gate({ ...ask, offset: 100, sortKey: 'a&filter=all' });
+  const urls = sent.map(({ url }) => new URL(url));
+  for (const url of urls) {
+    expect(url.origin + url.pathname).toBe(
+      'https://edstem.org/api/courses/9001/threads',
+    );
+    expect(url.searchParams.getAll('filter')).toEqual(['staff']);
+  }
+  expect(Object.fromEntries(urls[1]?.searchParams ?? [])).toEqual({
+    filter: 'staff',
+    sort: 'new',
+    limit: '100',
+    offset: '100',
+    sort_key: 'a&filter=all',
+  });
+  expect(sent[1]?.init).toMatchObject({ method: 'GET', credentials: 'omit' });
 });
 
 test('Ed gets one request at a time with a pause between, and Moodle does not wait', async () => {

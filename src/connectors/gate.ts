@@ -36,14 +36,26 @@ export type MoodleRequest =
       readonly sesskey: string;
     };
 
-/** What may be asked of Ed: the account with its courses. */
-const ED_CALLS = { account: '/api/user' } as const;
+/**
+ * What may be asked of Ed: the account with its courses, and the threads that
+ * staff wrote in one course. Ed has no list of announcements alone (E7).
+ * Reading this list marks nothing as read.
+ */
+export type EdRequest =
+  /** `token` is the student's sign-in. It goes to Ed only, into no message. */
+  | Readonly<{ ed: 'account'; token: string }>
+  | Readonly<{
+      ed: 'staffThreads';
+      token: string;
+      courseId: number;
+      /** How many to leave out, for the next part of a long list. */
+      offset: number;
+      /** What Ed gave with the first part, so that the parts fit together. */
+      sortKey?: string;
+    }>;
 
-export type EdRequest = Readonly<{
-  ed: keyof typeof ED_CALLS;
-  /** The student's sign-in. It goes to Ed only, and into no message. */
-  token: string;
-}>;
+/** Ed gives at most so many threads at once. */
+export const THREADS_AT_ONCE = 100;
 
 export type Answer =
   | { readonly kind: 'text'; readonly status: number; readonly text: string }
@@ -60,12 +72,27 @@ const TIMEOUT = 25_000;
 /** Ed gets one request at a time, with this pause in between (D-08). */
 const ED_PAUSE = 500;
 
+function edAddress(request: EdRequest): URL {
+  if (request.ed === 'account') return new URL('/api/user', ED_ORIGIN);
+  if (request.ed !== 'staffThreads')
+    throw refused((request as { ed: string }).ed);
+  const { courseId, offset, sortKey } = request;
+  if (!Number.isSafeInteger(courseId) || courseId < 1) throw refused('course');
+  if (!Number.isSafeInteger(offset) || offset < 0) throw refused('offset');
+  const url = new URL(`/api/courses/${courseId}/threads`, ED_ORIGIN);
+  url.searchParams.set('filter', 'staff');
+  url.searchParams.set('sort', 'new');
+  url.searchParams.set('limit', String(THREADS_AT_ONCE));
+  url.searchParams.set('offset', String(offset));
+  if (sortKey) url.searchParams.set('sort_key', sortKey);
+  return url;
+}
+
 function build(request: MoodleRequest | EdRequest): [URL, RequestInit] {
   if ('ed' in request) {
-    if (!Object.hasOwn(ED_CALLS, request.ed)) throw refused(request.ed);
     if (!isEdToken(request.token)) throw refused('a sign-in of another form');
     return [
-      new URL(ED_CALLS[request.ed], ED_ORIGIN),
+      edAddress(request),
       {
         method: 'GET',
         headers: { 'X-Token': request.token },

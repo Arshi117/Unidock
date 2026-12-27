@@ -5,10 +5,13 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import type { Announcements as Saved } from '../core/announcements';
 import type { Command } from '../core/commands';
 import { isRunning } from '../core/schedule';
+import { watchAnnouncements } from '../store/announcements';
 import type { Overview } from '../store/moodle';
 import { MOODLE_START } from '../university/monash';
+import { Announcements } from './Announcements';
 import { Banners } from './Banners';
 import { Below, Deadlines, Loading, UnitFilter } from './Deadlines';
 import { dateWriter, zoneShown } from './dates';
@@ -28,6 +31,11 @@ type Props = {
   watch: (show: (overview: Overview) => void, fail: () => void) => () => void;
   /** Asks the background program; fails when it stopped before the end. */
   send: (command: Command) => Promise<void>;
+  /** The same as `watch`, for the announcements. */
+  watchNews?: (
+    show: (saved: Saved | undefined) => void,
+    fail: () => void,
+  ) => () => void;
 };
 
 /** The page the address names; the first one when it names none. */
@@ -40,8 +48,15 @@ const usePage = (): PageName =>
     () => PAGES.find((name) => location.hash === `#${name}`) ?? PAGES[0],
   );
 
-export function App({ language, timeZone, watch, send }: Props) {
+export function App({
+  language,
+  timeZone,
+  watch,
+  send,
+  watchNews = watchAnnouncements,
+}: Props) {
   const [overview, setOverview] = useState<Overview | 'failed'>();
+  const [news, setNews] = useState<Saved>();
   const [pressed, setPressed] = useState(false);
   /** Which was the last try when a press failed. A later one makes it old. */
   const [faultAfter, setFaultAfter] = useState<number>();
@@ -56,9 +71,14 @@ export function App({ language, timeZone, watch, send }: Props) {
   const t = texts[language];
 
   useEffect(() => watch(setOverview, () => setOverview('failed')), [watch]);
+  useEffect(() => watchNews(setNews, () => setOverview('failed')), [watchNews]);
   useEffect(() => turnTo(night), [night]);
   useEffect(feelPresses, []);
-  const name = page === 'units' ? t.manageUnits : t.deadlines;
+  const name = {
+    deadlines: t.deadlines,
+    announcements: t.announcements,
+    units: t.manageUnits,
+  }[page];
   useEffect(() => {
     document.documentElement.lang = language;
     document.title = `${name} · Unidock`;
@@ -135,7 +155,7 @@ export function App({ language, timeZone, watch, send }: Props) {
       <main ref={main}>
         <div className="top">
           <h1 ref={title} tabIndex={-1}>
-            {page === 'units' ? t.manageUnits : look.write.title(now)}
+            {page === 'deadlines' ? look.write.title(now) : name}
           </h1>
           {page === 'deadlines' && lists && (
             <UnitFilter lists={lists} unitId={chosen} choose={setUnitId} />
@@ -151,6 +171,8 @@ export function App({ language, timeZone, watch, send }: Props) {
             t={t}
             site={saved.hiddenBy === 'ed' ? 'Ed' : 'Moodle'}
           />
+        ) : page === 'announcements' ? (
+          saved && <Announcements saved={news} />
         ) : page === 'units' && units ? (
           <Units units={units} send={send} title={title} />
         ) : lists ? (

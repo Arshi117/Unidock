@@ -7,7 +7,7 @@
   },
   "host_permissions": {
     "https://learning.monash.edu/*": "the gate reads who is signed in, the units, the calendar and each unit's contents, assignment list and quiz list on Monash's Moodle (D-06)",
-    "https://edstem.org/*": "the gate reads the account and its courses on Ed (D-06)"
+    "https://edstem.org/*": "the gate reads the account, its courses and what staff wrote in each course on Ed, of which only announcements are kept (D-06)"
   },
   "optional_permissions": {},
   "optional_host_permissions": {},

@@ -94,11 +94,15 @@ const everything = async () => {
   return all;
 };
 
-test('one request reads Ed, and each unit stands there once with where it is', async () => {
+test('Ed is read with one request and one for each course, and each unit stands there once with where it is', async () => {
   await readMoodle();
   const { outcome, requests } = await readEd();
   expect(outcome).toBe('done');
-  expect(requests).toHaveLength(1);
+  expect(requests.map(({ ed }) => ed)).toEqual([
+    'account',
+    'staffThreads',
+    'staffThreads',
+  ]);
   expect(await units()).toEqual({
     semester: [
       'ABC1234 moodle+ed',

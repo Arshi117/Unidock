@@ -1,4 +1,5 @@
 import { defineConfig } from 'wxt';
+import { ED_FILES } from './src/core/announcements';
 import { ED_ORIGIN, MOODLE_ORIGIN } from './src/university/monash';
 
 // The public half of Unidock's own key. It fixes the extension's ID, and with
@@ -42,12 +43,13 @@ export default defineConfig({
     ),
     action: { default_title: 'Unidock' },
     content_security_policy: {
-      // Nothing from outside the package. Pictures and players of Moodle and
-      // Ed are added by the task that shows them (D-13).
+      // Nothing from outside the package but pictures from Ed's file host.
+      // Those of Moodle and the players are added by the task that shows them
+      // (D-13).
       extension_pages:
         // This holds for the background program too, whose gate reads both.
         // That no page makes requests is held by scripts/check_layers.py.
-        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN}; base-uri 'none'; form-action 'none'`,
+        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN}; base-uri 'none'; form-action 'none'`,
     },
   },
 });

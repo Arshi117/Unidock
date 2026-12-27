@@ -1,4 +1,4 @@
-import type { Answer, EdRequest } from './gate';
+import { type Answer, type EdRequest, THREADS_AT_ONCE } from './gate';
 
 /**
  * A made-up Ed for tests: invented courses, in the forms seen on 2026-12-27.
@@ -60,27 +60,71 @@ export const accountAnswer = (
     time: '2026-11-15T00:00:00Z',
   });
 
+export type MadeUpThread = Readonly<{
+  id: number;
+  type?: string;
+  title?: string;
+  content?: string;
+  created_at?: string;
+  is_seen?: boolean;
+  pinned_at?: string | null;
+}>;
+
+/** One part of a list of staff threads. Ed sends the writer's name too. */
+export const threadsAnswer = (
+  threads: readonly MadeUpThread[],
+  sortKey = 'made-up',
+) =>
+  text(200, {
+    sort_key: sortKey,
+    threads: threads.map((thread) => ({
+      type: 'announcement',
+      title: `Made-up news ${thread.id}`,
+      content:
+        '<document version="2.0"><paragraph>Made up.</paragraph></document>',
+      created_at: '2026-11-14T09:30:00.123456+11:00',
+      is_seen: false,
+      user: { name: 'Teacher Nobody', email: 'teacher@example.com' },
+      ...thread,
+    })),
+    users: [],
+  });
+
 export type MadeUpEd = {
   userId?: number;
   courses?: readonly MadeUpCourse[];
-  /** Answers to give instead, one after another. The last one stays. */
+  /** Answers about the account to give instead. The last one stays. */
   instead?: readonly Answer[];
+  /** What staff wrote, by course, in Ed's order. */
+  threads?: Readonly<Record<number, readonly MadeUpThread[]>>;
+  /** Another answer to a request for threads, or undefined for the usual. */
+  threadsInstead?: (request: ThreadsRequest, n: number) => Answer | undefined;
 };
+type ThreadsRequest = Extract<EdRequest, { ed: 'staffThreads' }>;
 
 /** A gate to the made-up Ed that counts its requests. */
 export function madeUpEdGate({
   userId = 70,
   courses = Object.values(ED_COURSES),
   instead = [],
+  threads = {},
+  threadsInstead,
 }: MadeUpEd) {
   const requests: EdRequest[] = [];
   const gate = async (request: EdRequest) => {
-    const answer = instead[Math.min(requests.length, instead.length - 1)];
+    const n = requests.filter(({ ed }) => ed === request.ed).length;
     requests.push(request);
+    const answer =
+      request.ed === 'account'
+        ? instead[Math.min(n, instead.length - 1)]
+        : threadsInstead?.(request, n);
     if (answer) return answer;
-    return request.token === TOKEN
-      ? accountAnswer(userId, courses)
-      : SIGNED_OUT;
+    if (request.token !== TOKEN) return SIGNED_OUT;
+    if (request.ed === 'account') return accountAnswer(userId, courses);
+    const { courseId, offset } = request;
+    return threadsAnswer(
+      (threads[courseId] ?? []).slice(offset, offset + THREADS_AT_ONCE),
+    );
   };
   return { gate, requests };
 }

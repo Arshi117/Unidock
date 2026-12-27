@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import type { Announcements } from '../../src/core/announcements';
 import { pointInTime } from '../../src/core/time';
 import type { Move } from '../../src/core/units';
 import { App } from '../../src/pages/App';
@@ -6,7 +7,13 @@ import type { Overview } from '../../src/store/moodle';
 import '../../src/pages/app.css';
 import type { Language } from '../../src/pages/texts';
 import { isNight, setNight } from '../../src/pages/theme';
-import { NOW, SCREENS, type ScreenName, UNIT_SCREENS } from './made-up';
+import {
+  NEWS_SCREENS,
+  NOW,
+  SCREENS,
+  type ScreenName,
+  UNIT_SCREENS,
+} from './made-up';
 
 /*
  * Shows the real page with made-up data: ?screen=usual&language=en&zone=…
@@ -19,7 +26,8 @@ const sent: string[] = [];
 Object.assign(window, { sent });
 
 const moves: Move[] = [];
-const overview = () => ({ ...SCREENS, ...UNIT_SCREENS })[screen](moves);
+const overview = () =>
+  ({ ...SCREENS, ...UNIT_SCREENS, ...NEWS_SCREENS })[screen](moves);
 let showAgain = (_: Overview) => {};
 
 const root = document.getElementById('root');
@@ -34,6 +42,13 @@ createRoot(root).render(
       const saved = overview();
       if (saved) show(saved);
       else fail();
+      return () => {};
+    }}
+    watchNews={(show) => {
+      const saved = overview();
+      show(
+        saved && 'news' in saved ? (saved.news as Announcements) : undefined,
+      );
       return () => {};
     }}
     send={async (command) => {

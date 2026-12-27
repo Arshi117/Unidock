@@ -1,11 +1,24 @@
 import type { Ed } from '../connectors/ed';
 import type { Moodle, Session } from '../connectors/moodle';
-import { covered, gather, type Job, openJobs, planJobs } from '../core/jobs';
+import {
+  coursesToRead,
+  covered,
+  gather,
+  type Job,
+  openJobs,
+  planJobs,
+} from '../core/jobs';
 import type { Read, Reason, SyncOutcome } from '../core/reading';
-import { monthsAround, pointInTime } from '../core/time';
-import { isCompleted } from '../core/units';
+import { monthsAround, type PointInTime, pointInTime } from '../core/time';
+import { type EdCourse, edUnit, isCompleted } from '../core/units';
+import { saveAnnouncements } from '../store/announcements';
 import type { Database } from '../store/database';
-import { noteEdFailure, readEdState, saveCourses } from '../store/ed';
+import {
+  endEdRead,
+  noteEdFailure,
+  readEdState,
+  saveCourses,
+} from '../store/ed';
 import {
   beginOrGoOn,
   checkAccount,
@@ -179,19 +192,14 @@ export type EdSignInKeeper = Readonly<{
   forget: (token: string) => Promise<void>;
 }>;
 
+type EdParts = SyncParts & Readonly<{ ed: Ed; signIn: EdSignInKeeper }>;
+
 /**
- * Reads the account and the courses on Ed: one request. It shares nothing with
- * the sync of Moodle, so either site can fail alone (G-03).
+ * Reads the account and the courses on Ed, then the announcements of each. It
+ * shares nothing with the sync of Moodle, so either site can fail alone (G-03).
  */
-export async function syncEd({
-  ed,
-  signIn,
-  moodle,
-  database,
-  now,
-  online,
-}: SyncParts &
-  Readonly<{ ed: Ed; signIn: EdSignInKeeper }>): Promise<SyncOutcome> {
+export async function syncEd(parts: EdParts): Promise<SyncOutcome> {
+  const { ed, signIn, moodle, database, now, online } = parts;
   const at = pointInTime(now().getTime());
   const fail = async (outcome: Exclude<SyncOutcome, 'done'>) => {
     await noteEdFailure(database, outcome, at);
@@ -212,7 +220,65 @@ export async function syncEd({
     const session = await moodle.whoIsSignedIn();
     if (session.ok) await checkAccount(database, session.value.accountId);
   }
-  return saveCourses(database, { ...account.value, at });
+  const saved = await saveCourses(database, { ...account.value, at });
+  if (saved !== 'done') return saved;
+  const failure = await readAnnouncements(token, parts, at);
+  if (failure === 'signedOut') await signIn.forget(token);
+  if (failure) return fail(failure);
+  await endEdRead(database, at);
+  return 'done';
+}
+
+/**
+ * Reads the announcements of one course after another and saves each at once.
+ * What failed gets a second try at the end (P-21). Gives back why not all were
+ * read. One is enough: its silence would look like "no announcements".
+ */
+async function readAnnouncements(
+  token: string,
+  { ed, database, now, online }: EdParts,
+  at: PointInTime,
+): Promise<Exclude<SyncOutcome, 'done'> | undefined> {
+  const chosen = async () =>
+    coursesToRead(
+      await database.courses.toArray(),
+      await database.feeds.toArray(),
+      await readMoves(database),
+    );
+  /** One that is completed during the sync is not asked for from then on. */
+  const isOver = async ({ id }: EdCourse) =>
+    (await readMoves(database)).get(edUnit(id))?.to === 'completed';
+  let open = await chosen();
+  let reason: Reason | undefined;
+  let silent = 0;
+  for (const _ of ['first try', 'second try']) {
+    const failed: EdCourse[] = [];
+    for (const course of open) {
+      if (now().getTime() - at >= RUN_ENDS_AFTER) return 'unreachable';
+      if (await isOver(course)) continue;
+      const found = await ed.announcements(token, course.id);
+      const isSaved =
+        found.ok &&
+        (await saveAnnouncements(database, {
+          unit: edUnit(course.id),
+          ...found.value,
+          at,
+        }));
+      if (isSaved) {
+        silent = 0;
+        continue;
+      }
+      failed.push(course);
+      reason = found.ok ? 'changed' : found.reason;
+      if (reason === 'signedOut' || reason === 'tooMany') return reason;
+      if (reason !== 'unreachable') continue;
+      if (!online()) return 'offline';
+      silent += 1;
+      if (silent >= SILENT_IN_A_ROW) return reason;
+    }
+    open = failed;
+  }
+  return open.length > 0 ? reason : undefined;
 }
 
 const result = <T>(answer: Read<T>) =>

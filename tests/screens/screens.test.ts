@@ -1,8 +1,19 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { type Browser, chromium, type Page } from 'playwright-core';
+import {
+  type Browser,
+  chromium,
+  type ElementHandle,
+  type Page,
+} from 'playwright-core';
 import { build, type PreviewServer, preview } from 'vite';
 import { afterAll, test as anyTest, beforeAll, describe, expect } from 'vitest';
-import { NOW, SCREENS, type ScreenName, UNIT_SCREENS } from './made-up';
+import {
+  NEWS_SCREENS,
+  NOW,
+  SCREENS,
+  type ScreenName,
+  UNIT_SCREENS,
+} from './made-up';
 
 const HOUR = 60 * 60_000;
 const DAY = NOW;
@@ -29,7 +40,7 @@ beforeAll(async () => {
       port: 0,
       headers: {
         'content-security-policy':
-          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'",
+          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://static.au.edusercontent.com; font-src 'self'",
       },
     },
   });
@@ -49,8 +60,8 @@ type Way = Readonly<{
   width?: number;
   height?: number;
   calm?: boolean;
-  /** Manage units, or the page that belongs to the state. */
-  units?: boolean;
+  /** The page, when it is not the one that belongs to the state. */
+  at?: 'deadlines' | 'announcements' | 'units';
 }>;
 
 async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
@@ -75,8 +86,14 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   });
   await page.clock.setFixedTime(way.now ?? DAY);
   const asked = new URLSearchParams({ screen, language, zone });
-  const units = way.units ?? screen in UNIT_SCREENS;
-  await page.goto(`${address}?${asked}${units ? '#units' : ''}`);
+  const at =
+    way.at ??
+    (screen in UNIT_SCREENS
+      ? 'units'
+      : screen in NEWS_SCREENS
+        ? 'announcements'
+        : 'deadlines');
+  await page.goto(`${address}?${asked}#${at}`);
   await page.locator('h1').waitFor();
   await page.evaluate(() => document.fonts.ready);
   expect(faults).toEqual([]);
@@ -103,7 +120,11 @@ const card = (page: Page) => page.locator('[popover]:popover-open');
 const focused = (page: Page) =>
   page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
 
-const NAMES = Object.keys({ ...SCREENS, ...UNIT_SCREENS }) as ScreenName[];
+const NAMES = Object.keys({
+  ...SCREENS,
+  ...UNIT_SCREENS,
+  ...NEWS_SCREENS,
+}) as ScreenName[];
 const LOOKS = [
   { now: DAY, language: 'en' },
   { now: NIGHT, language: 'en' },
@@ -244,7 +265,7 @@ describe.concurrent('every state', () => {
 
   test('narrow windows, as with a page zoomed to 200%', async ({ open }) => {
     for (const width of [1280, 900, 640, 320])
-      for (const state of ['full', 'twentyUnits'] as const) {
+      for (const state of ['full', 'twentyUnits', 'news'] as const) {
         const page = await open(state, { width, height: 720 });
         expect([width, await wide(page)]).toEqual([width, false]);
         await page.context().close();
@@ -420,25 +441,30 @@ describe.concurrent('by keyboard', () => {
   test('every control is reached, once, with a visible ring', async ({
     open,
   }) => {
-    const page = await open('full');
-    const controls = await page.evaluate(
-      () =>
-        [...document.querySelectorAll('button, a[href], summary')].filter((e) =>
-          e.checkVisibility({ contentVisibilityAuto: true }),
-        ).length,
-    );
-    const seen = new Set<string>();
-    for (let n = 0; n < controls; n += 1) {
-      await page.keyboard.press('Tab');
-      const ring = await page.evaluate(() => {
-        const e = document.activeElement as HTMLElement;
-        const all = [...document.querySelectorAll('*')];
-        return `${all.indexOf(e)} ${getComputedStyle(e).outlineWidth} ${getComputedStyle(e).outlineStyle}`;
-      });
-      expect(ring).toMatch(/ 3px solid$/);
-      seen.add(ring);
+    for (const state of ['full', 'news'] as const) {
+      const page = await open(state);
+      const controls = await page.evaluate(
+        () =>
+          [
+            ...document.querySelectorAll(
+              'button, a[href], summary, [tabindex="0"]',
+            ),
+          ].filter((e) => e.checkVisibility({ contentVisibilityAuto: true }))
+            .length,
+      );
+      const seen = new Set<string>();
+      for (let n = 0; n < controls; n += 1) {
+        await page.keyboard.press('Tab');
+        const ring = await page.evaluate(() => {
+          const e = document.activeElement as HTMLElement;
+          const all = [...document.querySelectorAll('*')];
+          return `${all.indexOf(e)} ${getComputedStyle(e).outlineWidth} ${getComputedStyle(e).outlineStyle}`;
+        });
+        expect(ring).toMatch(/ 3px solid$/);
+        seen.add(ring);
+      }
+      expect(seen.size).toBe(controls);
     }
-    expect(seen.size).toBe(controls);
   });
 
   test('a card opens, closes with Escape and gives the focus back', async ({
@@ -506,11 +532,17 @@ test.concurrent('the piece that is pressed shrinks, unless motion is reduced', a
     const row = button(page, /Lab notebook 3/);
     await row.hover();
     await page.mouse.down();
+    // It lasts 280 ms, and longer when many windows are open.
     await page.waitForTimeout(350);
-    const scale = await row.evaluate(
-      (e) => getComputedStyle(e.parentElement as Element).scale,
+    await page.waitForFunction(
+      ([e, scale]) =>
+        getComputedStyle(e.parentElement as Element).scale === scale,
+      [
+        (await row.elementHandle()) as ElementHandle<Element>,
+        calm ? 'none' : '0.97',
+      ] as const,
+      { timeout: 5000 },
     );
-    expect(scale).toBe(calm ? 'none' : '0.97');
     await page.mouse.up();
   }
 });
@@ -588,7 +620,7 @@ describe.concurrent('Manage units', () => {
   test('the menu leads to both pages, and the keyboard to their title', async ({
     open,
   }) => {
-    const page = await open('fourUnits', { units: false });
+    const page = await open('fourUnits', { at: 'deadlines' });
     const link = page.getByRole('link', { name: 'Manage units' });
     const title = page.locator('h1:focus');
     await link.press('Enter');
@@ -603,17 +635,207 @@ describe.concurrent('Manage units', () => {
   test('a unit that could not be moved stays, and it is said', async ({
     open,
   }) => {
-    const page = await open('fault', { units: true });
+    const page = await open('fault', { at: 'units' });
     await button(page, /^Move to Completed ABC1001/).click();
     await page.getByText('ABC1001 could not be moved').waitFor();
     expect(await codes(page, 'Completed')).toEqual([]);
   });
 
   test('nothing of it is shown to another account', async ({ open }) => {
-    const page = await open('otherAccount', { units: true });
+    const page = await open('otherAccount', { at: 'units' });
     expect(await page.locator('main li').count()).toBe(0);
     expect(await page.locator('main h2').innerText()).toContain(
       'different account',
     );
+  });
+});
+
+describe.concurrent('Announcements', () => {
+  const reader = (page: Page) => page.locator('.reader');
+  const notices = (page: Page) => page.locator('.notice');
+
+  test('the newest is open, with its unit, its source and its state', async ({
+    open,
+  }) => {
+    const page = await open('news');
+    expect(await page.title()).toBe('Announcements · Unidock');
+    expect(await page.locator('h1').innerText()).toBe('Announcements');
+    const lines = await notices(page).allInnerTexts();
+    expect(lines.slice(0, 3).map((line) => line.split('\n'))).toEqual([
+      ['Boats leave an hour early', 'Unread, Ed, Today 08:15', 'ABC1001'],
+      ['Lab room changed', 'Unread, Ed, Tue 16:20', 'ABC1002'],
+      ['Guest lecture on Thursday', 'Ed, Mon 09:00', 'ABC1003'],
+    ]);
+    expect(lines[4]).toContain('No title');
+    const text = await reader(page).innerText();
+    expect(text).toContain('Ed, ABC1001 Coastal Biology');
+    expect(text).toContain('Posted Today, Wed 14 Oct, 08:15. Unread');
+    expect(
+      await reader(page)
+        .getByRole('link', { name: 'Open on Ed' })
+        .getAttribute('href'),
+    ).toBe('https://edstem.org/au/courses/901/discussion/1');
+  });
+
+  test('opening one shows it and marks nothing', async ({ open }) => {
+    const page = await open('news');
+    await notices(page).nth(1).focus();
+    await page.keyboard.press('Enter');
+    expect(await reader(page).locator('h2').innerText()).toBe(
+      'Lab room changed',
+    );
+    expect(await focused(page)).toContain('Lab room changed');
+    expect(await notices(page).nth(1).getAttribute('aria-current')).toBe(
+      'true',
+    );
+    expect(await notices(page).nth(1).innerText()).toContain('Unread');
+    expect(await reader(page).innerText()).toContain('Unread');
+    const sent = await page.evaluate(
+      () => (window as unknown as { sent: string[] }).sent,
+    );
+    expect(new Set(sent)).toEqual(new Set(['opened']));
+    await notices(page).nth(3).click();
+    expect(await reader(page).innerText()).toContain('No longer on Ed');
+  });
+
+  test('every part of a text is shown, or named with the way to it', async ({
+    open,
+  }) => {
+    const page = await open('news');
+    const text = page.locator('.text');
+    const words = await text.innerText();
+    for (const [name, way] of [
+      ['Tides.pdf', 'Opens on Ed'],
+      ['Video', 'Opens on Ed'],
+      ['Small web page', 'Opens on Ed'],
+      ['Poll', 'Opens on Ed'],
+      ['A part that cannot be shown here', 'Opens on Ed'],
+      ['A boat', 'pictures.example.com'],
+    ])
+      expect(words).toContain(`${name} ${way}`);
+    const pictures = text.locator('img');
+    expect(
+      await pictures.evaluateAll((all) =>
+        all.map((one) => [
+          (one as HTMLImageElement).alt,
+          new URL((one as HTMLImageElement).src).host,
+        ]),
+      ),
+    ).toEqual([
+      ['A map of the bay', 'static.au.edusercontent.com'],
+      ['Picture', 'static.au.edusercontent.com'],
+    ]);
+    const links = await text
+      .locator('a')
+      .evaluateAll((all) =>
+        all.map((one) => (one as HTMLAnchorElement).href).slice(0, 3),
+      );
+    expect(links).toEqual([
+      'https://example.com/tides',
+      'https://edstem.org/au/courses/901/discussion/1#1',
+      'mailto:nobody@example.com',
+    ]);
+    expect(await text.locator('ol').getAttribute('start')).toBe('3');
+    expect(await pictures.first().getAttribute('width')).toBe('2000');
+  });
+
+  test('hostile text runs nothing, loads nothing and covers nothing', async ({
+    open,
+  }) => {
+    const page = await open('newsHostile');
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(request.url()));
+    await page.getByRole('link', { name: 'Deadlines' }).click();
+    await page.getByRole('link', { name: 'Announcements' }).click();
+    const text = page.locator('.text');
+    await text.waitFor();
+    for (const words of ['press me', 'and me', 'Last words'])
+      await text.getByText(words).click();
+    await page.waitForTimeout(200);
+    expect(
+      await page.evaluate(() => (window as { hacked?: number }).hacked),
+    ).toBeUndefined();
+    expect(asked).toEqual([]);
+    expect(page.url()).toContain('#announcements');
+    // Held by the cleaning itself, not only by the page's content policy.
+    const left = await text.evaluate((place) =>
+      [...place.querySelectorAll('*')].flatMap((element) => [
+        element.localName,
+        ...[...element.attributes].map(
+          ({ name, value }) =>
+            `${name}=${name === 'href' ? value.split(':')[0] : value}`,
+        ),
+      ]),
+    );
+    expect(new Set(left)).toEqual(
+      new Set([
+        'p',
+        'b',
+        'a',
+        'span',
+        'href=https',
+        'target=_blank',
+        'rel=noreferrer',
+        'class=unseen',
+      ]),
+    );
+    expect(await text.innerText()).toContain('Words stay');
+    expect(await text.innerText()).toContain('A frame Opens on Ed');
+    // A title is words, never HTML.
+    expect(await reader(page).locator('h2').innerText()).toBe('<img src=x>');
+  });
+
+  test('a long list grows on request, and a long text scrolls by keyboard', async ({
+    open,
+  }) => {
+    const page = await open('newsMany');
+    expect(await notices(page).count()).toBe(25);
+    await button(page, 'Show 25 more').press('Enter');
+    expect(await notices(page).count()).toBe(50);
+    expect(await focused(page)).toContain('Weekly note 35');
+    await button(page, 'Show 10 more').press('Enter');
+    expect(await notices(page).count()).toBe(60);
+    expect(await page.locator('.notices .more').count()).toBe(0);
+    const scroll = page.locator('.scroll');
+    await scroll.focus();
+    await page.keyboard.press('End');
+    await page.waitForFunction(
+      () => (document.querySelector('.scroll')?.scrollTop ?? 0) > 200,
+    );
+    // The next one starts at its beginning.
+    await notices(page).nth(1).click();
+    expect(await scroll.evaluate((element) => element.scrollTop)).toBe(0);
+  });
+
+  test('in one column the opened one is brought into view', async ({
+    open,
+  }) => {
+    const page = await open('newsMany', { width: 640, height: 720 });
+    await notices(page).nth(20).click();
+    expect(await focused(page)).toBe('Weekly note 40');
+    expect(await page.locator('.reader h2').isVisible()).toBe(true);
+  });
+
+  test('nothing read is never shown as nothing there', async ({ open }) => {
+    const words = async (name: ScreenName) =>
+      (await open(name)).locator('main .notices').innerText();
+    expect(await words('newsNotRead')).toBe('Not read yet');
+    expect(await words('newsPartly')).toContain(
+      'Not read yet: ABC1001, ABC1004',
+    );
+    expect(await words('newsEmpty')).toBe('No announcements yet');
+    const other = await open('otherAccount', { at: 'announcements' });
+    expect(await other.locator('.notices').count()).toBe(0);
+  });
+
+  test('without a network only words are left of the links', async ({
+    open,
+  }) => {
+    const page = await open('news');
+    await page.context().setOffline(true);
+    await page.evaluate(() => dispatchEvent(new Event('offline')));
+    await page.locator('main a').first().waitFor({ state: 'detached' });
+    expect(await page.locator('main a').count()).toBe(0);
+    expect(await page.locator('.text').innerText()).toContain('the tide table');
   });
 });

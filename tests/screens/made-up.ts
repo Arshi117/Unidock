@@ -1,3 +1,7 @@
+import type {
+  AnnouncementRow,
+  Announcements,
+} from '../../src/core/announcements';
 import {
   deadlineLists,
   type FoundDate,
@@ -372,4 +376,88 @@ export const SCREENS = {
   storeFailed: () => undefined,
 } satisfies Record<string, () => Overview | undefined>;
 
-export type ScreenName = keyof typeof SCREENS | keyof typeof UNIT_SCREENS;
+const row = (
+  id: number,
+  unit: number,
+  when: string,
+  title: string,
+  more: Partial<AnnouncementRow> = {},
+): AnnouncementRow => ({
+  id: `ed:${id}`,
+  site: 'ed',
+  unit: `ABC100${unit}`,
+  unitName: UNITS[unit - 1]?.name ?? '',
+  title,
+  html: `<p>Made-up words about “${title}”.</p>`,
+  postedAt: at(when),
+  link: `https://edstem.org/au/courses/90${unit}/discussion/${id}`,
+  read: false,
+  gone: false,
+  ...more,
+});
+const FILE = 'https://static.au.edusercontent.com/files/made-up';
+
+/** Every kind of part that Ed's texts have, as the reader hands it over. */
+const EVERY_KIND = `<h3>Before the trip</h3><p>Bring <b>boots</b>, <i>a hat</i> and
+<u>lunch</u>.<br>Read <a href="https://example.com/tides">the tide table</a>, <a href="#1">thread 1</a>
+or <a href="mailto:nobody@example.com">write</a>.</p><ol start="3"><li><p>Third</p></li><li><p>Fourth</p>
+<ul><li>Part of it</li></ul></li></ol><blockquote>The jetty is <s>open</s> closed. x<sup>2</sup></blockquote>
+<pre>for tide in tides:\n    print(tide.a_very_long_name_that_goes_on_and_on_and_on_and_on_and_on_and_on_and_on)</pre>
+<p><code>pip install boats</code></p><table><tr><th>Day</th><th>Low</th></tr><tr><td>Mon</td><td>05:10</td></tr></table>
+<p><img src="${FILE}" alt="A map of the bay" width="2000" height="20"></p><p><img src="${FILE}"></p>
+<p><img src="https://pictures.example.com/a.png" alt="A boat"></p><object type="file" title="Tides.pdf"></object>
+<object type="video"></object><object type="web"></object><object type="poll"></object><object type="other"></object>`;
+
+/** What somebody could write to make Unidock do something. */
+const HOSTILE = `<p id="root" class="banner" style="position:fixed;inset:0">Words stay</p>
+<script>window.hacked = 1</script><img src=x onerror="window.hacked = 2"><svg onload="window.hacked = 3"><script>window.hacked = 4</script></svg>
+<a href="javascript:window.hacked = 5">press me</a><a href="  JaVaScRiPt:window.hacked = 6">and me</a><a href="data:text/html,x">data</a>
+<iframe src="https://example.com/frame" title="A frame"></iframe><iframe srcdoc="<script>parent.hacked = 7</script>"></iframe>
+<object type="constructor" data="https://example.com/x.swf"></object><embed src="https://example.com/x.swf"><form action="https://example.com/send"><input name="password"><button>Sign in</button></form>
+<math><mtext><table><mglyph><style><!--</style><img title="--&gt;&lt;img src=1 onerror=window.hacked=8&gt;"></table></mtext></math>
+<style>main { display: none }</style><link rel="stylesheet" href="https://example.com/x.css"><meta http-equiv="refresh" content="0;url=https://example.com/"><base href="https://example.com/">
+<p onclick="window.hacked = 9" data-due="1" aria-hidden="true" tabindex="5">Last words</p>`;
+
+const NEWS: AnnouncementRow[] = [
+  row(1, 1, '2026-10-14T08:15', 'Boats leave an hour early', {
+    html: EVERY_KIND,
+  }),
+  row(2, 2, '2026-10-13T16:20', 'Lab room changed'),
+  row(3, 3, '2026-10-12T09:00', 'Guest lecture on Thursday', { read: true }),
+  row(
+    4,
+    4,
+    '2026-10-02T11:45',
+    'A title that is so long that it does not fit into two lines of the list, however wide the window of the browser is made',
+    { read: true, gone: true },
+  ),
+  row(5, 1, '2025-11-20T10:00', '', { read: true, html: '' }),
+];
+const news = (saved: Announcements | undefined) => () => ({
+  ...overview(),
+  news: saved,
+});
+
+/** The states of Announcements (S-05). */
+export const NEWS_SCREENS = {
+  news: news({ rows: NEWS, notRead: [] }),
+  newsHostile: news({
+    rows: [row(6, 1, '2026-10-14T08:15', '<img src=x>', { html: HOSTILE })],
+    notRead: [],
+  }),
+  newsMany: news({
+    rows: Array.from({ length: 60 }, (_, n) =>
+      row(100 + n, 1 + (n % 8), '2026-09-01T10:00', `Weekly note ${60 - n}`, {
+        read: n > 2,
+        html: '<p>A long story.</p>'.repeat(60),
+      }),
+    ),
+    notRead: [],
+  }),
+  newsPartly: news({ rows: NEWS.slice(1, 3), notRead: ['ABC1001', 'ABC1004'] }),
+  newsEmpty: news({ rows: [], notRead: [] }),
+  newsNotRead: news(undefined),
+};
+
+export type ScreenName =
+  keyof typeof SCREENS | keyof typeof UNIT_SCREENS | keyof typeof NEWS_SCREENS;

@@ -1,6 +1,6 @@
 # Development plan 2: announcements, and only this semester's units
 
-- State: approved by the owner 2026-12-27 ("批准计划", UD-15). Building: .1 is built.
+- State: approved by the owner 2026-12-27 ("批准计划", UD-15). Building: .1, .2 and .3 are built.
 - Goal: the owner reads all staff announcements of this semester's units from Ed and Moodle on one page, sees which are unread, and finished units no longer fill Deadlines.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-14 row 2, P-03, P-06, P-12, P-17, P-18, P-21), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-05, S-11, G-02 to G-05, G-09), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-08, D-10, D-13, D-17), the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), probe [E7](../architecture/prototype/2026-12-17-lms-access.md).
 - Follows [plan 1](2026-12-25-deadlines-first.md) and takes over two rows of its "Not in this plan": sorting units, and Ed with its announcements. It overturns nothing there.
@@ -27,7 +27,7 @@
 |---|---|---|---|---|---|
 | .1 | Sort units | P0 | finished units moved to Completed are gone from Deadlines and from the number on the icon | nothing | built, not yet tried by the owner |
 | .2 | Connect Ed | P0 | Ed stands beside Moodle with its state; Manage units shows which units are on Ed too | .1 | built, not yet tried by the owner |
-| .3 | Ed's announcements | P1 | a page with the staff announcements from Ed, to read in full | .2 | not started |
+| .3 | Ed's announcements | P1 | a page with the staff announcements from Ed, to read in full | .2 | built, not yet tried by the owner |
 | .4 | Moodle's announcements | P1 | the same page holds those from Moodle too, by date | .3 | not started |
 | .5 | The page as designed | P2 | filters, every state of the mock, and unread ones counted on the icon | .4 | not started |
 
@@ -94,7 +94,10 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## .3 · Ed's announcements
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
+   - Looked at first, on the owner's account with their yes, reading only: a thread's text is XML of Ed's own kind, its times carry their zone, and pictures and files lie on one host. Ed gives the list in parts of at most 100, so it is read part by part.
+   - Checked with made-up data: all of 6 except the last sentence. Also the page by day and night, in both languages, narrow, by keyboard and without a network; and the built extension in Edge and in Chrome, with both sites replaced by made-up ones on this computer: first sync, a picture from Ed's host, one read on Ed is read here after the next sync, a list suddenly empty removes nothing. That one marked unread on Ed is unread again was checked in the tests only. One change came after the try in the two browsers and was checked in the tests only: a course Ed no longer lists is not asked for any more, and what was read of it stays.
+   - Not checked: the loaded extension with the real Ed, so also not "the same announcements as on Ed"; and whether Ed really gives the later parts of a long list as its own program asks for them. If it does not, Unidock says that Ed can't be read and removes nothing.
 2. **Waits for**: .2, and the owner's look at it.
 3. **Files**: new `src/core/announcements.ts`, `src/store/announcements.ts`, `src/pages/Announcements.tsx`, `src/pages/Cleaned.tsx`, with tests. Changed: `src/connectors/gate.ts`, `src/connectors/ed.ts` and its made-up answers, `src/core/jobs.ts`, `src/store/database.ts`, `src/store/ed.ts`, `src/sync/run.ts`, `src/pages/` (`App`, `SidePanel`, texts, styles), `wxt.config.ts`, `permissions.json`, `scripts/check_layers.py`, `package.json`, `package-lock.json`, `tests/screens/`.
 4. **Change**:
@@ -177,6 +180,11 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 - .2: a Moodle course whose name does not say its semester matches no Ed course, and then both are listed. None was seen.
 - .2: before a new Ed account is taken as the owner of the saved data, Moodle is asked once who is signed in, so that a second person's Ed is not joined to the first one's Moodle (P-17).
 - .1, .2: both READMEs still say that one page works so far. No task names them, so this is to be brought up to date before the branch reaches `main`. The sites they list are right.
+- .3: the address of Ed's file host stands in `src/core/announcements.ts`. D-17 wants addresses in `src/university/monash.ts`, which .3 does not name.
+- .3: the page opens a second connection to the database for the announcements, because `entrypoints/app/main.tsx`, which hands out the first, is not named by .3.
+- .3: a unit on Ed that is moved back to "This semester" gets its announcements with the next read of Ed (page opened again, "Sync now" or the half-hour sync), not at once. That needs `entrypoints/background.ts`.
+- .3: a press on "Sync now" while Ed is being read joins that read, as with Moodle. What changed on Ed in those seconds comes with the next one.
+- .3: the closed and open letter of S-05 are not drawn. They need `src/pages/drawings.ts` and `src/pages/ink.tsx`, which neither .3 nor .5 names.
 - .1: the version in `package.json` stays 0.5.0, and [current status](../progress/current-status.md) still says that no task is started: neither file is named by the task.
 
 ## To discuss later with the owner

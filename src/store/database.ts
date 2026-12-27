@@ -1,5 +1,10 @@
 import { Dexie, type EntityTable } from 'dexie';
 import type {
+  Feed,
+  SavedAnnouncement,
+  SavedCourse,
+} from '../core/announcements';
+import type {
   LastRead,
   SavedDate,
   SavedItem,
@@ -8,7 +13,7 @@ import type {
 import type { Job } from '../core/jobs';
 import type { SyncOutcome } from '../core/reading';
 import type { PointInTime } from '../core/time';
-import type { EdCourse, Move } from '../core/units';
+import type { Move } from '../core/units';
 
 /** What is known about Moodle: whose data this is, and how reading went. */
 export type SiteState = {
@@ -78,7 +83,10 @@ export type Database = Dexie & {
   /** What the student sorted. Written only by a press (`moveAnyUnit`). */
   moves: EntityTable<Move, 'id'>;
   /** The student's courses on Ed. */
-  courses: EntityTable<EdCourse, 'id'>;
+  courses: EntityTable<SavedCourse, 'id'>;
+  announcements: EntityTable<SavedAnnouncement, 'id'>;
+  /** How the reading of each course's announcements stands. */
+  feeds: EntityTable<Feed, 'id'>;
 };
 
 /**
@@ -107,6 +115,7 @@ export async function openDatabase(): Promise<Database> {
   // Nobody has sorted yet, so every unit starts in "This semester".
   database.version(5).stores({ moves: 'id' });
   database.version(6).stores({ courses: 'id' });
+  database.version(7).stores({ announcements: 'id, unit', feeds: 'id' });
   await database.open();
   return database;
 }

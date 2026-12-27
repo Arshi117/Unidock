@@ -1,6 +1,6 @@
 /*
  * Soft clay and frosted glass (P-11), taken over from the approved mock of all
- * screens. Only what the Deadlines page shows; later pages add theirs.
+ * screens. Only what the pages so far show; later pages add theirs.
  */
 @font-face {
   font-family: Inter;
@@ -593,6 +593,164 @@ h1 {
   color: var(--mute);
 }
 
+/* Announcements */
+.feed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 20px;
+  align-items: start;
+}
+.notices {
+  min-width: 0;
+  padding: 14px 16px;
+}
+.notices.empty {
+  max-width: 620px;
+}
+.notices > p {
+  padding: 4px 10px 8px;
+  color: var(--mute);
+}
+.notices li + li {
+  margin-top: 2px;
+}
+.notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 76px);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 10px;
+  border-radius: 12px;
+}
+.notice:hover {
+  background: var(--raised);
+}
+.notice[aria-current="true"] {
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.notice b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.notice.unread b {
+  font-weight: 800;
+}
+.notice small {
+  display: block;
+  color: var(--mute);
+  line-height: 18px;
+}
+.notice em {
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 800;
+}
+.notice .unit {
+  color: var(--mute);
+  font-size: 13px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.reader {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+}
+.scroll {
+  max-height: calc(100vh - 72px);
+  padding: 26px 30px 28px;
+  overflow: auto;
+  border-radius: 22px;
+}
+.reader .from {
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+}
+.reader h2 {
+  margin: 6px 0 8px;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 34px;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.reader .posted {
+  margin-bottom: 16px;
+  color: var(--mute);
+  font-weight: 600;
+}
+
+/* A text written by somebody else: every part of it stays in its column. */
+.text {
+  max-width: 62ch;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.text :is(p, ul, ol, dl, blockquote, pre, table, h1, h2, h3, h4, h5, h6) {
+  margin: 0 0 12px;
+}
+.text :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 20px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.text :is(ul, ol) {
+  padding-left: 26px;
+}
+.text ul {
+  list-style: disc;
+}
+.text li > :last-child {
+  margin-bottom: 4px;
+}
+.text a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.text img {
+  max-width: 100%;
+  height: auto;
+}
+.text blockquote {
+  padding: 10px 14px;
+  background: var(--clay);
+  border-left: 4px solid var(--edge);
+  border-radius: 10px;
+}
+.text blockquote > :last-child {
+  margin-bottom: 0;
+}
+.text pre {
+  padding: 10px 14px;
+  background: var(--clay);
+  border-radius: 10px;
+  white-space: pre-wrap;
+}
+.text :is(pre, code) {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 14px;
+}
+.text table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.text :is(th, td) {
+  padding: 5px 8px;
+  border: 1px solid var(--edge);
+  text-align: left;
+}
+
 /* Rows */
 .row {
   position: relative;
@@ -1035,8 +1193,16 @@ details[open]::details-content {
 /* A narrow window, or a page zoomed to 200%: one column. */
 @media (width < 1000px) {
   .boxes,
-  .units {
+  .units,
+  .feed {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .reader {
+    position: relative;
+    order: -1;
+  }
+  .scroll {
+    max-height: none;
   }
 }
 @media (width < 720px) {
