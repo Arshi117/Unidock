@@ -121,7 +121,7 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
    - A forum whose entry in the unit's contents has no `completionstate` is not tracked, so opening it ticks nothing. The announcement forums seen had none. One that has it may tick when viewed, so it stays closed.
    - The list: rows `tr[data-discussionid]`, with the class `hasunread` when unread (from the source, not seen); times as Unix seconds in `data-timestamp`; pinned ones can stand first; long lists have more pages. Opening the list marks nothing read in a forum of this type (source).
    - The text: `mod_forum_get_discussion_posts` gives HTML, `unread`, times and attachments. Pictures and links in it lead to Moodle or elsewhere.
-   - Some units say that their forums can't be seen by the student any more. They have no announcements to read, which is not a failure.
+   - Some units list no forum on that page and show a notice instead, although the unit's contents name one. The notice was only searched for a few words, so its meaning (probably that access has ended) is a guess.
 2. **Waits for**: .3.
 3. **Files**: new `src/connectors/moodle-announcements.ts`, with tests. Changed: `src/connectors/gate.ts`, `src/connectors/moodle.ts`, `src/connectors/moodle.fixture.ts`, `src/core/announcements.ts`, `src/core/jobs.ts`, `src/store/announcements.ts`, `src/store/moodle.ts`, `src/sync/run.ts`, `src/pages/` (`Announcements`, `Banners`, `Cleaned`, texts), `wxt.config.ts`, `permissions.json`, `tests/screens/`.
 4. **Change**:
