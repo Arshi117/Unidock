@@ -178,6 +178,9 @@ function Day({
               aria-current={row === open}
               onClick={() => show(row)}
             >
+              <span className="icon" aria-hidden="true">
+                <Ink name={row.read ? 'openLetter' : 'letter'} />
+              </span>
               <span>
                 <b>{row.title || t.noTitle}</b>
                 <small>

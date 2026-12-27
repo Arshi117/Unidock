@@ -142,7 +142,7 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
    - Checked with made-up data: every state of 4 in the screen tests, by day and night, in both languages, by keyboard and with axe; the number with each site signed out, old, never opened or partly read. The built extension was tried in Edge and in Chrome with a made-up Moodle and Ed on this computer: "?" before Ed was opened, then unread plus due soon, one less after an announcement was opened on Moodle, and "?" again when Moodle's page was altered.
-   - Compared with the mock from pictures of both, the page by day and by night, the mock by day. Different, apart from the two buttons: **the closed and open letter in front of each announcement are missing** ("Found on the way", .3), the side panel has only what works so far, and the line "Posted" also gives the date.
+   - Compared with the mock from pictures of both, by day and by night. Different, apart from the two buttons: the side panel has only what works so far, and the line "Posted" also gives the date.
    - Not checked: the owner's look beside the mock, half a day of normal use, and the number on the owner's real account.
 2. **Waits for**: .4.
 3. **Files**: `src/pages/` (`Announcements`, `App`, `SidePanel`, texts, styles), `src/core/announcements.ts`, `src/core/schedule.ts`, `src/entrypoints/background.ts`, `wxt.config.ts` (its description), `tests/screens/`, `docs/agents/validation.md`, `README.md`, `README.zh-CN.md`.
@@ -206,7 +206,7 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 - .3: the page opens a second connection to the database for the announcements, because `entrypoints/app/main.tsx`, which hands out the first, is not named by .3.
 - .3: a unit on Ed that is moved back to "This semester" gets its announcements with the next read of Ed (page opened again, "Sync now" or the half-hour sync), not at once. That needs `entrypoints/background.ts`.
 - .3: a press on "Sync now" while Ed is being read joins that read, as with Moodle. What changed on Ed in those seconds comes with the next one.
-- .3: the closed and open letter of S-05 are not drawn. They need `src/pages/drawings.ts` and `src/pages/ink.tsx`, which neither .3 nor .5 names.
+- .3, .5: the closed and open letter of S-05 needed `src/pages/drawings.ts`, which neither task names. Added after .5 with the owner's yes (2026-12-27: "补上"), the drawings taken over from the mock.
 - .1: the version in `package.json` stays 0.5.0, and [current status](../progress/current-status.md) still says that no task is started: neither file is named by the task.
 
 ## To discuss later with the owner

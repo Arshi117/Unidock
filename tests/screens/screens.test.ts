@@ -673,6 +673,14 @@ describe.concurrent('Announcements', () => {
       'November 2025',
     ]);
     expect(lines[4]).toContain('No title');
+    // A closed letter for unread, an open one for read: only the closed one
+    // has colour.
+    expect(
+      await notices(page).evaluateAll((all) =>
+        all.map((one) => one.querySelectorAll('.icon .paint.letter').length),
+      ),
+    ).toEqual([1, 1, 0, 0, 0]);
+    expect(await page.locator('.notice > .icon > svg').count()).toBe(5);
     const text = await reader(page).innerText();
     expect(text).toContain('Ed, ABC1001 Coastal Biology');
     expect(text).toContain('Posted Today, Wed 14 Oct, 08:15. Unread');
