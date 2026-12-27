@@ -12,11 +12,13 @@ type Props = {
   overview: Overview | 'failed' | undefined;
   /** The last press ended because of a fault in Unidock. */
   fault: boolean;
+  /** The page names the units whose announcements could not be read. */
+  newsNamed: boolean;
   syncNow: () => void;
 };
 
 /** One line for each thing the student should know, above what is saved. */
-export function Banners({ overview, fault, syncNow }: Props) {
+export function Banners({ overview, fault, newsNamed, syncNow }: Props) {
   const { t, write, computer, online } = useLook();
   const [knowsZone, setKnowsZone] = useState(false);
   if (overview === 'failed')
@@ -74,7 +76,7 @@ export function Banners({ overview, fault, syncNow }: Props) {
           siteTrouble('Ed', ED_START, ed?.lastTry?.outcome, ed?.lastRead)
         )}
         {/* Trouble with all of Moodle has its own line already. */}
-        {overview?.newsFailed && lastTry?.outcome === 'done' && (
+        {overview?.newsFailed && !newsNamed && lastTry?.outcome === 'done' && (
           <Banner actions={again}>
             {t.newsFailed + since(overview.newsFailed.since)}
           </Banner>

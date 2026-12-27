@@ -502,7 +502,11 @@ export const NEWS_SCREENS = {
   newsSignInFirst: () => nothing(tried('signedOut')),
   /** The deadlines were read, the announcements on Moodle were not (S-05). */
   newsFailed: () => ({
-    ...news({ ...NONE, rows: NEWS })(),
+    ...news({
+      ...NONE,
+      rows: NEWS,
+      failed: [{ unit: 'ABC1003', path: '/course/view.php?id=3' }],
+    })(),
     newsFailed: { since: at('2026-10-14T07:30') },
   }),
 };

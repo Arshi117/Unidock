@@ -8,6 +8,7 @@ import {
   type Announcements as Saved,
   unitsOf,
 } from '../core/announcements';
+import type { PointInTime } from '../core/time';
 import type { Site } from '../core/units';
 import { Cleaned } from './Cleaned';
 import { Ink } from './ink';
@@ -21,6 +22,8 @@ const SHOWN = 25;
 
 type Props = {
   saved: Saved | undefined;
+  /** From when the saved ones are, of the units that could not be read. */
+  failedSince: PointInTime | undefined;
   filter: NewsFilter;
   /** The zone that says which day it is. */
   timeZone: string;
@@ -36,6 +39,7 @@ type Props = {
  */
 export function Announcements({
   saved,
+  failedSince,
   filter,
   timeZone,
   updating,
@@ -70,6 +74,7 @@ export function Announcements({
   const missing = (
     <Missing
       saved={saved}
+      failedSince={failedSince}
       loading={edLoading ? 'ed' : moodleLoading ? 'moodle' : undefined}
       updating={updating}
       syncNow={syncNow}
@@ -209,16 +214,18 @@ function Day({
 /** What is not in the list, and why, with the way to it. */
 function Missing({
   saved: { notRead, failed, elsewhere },
+  failedSince,
   loading,
   updating,
   syncNow,
 }: {
   saved: Saved;
+  failedSince: PointInTime | undefined;
   loading: Site | undefined;
   updating: boolean;
   syncNow: () => void;
 }) {
-  const { t, online } = useLook();
+  const { t, write, online } = useLook();
   return (
     <div role="status">
       {loading && (
@@ -238,6 +245,12 @@ function Missing({
                 <MoodleLink path={path}>{unit}</MoodleLink>
               </span>
             ))}
+            {failedSince !== undefined && (
+              <>
+                <br />
+                {fill(t.showingFrom, { time: write.since(failedSince) })}
+              </>
+            )}
           </span>
           <button
             type="button"

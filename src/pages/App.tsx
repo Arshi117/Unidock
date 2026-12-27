@@ -186,6 +186,9 @@ export function App({
         <Banners
           overview={overview}
           fault={faultAfter === lastTry}
+          newsNamed={
+            page === 'announcements' && (news?.saved?.failed.length ?? 0) > 0
+          }
           syncNow={syncNow}
         />
         {saved?.hidden ? (
@@ -209,6 +212,7 @@ export function App({
                     // Another choice starts at the top of its own list.
                     key={JSON.stringify(newsFilter)}
                     saved={news.saved}
+                    failedSince={saved.newsFailed?.since}
                     filter={newsFilter}
                     timeZone={moodleZone ?? timeZone}
                     updating={updating && online}

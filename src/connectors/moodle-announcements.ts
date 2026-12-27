@@ -158,13 +158,15 @@ export const readForumPage = (
       const line = $(row);
       const id = number(line.attr('data-discussionid'));
       const link = line.find('a[href*="/mod/forum/discuss.php"]').first();
+      // Moodle leaves it empty (4.5, seen 2026-12-27). Another one is not ours.
+      const itsForum = line.attr('data-forumid') || String(forum.id);
       const times = line
         .find('time[data-timestamp]')
         .toArray()
         .map((time) => $(time).attr('data-timestamp'));
       if (
         !id ||
-        number(line.attr('data-forumid')) !== forum.id ||
+        number(itsForum) !== forum.id ||
         link.length === 0 ||
         times.length === 0
       )

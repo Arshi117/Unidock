@@ -187,7 +187,7 @@ export function forumPage(
     .slice(pageNumber * POSTS_ON_A_PAGE, (pageNumber + 1) * POSTS_ON_A_PAGE)
     .map(
       (post) =>
-        `<tr class="discussion subscribed${post.unread ? ' hasunread' : ''}" data-region="discussion-list-item" data-discussionid="${post.id}" data-forumid="${id}"><td></td><th scope="row"><a href="https://learning.monash.edu/mod/forum/discuss.php?d=${post.id}" title="${post.title ?? `Note ${post.id}`}">Short…</a></th><td>Teacher Nobody</td><td>${time('created', post.created)}${time('modified', post.modified ?? post.created)}</td></tr>`,
+        `<tr class="discussion subscribed${post.unread ? ' hasunread' : ''}" data-region="discussion-list-item" data-discussionid="${post.id}" data-forumid=""><td></td><th scope="row"><a href="https://learning.monash.edu/mod/forum/discuss.php?d=${post.id}" title="${post.title ?? `Note ${post.id}`}">Short…</a></th><td>Teacher Nobody</td><td>${time('created', post.created)}${time('modified', post.modified ?? post.created)}</td></tr>`,
     );
   const pages = Math.ceil(posts.length / POSTS_ON_A_PAGE);
   const paging =

@@ -167,7 +167,7 @@ describe('the list of announcements', () => {
       html.replaceAll('data-discussionid', 'data-other'),
       html.replaceAll('data-timestamp', 'data-other'),
       html.replaceAll('discuss.php', 'other.php'),
-      html.replaceAll('data-forumid="51"', 'data-forumid="52"'),
+      html.replaceAll('data-forumid=""', 'data-forumid="52"'),
     ])
       expect(readForumPage(altered, FORUM, 0)).toEqual({
         ok: false,

@@ -842,16 +842,23 @@ describe.concurrent('Announcements', () => {
     ]);
   });
 
-  test('trouble with Moodle’s announcements has its own line, and the deadlines stay', async ({
+  test('trouble with Moodle’s announcements has one line, and the deadlines stay', async ({
     open,
   }) => {
     const page = await open('newsFailed');
-    expect(await page.locator('.banner').innerText()).toContain(
+    const banners = page.locator('.banner');
+    expect(await banners.count()).toBe(1);
+    const words = await banners.innerText();
+    expect(words).toContain('The announcements of 1 unit could not be read:');
+    expect(words).toContain('ABC1003');
+    expect(words).toContain('Showing data from 07:30.');
+    expect(await notices(page).count()).toBe(5);
+    // Where no unit is named, the line speaks of all of Moodle.
+    await page.getByRole('link', { name: 'Deadlines' }).click();
+    expect(await banners.innerText()).toContain(
       'Moodle announcements can’t be read right now. Showing data from 07:30.',
     );
     expect(await button(page, 'Try again').count()).toBe(1);
-    expect(await notices(page).count()).toBe(5);
-    await page.getByRole('link', { name: 'Deadlines' }).click();
     expect(await page.getByText('Weekly quiz 10').count()).toBeGreaterThan(0);
   });
 
