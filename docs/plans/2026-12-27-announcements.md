@@ -1,6 +1,6 @@
 # Development plan 2: announcements, and only this semester's units
 
-- State: approved by the owner 2026-12-27 ("批准计划", UD-15). All five are built.
+- State: approved by the owner 2026-12-27 ("批准计划", UD-15). All five are done; owner 2026-12-27: "UD-15 完成".
 - Goal: the owner reads all staff announcements of this semester's units from Ed and Moodle on one page, sees which are unread, and finished units no longer fill Deadlines.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-14 row 2, P-03, P-06, P-12, P-17, P-18, P-21), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-05, S-11, G-02 to G-05, G-09), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-08, D-10, D-13, D-17), the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), probe [E7](../architecture/prototype/2026-12-17-lms-access.md).
 - Follows [plan 1](2026-12-25-deadlines-first.md) and takes over two rows of its "Not in this plan": sorting units, and Ed with its announcements. It overturns nothing there.
@@ -25,11 +25,11 @@
 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
-| .1 | Sort units | P0 | finished units moved to Completed are gone from Deadlines and from the number on the icon | nothing | built, not yet tried by the owner |
-| .2 | Connect Ed | P0 | Ed stands beside Moodle with its state; Manage units shows which units are on Ed too | .1 | built, not yet tried by the owner |
-| .3 | Ed's announcements | P1 | a page with the staff announcements from Ed, to read in full | .2 | built, not yet tried by the owner |
-| .4 | Moodle's announcements | P1 | the same page holds those from Moodle too, by date | .3 | built, not yet tried by the owner |
-| .5 | The page as designed | P2 | filters, every state of the mock, and unread ones counted on the icon | .4 | built, not yet tried by the owner |
+| .1 | Sort units | P0 | finished units moved to Completed are gone from Deadlines and from the number on the icon | nothing | done; owner 2026-12-27: "UD-15 完成" |
+| .2 | Connect Ed | P0 | Ed stands beside Moodle with its state; Manage units shows which units are on Ed too | .1 | done; owner 2026-12-27: "UD-15 完成" |
+| .3 | Ed's announcements | P1 | a page with the staff announcements from Ed, to read in full | .2 | done; owner 2026-12-27: "UD-15 完成" |
+| .4 | Moodle's announcements | P1 | the same page holds those from Moodle too, by date | .3 | done; owner 2026-12-27: "UD-15 完成" |
+| .5 | The page as designed | P2 | filters, every state of the mock, and unread ones counted on the icon | .4 | done; owner 2026-12-27: "UD-15 完成" |
 
 **Why this order**: .1 first, because every later reader asks only for this semester's units, and Ed refuses requests that come too fast (E7). Then the riskiest, .2: if Unidock cannot get and keep Ed's sign-in, .3 and every later plan about Ed fall away. Moodle comes after Ed because that sign-in already works.
 
@@ -52,7 +52,7 @@
 
 ## .1 · Sort units
 
-1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
+1. **Status**: done 2026-12-27, signed off by the owner. What was tried by hand stands in the [progress record](../progress/2026-12-27-ud15-announcements.md); "Not checked" below is from before that try.
    - Checked with made-up data: all of 6 except the last sentence. Also: a unit moved during a sync, a move after the browser was closed (in the tests' stand-in database), and that a sync overwrites nothing of a completed unit.
    - Not checked: the loaded extension in a browser, and the owner's own units.
 2. **Waits for**: nothing.
@@ -71,7 +71,7 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## .2 · Connect Ed
 
-1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
+1. **Status**: done 2026-12-27, signed off by the owner. What was tried by hand stands in the [progress record](../progress/2026-12-27-ud15-announcements.md); "Not checked" below is from before that try.
    - Looked at first, on the owner's account with their yes, reading only: Ed answers 401 without a sign-in and with an altered one. Whether it also refuses the old sign-in after the student signs out was not tried, so Unidock deletes its copy as soon as Ed's page has none.
    - Seen there too: the semester stands in Ed's own fields and often in the code as well. Where the two disagree, the code agrees with Moodle, so it goes first. With this rule each of the owner's Ed courses that has a unit code matched exactly one Moodle course.
    - Checked with made-up data: all of 6 except the last sentence. Also the built extension in Edge and in Chrome, with both sites replaced by made-up ones on this computer: not connected, connected after a sign-in on Ed's page, another account and back, refused while Moodle goes on, signed out on Ed's page.
@@ -94,7 +94,7 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## .3 · Ed's announcements
 
-1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
+1. **Status**: done 2026-12-27, signed off by the owner. What was tried by hand stands in the [progress record](../progress/2026-12-27-ud15-announcements.md); "Not checked" below is from before that try.
    - Looked at first, on the owner's account with their yes, reading only: a thread's text is XML of Ed's own kind, its times carry their zone, and pictures and files lie on one host. Ed gives the list in parts of at most 100, so it is read part by part.
    - Checked with made-up data: all of 6 except the last sentence. Also the page by day and night, in both languages, narrow, by keyboard and without a network; and the built extension in Edge and in Chrome, with both sites replaced by made-up ones on this computer: first sync, a picture from Ed's host, one read on Ed is read here after the next sync, a list suddenly empty removes nothing. That one marked unread on Ed is unread again was checked in the tests only. One change came after the try in the two browsers and was checked in the tests only: a course Ed no longer lists is not asked for any more, and what was read of it stays.
    - Not checked: the loaded extension with the real Ed, so also not "the same announcements as on Ed"; and whether Ed really gives the later parts of a long list as its own program asks for them. If it does not, Unidock says that Ed can't be read and removes nothing.
@@ -113,7 +113,7 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## .4 · Moodle's announcements
 
-1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
+1. **Status**: done 2026-12-27, signed off by the owner. What was tried by hand stands in the [progress record](../progress/2026-12-27-ud15-announcements.md); "Not checked" below is from before that try.
    - **Decided by the owner on 2026-12-27** ("打开后再核对"): a forum is opened only when it is the one forum of its unit with the signs below and opening ticks nothing. It is read only when its page says that it is an announcement forum. Any other one is thrown away unread, nothing of it is saved, and it is never opened again. So "no request to any other forum" in 6 now allows one such opening of a wrongly recognised forum.
    - Checked with made-up data: all of 6 except the last sentence. Also a forum of another kind that has every sign (opened once, nothing kept), a sync the browser stops in the middle of the texts, a completed unit, another account, and the page with Moodle's pictures and files. The built extension was tried in Edge and in Chrome with a made-up Moodle on this computer: first sync, a picture that needs the sign-in, one opened on Moodle is read here after the next sync, and an altered page brings the line on top while the deadlines stay.
    - **Found by the owner's first try (2026-12-27)**: a unit's announcements "could not be read". Moodle leaves `data-forumid` empty in every row of the list; the reader wanted the forum's number there, which was known from Moodle's source only. So no forum with an announcement in it could be read. Now an empty one is accepted and another number still is not. With the owner's yes the corrected reader was run on that unit's real pages, reading only: the forum, its list and every text asked for (only of posts already read) are understood.
@@ -141,7 +141,7 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## .5 · The page as designed
 
-1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
+1. **Status**: done 2026-12-27, signed off by the owner. What was tried by hand stands in the [progress record](../progress/2026-12-27-ud15-announcements.md); "Not checked" below is from before that try.
    - Checked with made-up data: every state of 4 in the screen tests, by day and night, in both languages, by keyboard and with axe; the number with each site signed out, old, never opened or partly read. The built extension was tried in Edge and in Chrome with a made-up Moodle and Ed on this computer: "?" before Ed was opened, then unread plus due soon, one less after an announcement was opened on Moodle, and "?" again when Moodle's page was altered.
    - Compared with the mock from pictures of both, by day and by night. Different, apart from the two buttons: the side panel has only what works so far, and the line "Posted" also gives the date.
    - Not checked: the owner's look beside the mock, half a day of normal use, and the number on the owner's real account.
@@ -210,7 +210,7 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 - .3: a unit on Ed that is moved back to "This semester" gets its announcements with the next read of Ed (page opened again, "Sync now" or the half-hour sync), not at once. That needs `entrypoints/background.ts`.
 - .3: a press on "Sync now" while Ed is being read joins that read, as with Moodle. What changed on Ed in those seconds comes with the next one.
 - .3, .5: the closed and open letter of S-05 needed `src/pages/drawings.ts`, which neither task names. Added after .5 with the owner's yes (2026-12-27: "补上"), the drawings taken over from the mock.
-- .1: the version in `package.json` stays 0.5.0, and [current status](../progress/current-status.md) still says that no task is started: neither file is named by the task.
+- .1: the version in `package.json` stays 0.5.0, because no task names that file.
 
 ## To discuss later with the owner
 

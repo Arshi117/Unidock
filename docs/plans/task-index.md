@@ -18,4 +18,4 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 | UD-12 | Architecture v1 | `claude/ud-12-architecture` | 2026-12-24 | done |
 | UD-13 | Development plan 1: deadlines first | `claude/ud-13-deadlines-first-plan` | 2026-12-25 | done |
 | UD-14 | Build plan 1: deadlines first | `claude/ud-14-build-deadlines-first` | 2026-12-26 | done |
-| UD-15 | Plan 2: announcements and this semester's units | `claude/ud-15-announcements` | 2026-12-27 | in progress |
+| UD-15 | Plan 2: announcements and this semester's units | `claude/ud-15-announcements` | 2026-12-27 | done |

@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-27 (UD-15 planned)
+Updated: 2026-12-27 (UD-15 done)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -12,18 +12,19 @@ This records only the present, not history: at the end of a task, rewrite the af
 - Since UD-09 every product decision needs a record against the hard gates, and a finished document is never edited, only replaced by a new version; the check command enforces both. In force: [intent v4](../intent/2026-12-25-intent-v4.md) (R-01 to R-19, confirmed), [product v4](../product/2026-12-25-product-v4.md) (P-01 to P-24, H-01 to H-08) and [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md), both approved.
 - Unidock becomes a browser extension only, with no website and no server (owner, 2026-12-25, UD-12). [Architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-01 to D-18) is accepted. Two experiments support the form in Chrome: videos (E9) and background reading (E10).
 - Finished plan: [Development plan 1: deadlines first](../plans/2026-12-25-deadlines-first.md), approved 2026-12-25 (UD-13). Five tasks, one after another, built as UD-14. All five are built and passed by the owner: a sync reads the calendar and every unit's assignment and quiz lists, compares their dates, and sorts them into doubtful, coming, past, without a date and done. Unidock syncs every 30 minutes and on opening, goes on after an interruption, reads again what failed, and shows on its icon what is due in the next 7 days, or "?". The Deadlines page is as in the mock, by day and by night (version 0.5.0). `python3 scripts/check.py` also checks the code, the screens in Edge, the build and the permissions.
-- Active plan: [Development plan 2: announcements, and only this semester's units](../plans/2026-12-27-announcements.md), approved 2026-12-27 (UD-15). Five tasks on branch `claude/ud-15-announcements`; none is started.
+- Finished plan: [Development plan 2: announcements, and only this semester's units](../plans/2026-12-27-announcements.md), approved and built 2026-12-27 (UD-15). Units are sorted into "This semester" and "Completed"; Ed is connected; one page shows the staff announcements of Moodle and Ed, with filters; the icon adds unread ones to what is due. No plan is active.
 - Every screen is drawn in its states in the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), called final by the owner, in [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11), now with Unidock's own icon. The interface in Chinese is not drawn.
 
 ## Waiting on you
 
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed a done mark cannot be undone, on Moodle a read mark cannot. The "Mark read" button waits for it.
+- Work with a mark on Moodle can still stand under Overdue: how should Unidock read it, and how should its reading become more accurate? A proposal stands at the end of plan 2 ("To discuss later with the owner").
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
 
 ## Next steps
 
-1. Build plan 2, starting with UD-15.1, in a new session inside `.claude/worktrees/ud-15-announcements`.
+1. Settle graded work under Overdue, then write the next development plan (Today, Settings, signing in again by itself), in a new session.
 2. Rerun probe E6 (exam timetable) once exams are published.
 3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 
@@ -31,8 +32,8 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-15 Plan 2: announcements and this semester's units](2026-12-27-ud15-announcements.md)
 - [UD-14 Build plan 1: deadlines first](2026-12-27-ud14-build-deadlines-first.md)
 - [UD-13 Development plan 1: deadlines first](2026-12-25-ud13-deadlines-first-plan.md)
 - [UD-12 Architecture v1](2026-12-25-ud12-architecture.md)
 - [UD-11 Mocks of the remaining screens](2026-12-24-ud11-remaining-screen-mocks.md)
-- [UD-10 Today layouts](2026-12-23-ud10-today-layouts.md)
