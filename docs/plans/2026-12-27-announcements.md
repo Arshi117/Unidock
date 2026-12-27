@@ -113,7 +113,15 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## .4 · Moodle's announcements
 
-1. **Status**: not started.
+1. **Status**: looked at 2026-12-27, waiting for the owner's decision on one point. Nothing is built.
+   - Looked at on the owner's account with their yes, reading only, and compared with Moodle's public source (4.5). No forum was opened that was not surely the announcement forum. Texts were asked for only where the post was already read.
+   - **Can the announcement forum be told without opening another one?** Only in part. `/mod/forum/index.php?id={unit}` lists the forums and opens none. Its table "General forums" holds the announcement forum, and also every other forum of the unit's first section. So a forum in that table that stands in a later section is surely the announcement forum (or a "social" one). One in the first section, the usual place, is not sure. It has one more sign, that nobody can end the subscription to it, but a teacher can set that for any forum. Moodle's block "Latest announcements" names it surely, but few units show the block.
+   - The forum's own page says it for certain: its body has the class `forumtype-news`. That is known only after opening it.
+   - Every unit looked at that lists its forums had exactly one forum with both signs. Where it could be checked it was the announcement forum.
+   - A forum whose entry in the unit's contents has no `completionstate` is not tracked, so opening it ticks nothing. The announcement forums seen had none. One that has it may tick when viewed, so it stays closed.
+   - The list: rows `tr[data-discussionid]`, with the class `hasunread` when unread (from the source, not seen); times as Unix seconds in `data-timestamp`; pinned ones can stand first; long lists have more pages. Opening the list marks nothing read in a forum of this type (source).
+   - The text: `mod_forum_get_discussion_posts` gives HTML, `unread`, times and attachments. Pictures and links in it lead to Moodle or elsewhere.
+   - Some units say that their forums can't be seen by the student any more. They have no announcements to read, which is not a failure.
 2. **Waits for**: .3.
 3. **Files**: new `src/connectors/moodle-announcements.ts`, with tests. Changed: `src/connectors/gate.ts`, `src/connectors/moodle.ts`, `src/connectors/moodle.fixture.ts`, `src/core/announcements.ts`, `src/core/jobs.ts`, `src/store/announcements.ts`, `src/store/moodle.ts`, `src/sync/run.ts`, `src/pages/` (`Announcements`, `Banners`, `Cleaned`, texts), `wxt.config.ts`, `permissions.json`, `tests/screens/`.
 4. **Change**:
