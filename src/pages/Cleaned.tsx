@@ -39,6 +39,14 @@ const isFile = ({ origin, pathname }: URL) =>
   origin === ED_FILES ||
   (origin === MOODLE_ORIGIN && pathname.startsWith('/pluginfile.php/'));
 
+/**
+ * Mail and chat programs paste emoji as small pictures, with the emoji itself
+ * as the other text. That shows the same without the picture.
+ */
+const isEmoji = (words: string) =>
+  /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(words) &&
+  /^[\p{Extended_Pictographic}\p{Emoji_Component}\s]+$/u.test(words);
+
 const address = (written: string | null, base: string) => {
   try {
     return written ? new URL(written.trim(), base) : undefined;
@@ -79,7 +87,8 @@ function clean(html: string, { link, site, t, online }: Place) {
     if (from && isFile(from)) {
       picture.src = from.href;
       picture.alt = name;
-    } else if (from && /^https?:$/.test(from.protocol))
+    } else if (isEmoji(name)) picture.replaceWith(name);
+    else if (from && /^https?:$/.test(from.protocol))
       picture.replaceWith(line(name, from.href, from.host));
     else picture.replaceWith(line(name, link, opensOn));
   }

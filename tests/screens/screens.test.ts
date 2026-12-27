@@ -764,6 +764,13 @@ describe.concurrent('Announcements', () => {
     await text.getByText('Rooms.pdf').waitFor();
     expect(await text.innerText()).toContain('Rooms.pdf Opens on Moodle');
     expect(await text.innerText()).toContain('No file learning.monash.edu');
+    // An emoji pasted as a picture is shown as the emoji, in its own line.
+    expect(await text.locator('h3').innerText()).toBe('💬 Ask us');
+    expect(
+      (await text.locator('li').allInnerTexts()).map((one) =>
+        one.replace('(opens in a new tab)', '').trim(),
+      ),
+    ).toEqual(['🏫 Room 5', '👩🏽‍💻 Online', 'Plan 1 Opens on Moodle']);
     expect(await text.locator('img').count()).toBe(1);
     expect(await text.locator('img').getAttribute('alt')).toBe('The way there');
     // The test's own network refuses it: nothing leaves this computer.

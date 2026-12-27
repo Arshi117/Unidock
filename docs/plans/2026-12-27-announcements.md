@@ -197,6 +197,7 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 - .4, .5: the screen tests have one test for each look of a state. With all four in one, one ran out of time while another project's tests used the computer.
 - .4: a unit whose announcement forum is not sure, or is ticked when viewed, stands on the page as "Only on Moodle" with a link.
 - .4: one failure showed two lines on Announcements, S-05's for all of Moodle and G-09's with the units. Now that page has only the one that names the units, with the time of what is shown; the other pages keep S-05's.
+- .4: found by the owner's try: emoji that a teacher pastes come as pictures without a usable address, and each one became a line "Opens on Moodle". A picture that cannot be shown and whose other text is only emoji is now that emoji. Other pictures keep their line (P-14, D-13).
 - .4: replies in the announcement forum are not read. A line says that there is something that cannot be shown.
 - .1: Overdue work on a Moodle page without a unit code cannot be moved away, as P-03 says. Only units stand on Manage units.
 - .1: when every unit left in "This semester" disappears from Moodle at once, a sync says for one day that Moodle can't be read, then believes it (P-21). This can happen when the last such unit is dropped and there is no Moodle page without a unit code.

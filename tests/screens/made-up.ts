@@ -428,7 +428,9 @@ const NEWS: AnnouncementRow[] = [
     id: 'moodle:2',
     site: 'moodle',
     html: `<p>Room 5, not 4.</p><p><img src="${MOODLE_FILE}" alt="The way there"></p>
-<p><img src="https://learning.monash.edu/mod/quiz/view.php?id=1" alt="No file"></p><object type="file" title="Rooms.pdf"></object>`,
+<p><img src="https://learning.monash.edu/mod/quiz/view.php?id=1" alt="No file"></p><object type="file" title="Rooms.pdf"></object>
+<h3><img src="data:image/png;base64,AAAA" alt="💬"> Ask us</h3><ul><li><img alt="🏫"> Room 5</li>
+<li><img src="https://pictures.example.com/1.png" alt="👩🏽‍💻 "> Online</li><li><img src="data:image/png;base64,AAAA" alt="Plan 1"></li></ul>`,
     link: 'https://learning.monash.edu/mod/forum/discuss.php?d=2',
   }),
   row(3, 3, '2026-10-12T09:00', 'Guest lecture on Thursday', { read: true }),
