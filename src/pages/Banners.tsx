@@ -1,7 +1,9 @@
 import { type ReactNode, useState } from 'react';
 import type { UnreadUnit } from '../core/deadlines';
+import type { SyncOutcome } from '../core/reading';
+import type { PointInTime } from '../core/time';
 import type { Overview } from '../store/moodle';
-import { MOODLE_START } from '../university/monash';
+import { ED_START, MOODLE_START } from '../university/monash';
 import { useLook } from './look';
 import { MoodleLink } from './parts';
 import { fill } from './texts';
@@ -24,10 +26,11 @@ export function Banners({ overview, fault, syncNow }: Props) {
       </div>
     );
 
-  const { lastRead, lastTry, hidden, unread = [] } = overview ?? {};
-  const from = lastRead
-    ? ` ${fill(t.showingFrom, { time: write.since(lastRead.at) })}`
-    : '';
+  const { lastRead, lastTry, hidden, ed, unread = [] } = overview ?? {};
+  const since = (at: PointInTime | undefined) =>
+    at === undefined
+      ? ''
+      : ` ${fill(t.showingFrom, { time: write.since(at) })}`;
   const again = (
     <button type="button" className="button" onClick={syncNow}>
       {t.tryAgain}
@@ -48,31 +51,67 @@ export function Banners({ overview, fault, syncNow }: Props) {
         </Banner>
       );
     if (hidden) return null;
-    if (fault) return <Banner actions={again}>{t.interrupted + from}</Banner>;
-    switch (lastTry?.outcome) {
+    if (fault)
+      return (
+        <Banner actions={again}>{t.interrupted + since(lastRead?.at)}</Banner>
+      );
+    return (
+      <>
+        {/* Before the first read the page itself asks for Moodle's sign-in. */}
+        {(lastRead || lastTry?.outcome !== 'signedOut') &&
+          siteTrouble('Moodle', MOODLE_START, lastTry?.outcome, lastRead?.at)}
+        {ed?.lastTry?.outcome === 'signedOut' && ed.lastRead === undefined ? (
+          <Banner
+            actions={
+              <MoodleLink path={ED_START} className="button">
+                {fill(t.openSite, { site: 'Ed' })}
+              </MoodleLink>
+            }
+          >
+            {t.connectEd}
+          </Banner>
+        ) : (
+          siteTrouble('Ed', ED_START, ed?.lastTry?.outcome, ed?.lastRead)
+        )}
+      </>
+    );
+  };
+
+  /** Each site has its own line, and the other one goes on (G-02, G-03). */
+  const siteTrouble = (
+    site: string,
+    start: string,
+    outcome: SyncOutcome | undefined,
+    readAt: PointInTime | undefined,
+  ) => {
+    const from = since(readAt);
+    switch (outcome) {
       case undefined:
       case 'done':
         return null;
       case 'signedOut':
-        // Before the first read the page itself asks for it.
-        return lastRead ? (
+        return (
           <Banner
             actions={
               <>
-                <MoodleLink path={MOODLE_START} className="button">
-                  {t.openSignIn}
+                <MoodleLink path={start} className="button">
+                  {fill(t.openSignIn, { site })}
                 </MoodleLink>
                 {again}
               </>
             }
           >
-            {t.signedOut + from}
+            {fill(t.signedOut, { site }) + from}
           </Banner>
-        ) : null;
+        );
       case 'tooMany':
-        return <Banner>{t.tooMany + from}</Banner>;
+        return <Banner>{fill(t.tooMany, { site }) + from}</Banner>;
       default:
-        return <Banner actions={again}>{t.cannotReadNow + from}</Banner>;
+        return (
+          <Banner actions={again}>
+            {fill(t.cannotReadNow, { site }) + from}
+          </Banner>
+        );
     }
   };
 

@@ -1,5 +1,8 @@
+import type { ReactNode } from 'react';
+import type { SyncOutcome } from '../core/reading';
+import type { PointInTime } from '../core/time';
 import type { Overview } from '../store/moodle';
-import { MOODLE_START } from '../university/monash';
+import { ED_START, MOODLE_START } from '../university/monash';
 import { Ink } from './ink';
 import { useLook } from './look';
 import { closeCard, Glass, MoodleLink, WithCard } from './parts';
@@ -37,6 +40,7 @@ export function SidePanel({ page, overview, updating, syncNow }: Props) {
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms */}
         <div role="group" aria-label={t.sources}>
           <Moodle overview={overview} />
+          <Ed overview={overview} />
         </div>
         <div className="sync">
           <button
@@ -65,49 +69,92 @@ export function SidePanel({ page, overview, updating, syncNow }: Props) {
   );
 }
 
-function Moodle({ overview }: { overview: Overview | undefined }) {
+type SourceProps = {
+  name: 'Moodle' | 'Ed';
+  start: string;
+  outcome: SyncOutcome | undefined;
+  readAt: PointInTime | undefined;
+  /** Nothing was ever read, because the student has not opened it yet. */
+  unconnected?: boolean;
+  /** What else there is to know about the last read. */
+  children?: ReactNode;
+};
+
+function Source({
+  name,
+  start,
+  outcome,
+  readAt,
+  unconnected = false,
+  children,
+}: SourceProps) {
   const { t, write } = useLook();
-  const outcome = overview?.lastTry?.outcome;
   const signedOut = outcome === 'signedOut';
   const state = !outcome
     ? t.notReadYet
-    : signedOut
-      ? t.signedOutState
-      : outcome === 'otherAccount'
-        ? t.otherAccountState
-        : outcome === 'done' || outcome === 'offline'
-          ? t.signedIn
-          : t.cannotRead;
+    : unconnected
+      ? t.notConnected
+      : signedOut
+        ? t.signedOutState
+        : outcome === 'otherAccount'
+          ? t.otherAccountState
+          : outcome === 'done' || outcome === 'offline'
+            ? t.signedIn
+            : t.cannotRead;
   const good = state === t.signedIn;
-  const read = overview?.hidden ? undefined : overview?.lastRead;
   return (
     <WithCard
-      label="Moodle"
-      className="source"
+      label={name}
+      className={`source ${name.toLowerCase()}`}
       button={
         <>
           <i
             className={good ? 'good' : outcome ? 'bad' : ''}
             aria-hidden="true"
           >
-            M
+            {name[0]}
           </i>
-          Moodle
-          {signedOut && <b>{t.signIn}</b>}
+          {name}
+          {signedOut && <b>{unconnected ? t.connect : t.signIn}</b>}
         </>
       }
-      buttonProps={{ title: `Moodle: ${state}` }}
+      buttonProps={{ title: `${name}: ${state}` }}
     >
-      <h3>Moodle</h3>
+      <h3>{name}</h3>
       <p className="when">
         {state}
-        {read && (
+        {readAt !== undefined && (
           <>
             <br />
-            {fill(t.updated, { time: write.since(read.at) })}
+            {fill(t.updated, { time: write.since(readAt) })}
           </>
         )}
       </p>
+      {children}
+      <div className="actions">
+        <MoodleLink path={start} className="button">
+          {fill(signedOut && !unconnected ? t.openSignIn : t.openSite, {
+            site: name,
+          })}
+        </MoodleLink>
+        <button type="button" className="button" onClick={closeCard}>
+          {t.close}
+        </button>
+      </div>
+    </WithCard>
+  );
+}
+
+function Moodle({ overview }: { overview: Overview | undefined }) {
+  const { t, write } = useLook();
+  const read = overview?.hidden ? undefined : overview?.lastRead;
+  return (
+    <Source
+      name="Moodle"
+      start={MOODLE_START}
+      outcome={overview?.lastTry?.outcome}
+      readAt={read?.at}
+    >
       {read && (
         <p>
           {fill(t.calendarRead, {
@@ -116,14 +163,26 @@ function Moodle({ overview }: { overview: Overview | undefined }) {
           })}
         </p>
       )}
-      <div className="actions">
-        <MoodleLink path={MOODLE_START} className="button">
-          {signedOut ? t.openSignIn : t.openMoodle}
-        </MoodleLink>
-        <button type="button" className="button" onClick={closeCard}>
-          {t.close}
-        </button>
-      </div>
-    </WithCard>
+    </Source>
+  );
+}
+
+function Ed({ overview }: { overview: Overview | undefined }) {
+  const { t } = useLook();
+  const { lastTry, lastRead } = overview?.ed ?? {};
+  const unconnected =
+    lastTry?.outcome === 'signedOut' &&
+    lastRead === undefined &&
+    !overview?.hidden;
+  return (
+    <Source
+      name="Ed"
+      start={ED_START}
+      outcome={lastTry?.outcome}
+      readAt={lastRead}
+      unconnected={unconnected}
+    >
+      {unconnected && <p>{t.connectEd}</p>}
+    </Source>
   );
 }

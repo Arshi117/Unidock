@@ -1,5 +1,28 @@
 import type { Group, UnitKey } from './units';
 
+/**
+ * What the small script on Ed's site tells the background program: the sign-in
+ * that Ed's page keeps, or null when there is none (D-06).
+ */
+export type EdSignIn = Readonly<{ type: 'edSignIn'; token: string | null }>;
+
+/** Three parts of letters, digits, - and _, so it fits in one header. */
+export const isEdToken = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length <= 4096 &&
+  /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value);
+
+/** A message from that script, or undefined when it is anything else. */
+export function readEdSignIn(message: unknown): EdSignIn | undefined {
+  if (typeof message !== 'object' || message === null) return undefined;
+  if (!('type' in message) || message.type !== 'edSignIn') return undefined;
+  if (!('token' in message)) return undefined;
+  const { token } = message;
+  return token === null || isEdToken(token)
+    ? { type: 'edSignIn', token }
+    : undefined;
+}
+
 /** Everything a page can ask the background program to do (D-17). */
 export type Command =
   /** The student pressed "Sync now". */
@@ -14,7 +37,7 @@ export type Command =
     };
 
 const isUnitKey = (value: unknown): value is UnitKey =>
-  typeof value === 'string' && /^moodle:[1-9]\d*$/.test(value);
+  typeof value === 'string' && /^(moodle|ed):[1-9]\d*$/.test(value);
 const isGroup = (value: unknown): value is Group =>
   value === 'semester' || value === 'completed';
 

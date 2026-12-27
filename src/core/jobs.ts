@@ -77,6 +77,9 @@ export function covered(months: readonly Month[]) {
   };
 }
 
+/** A list that stays empty for this long is believed (P-21). */
+export const BELIEVE_EMPTY = DAY;
+
 export const inCalendar = (date: FoundDate) =>
   date.source === 'calendar' && date.kind !== 'suggested';
 

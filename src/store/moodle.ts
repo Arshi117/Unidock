@@ -14,6 +14,7 @@ import {
   unreadUnits,
 } from '../core/deadlines';
 import {
+  BELIEVE_EMPTY,
   type Before,
   type Gathered,
   inCalendar,
@@ -28,24 +29,28 @@ import {
   byUnit,
   type Group,
   isWaiting,
+  joinMoves,
   type Moves,
+  type Site,
   type SortedUnit,
   sortedUnits,
   thisSemester,
   toSave,
   withoutCompleted,
 } from '../core/units';
-import type { Database, SiteState } from './database';
-
-const UNKNOWN: SiteState = { site: 'moodle', otherAccount: false };
-
-const siteState = async (database: Database): Promise<SiteState> =>
-  (await database.sites.get('moodle')) ?? UNKNOWN;
+import {
+  type Database,
+  defined,
+  edState,
+  isSomebodyElse,
+  type SiteState,
+  siteState,
+} from './database';
 
 /**
  * Compares the account that is signed in with the one the data belongs to, and
  * hides or shows what is saved accordingly (P-17, invariant 7). True when the
- * data may be used for this account; an empty database suits anyone.
+ * data may be used for this account.
  */
 export function checkAccount(
   database: Database,
@@ -53,14 +58,14 @@ export function checkAccount(
 ): Promise<boolean> {
   return database.transaction('rw', database.sites, async () => {
     const state = await siteState(database);
-    const same = state.accountId === undefined || state.accountId === accountId;
-    await database.sites.put({ ...state, otherAccount: !same });
-    return same;
+    const other = isSomebodyElse(state, accountId, await edState(database));
+    await database.sites.put({
+      ...state,
+      otherAccount: other && state.accountId !== undefined,
+    });
+    return !other;
   });
 }
-
-/** A list that stays empty for this long is believed. */
-const BELIEVE_EMPTY = 24 * 60 * 60 * 1000;
 
 export type CompleteRead = Gathered &
   Readonly<{ accountId: number; timeZone?: string }>;
@@ -75,19 +80,27 @@ export function saveRead(
   database: Database,
   { accountId, timeZone, read, ...found }: CompleteRead,
 ): Promise<SyncOutcome> {
-  const { sites, jobs, moves } = database;
+  const { sites, jobs, moves, courses } = database;
   return database.transaction(
     'rw',
-    [database.units, database.items, database.dates, sites, jobs, moves],
+    [
+      database.units,
+      database.items,
+      database.dates,
+      sites,
+      jobs,
+      moves,
+      courses,
+    ],
     async (): Promise<SyncOutcome> => {
       const state = await siteState(database);
       await jobs.clear();
-      if (state.accountId !== undefined && state.accountId !== accountId) {
+      if (isSomebodyElse(state, accountId, await edState(database))) {
         await sites.put(
           defined({
             ...state,
             ...NOT_RUNNING,
-            otherAccount: true,
+            otherAccount: state.accountId !== undefined,
             lastTry: { at: read.at, outcome: 'otherAccount' as const },
           }),
         );
@@ -152,15 +165,6 @@ export function saveRead(
       return outcome;
     },
   );
-}
-
-/** Leaves out what is undefined, which the types keep apart from missing. */
-function defined<T extends object>(
-  record: T,
-): { [K in keyof T]: Exclude<T[K], undefined> } {
-  return Object.fromEntries(
-    Object.entries(record).filter(([, value]) => value !== undefined),
-  ) as { [K in keyof T]: Exclude<T[K], undefined> };
 }
 
 /**
@@ -240,7 +244,8 @@ export function beginOrGoOn(
       if (state.running !== undefined && isRunning(state, now))
         return state.running;
       await database.jobs.clear();
-      await database.sites.put({ ...state, running: now });
+      const begun: SiteState = { ...state, running: now };
+      await database.sites.put(begun);
       return now;
     },
   );
@@ -276,9 +281,15 @@ export async function readSyncState(database: Database): Promise<SyncState> {
   return { ...state, waiting };
 }
 
-/** What the student sorted (P-18). */
-export const readMoves = async (database: Database): Promise<Moves> =>
-  byUnit(await database.moves.toArray());
+/** What the student sorted (P-18), one group for a unit on both sites. */
+export async function readMoves(database: Database): Promise<Moves> {
+  const [moves, units, courses] = await Promise.all([
+    database.moves.toArray(),
+    database.units.toArray(),
+    database.courses.toArray(),
+  ]);
+  return joinMoves(byUnit(moves), units, courses);
+}
 
 async function allRecords(database: Database): Promise<{
   units: SavedUnit[];
@@ -330,6 +341,13 @@ async function allSaved(
   );
 }
 
+/** How Ed stands beside Moodle: its own last try and last read (G-03). */
+export type EdOverview = Readonly<{
+  lastTry?: SyncState['lastTry'];
+  /** Missing before the first read, and while the data is hidden. */
+  lastRead?: PointInTime;
+}>;
+
 /** What the pages show. */
 export type Overview = SyncState &
   Readonly<{
@@ -337,6 +355,9 @@ export type Overview = SyncState &
     lists?: DeadlineLists;
     /** Another account is signed in, so nothing saved is shown, on purpose. */
     hidden: boolean;
+    /** Where that account is signed in. */
+    hiddenBy?: Site;
+    ed: EdOverview;
     /** The zone of the Moodle account, when it is known. */
     timeZone?: string;
     /** What the last sync could not read, by unit (G-09). */
@@ -348,11 +369,20 @@ export type Overview = SyncState &
 export async function readOverview(database: Database): Promise<Overview> {
   const { otherAccount, lastTry, lastRead, timeZone, running } =
     await siteState(database);
-  const state = defined({ lastTry, running });
-  if (otherAccount || !lastRead)
-    return { ...state, hidden: otherAccount, unread: [] };
+  const onEd = await edState(database);
+  const hiddenBy = otherAccount
+    ? 'moodle'
+    : onEd.otherAccount
+      ? 'ed'
+      : undefined;
+  const ed = defined({
+    lastTry: onEd.lastTry,
+    lastRead: hiddenBy ? undefined : onEd.lastRead,
+  });
+  const state = { ...defined({ lastTry, running }), ed };
+  if (hiddenBy) return { ...state, hidden: true, hiddenBy, unread: [] };
   const saved = await allSaved(database, { lastRead, timeZone });
-  if (!saved) return { ...state, hidden: false, unread: [] };
+  if (!lastRead || !saved) return { ...state, hidden: false, unread: [] };
   return {
     ...state,
     hidden: false,
@@ -363,6 +393,7 @@ export async function readOverview(database: Database): Promise<Overview> {
     units: sortedUnits(
       await database.units.toArray(),
       await readMoves(database),
+      await database.courses.toArray(),
     ),
   };
 }
@@ -382,6 +413,7 @@ export function watchOverview(
         database.dates,
         database.sites,
         database.moves,
+        database.courses,
       ],
       () => readOverview(database),
     ),

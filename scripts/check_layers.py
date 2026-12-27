@@ -9,6 +9,8 @@ uses one it may not, when a folder is not in the table below, when `core` or
 `university` uses a package, and when anything but an entry file uses WXT
 (D-03). Test files may use any package. Also fails when any file but the gate
 makes requests (invariant 5); the background program hands `fetch` to the gate.
+The sign-in to Ed has two places (D-06): only the script on Ed's site reads what
+a web page stored, and only the background program uses the extension's storage.
 
 What it cannot see: an import whose path is put together while running. Such
 an import is refused.
@@ -38,6 +40,11 @@ NO_PACKAGES = {"core", "university"}
 
 REQUEST = re.compile(r"\b(fetch|XMLHttpRequest|WebSocket|WebTransport|EventSource|sendBeacon|importScripts)\b")
 MAY_REQUEST = {"connectors/gate.ts", "entrypoints/background.ts"}
+
+STORAGE = {
+    "entrypoints/ed.content.ts": re.compile(r"\b(localStorage|sessionStorage)\b"),
+    "entrypoints/background.ts": re.compile(r"\bstorage\s*\.\s*(local|session|sync|managed)\b|\{[^}]*\bstorage\b[^}]*\}\s*=\s*(browser|chrome)\b"),
+}
 
 COMMENT = re.compile(r"/\*.*?\*/|(?<![:'\"])//[^\n]*", re.DOTALL)
 IMPORT = re.compile(
@@ -73,6 +80,9 @@ def problems(name, text):
         found.append(f"src/{name}: an import whose path cannot be read here")
     if not test and name not in MAY_REQUEST and REQUEST.search(text):
         found.append(f"src/{name}: only the gate makes requests, uses {REQUEST.search(text).group(1)}")
+    for owner, use in STORAGE.items():
+        if not test and name != owner and use.search(text):
+            found.append(f"src/{name}: only {owner} may use {use.search(text).group(0)}")
     for match in IMPORT.finditer(text):
         path = next(group for group in match.groups() if group)
         target = target_folder(name, path)

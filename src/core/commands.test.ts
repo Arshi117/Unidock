@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { readCommand } from './commands';
+import { readCommand, readEdSignIn } from './commands';
 
 test('only the listed commands are understood', () => {
   expect(readCommand({ type: 'syncNow', more: 1 })).toEqual({
@@ -10,10 +10,33 @@ test('only the listed commands are understood', () => {
     expect(readCommand(other)).toBeUndefined();
 });
 
+test('Ed’s script can say one thing: the sign-in, or that there is none', () => {
+  const token = 'made-up.sign-in.nobody';
+  const message = { type: 'edSignIn', token };
+  expect(readEdSignIn({ ...message, more: 1 })).toEqual(message);
+  expect(readEdSignIn({ type: 'edSignIn', token: null })).toEqual({
+    type: 'edSignIn',
+    token: null,
+  });
+  for (const wrong of [
+    undefined,
+    token,
+    { type: 'edSignIn' },
+    { type: 'syncNow', token },
+    ...['', 'one', 'a.b', 'a.b.c\r\nX: y', `a.b.${'c'.repeat(5000)}`, 5].map(
+      (other) => ({ type: 'edSignIn', token: other }),
+    ),
+  ])
+    expect(readEdSignIn(wrong)).toBeUndefined();
+  // And no page can say it.
+  expect(readCommand(message)).toBeUndefined();
+});
+
 test('a unit is moved only by its key and to one of the two groups', () => {
   const move = { type: 'moveUnit', unit: 'moodle:101', to: 'completed' };
   expect(readCommand({ ...move, more: 1 })).toEqual(move);
   expect(readCommand({ ...move, to: 'semester' })).toBeDefined();
+  expect(readCommand({ ...move, unit: 'ed:9001' })).toBeDefined();
   for (const wrong of [
     { to: 'hidden' },
     { to: undefined },

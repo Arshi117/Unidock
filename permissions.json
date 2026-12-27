@@ -2,12 +2,16 @@
   "extension_id": "obpedamgmfpikjjkbhgcjmdfllihnpfa",
   "permissions": {
     "unlimitedStorage": "saved data is exempt from the browser's quota and clean-up (D-05)",
-    "alarms": "syncs every 30 minutes while the browser is open, and goes on with a sync that the browser interrupted (D-08)"
+    "alarms": "syncs every 30 minutes while the browser is open, and goes on with a sync that the browser interrupted (D-08)",
+    "storage": "keeps the sign-in to Ed where only the extension itself can read it, closed to the script on Ed's site (D-06)"
   },
   "host_permissions": {
-    "https://learning.monash.edu/*": "the gate reads who is signed in, the units, the calendar and each unit's contents, assignment list and quiz list on Monash's Moodle (D-06)"
+    "https://learning.monash.edu/*": "the gate reads who is signed in, the units, the calendar and each unit's contents, assignment list and quiz list on Monash's Moodle (D-06)",
+    "https://edstem.org/*": "the gate reads the account and its courses on Ed (D-06)"
   },
   "optional_permissions": {},
   "optional_host_permissions": {},
-  "content_scripts": {}
+  "content_scripts": {
+    "https://edstem.org/*": "a small script copies the sign-in that Ed's page keeps in this browser, and reads nothing else (D-06)"
+  }
 }

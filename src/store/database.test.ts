@@ -31,6 +31,7 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
 
   const now = await openDatabase();
   expect(now.tables.map((table) => table.name).sort()).toEqual([
+    'courses',
     'dates',
     'items',
     'jobs',
@@ -119,5 +120,6 @@ test('data of version 0.5.0 is kept whole, and every unit is in this semester', 
   expect(lists?.dated.map((row) => row.name)).toEqual(['Essay']);
   expect(units?.semester.map((unit) => unit.code)).toEqual(['ABC1234']);
   expect(units?.completed).toEqual([]);
+  expect(await now.courses.count()).toBe(0);
   now.close();
 });

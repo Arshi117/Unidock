@@ -1,4 +1,5 @@
-import { MOODLE_ORIGIN } from '../university/monash';
+import { isEdToken } from '../core/commands';
+import { ED_ORIGIN, MOODLE_ORIGIN } from '../university/monash';
 
 /**
  * The one place that makes requests (D-06; invariants 1 and 5). It knows every
@@ -35,18 +36,44 @@ export type MoodleRequest =
       readonly sesskey: string;
     };
 
+/** What may be asked of Ed: the account with its courses. */
+const ED_CALLS = { account: '/api/user' } as const;
+
+export type EdRequest = Readonly<{
+  ed: keyof typeof ED_CALLS;
+  /** The student's sign-in. It goes to Ed only, and into no message. */
+  token: string;
+}>;
+
 export type Answer =
   | { readonly kind: 'text'; readonly status: number; readonly text: string }
   /** The site sent us elsewhere. The gate does not follow. */
   | { readonly kind: 'redirect' }
   | { readonly kind: 'none' };
 
-export type Gate = (request: MoodleRequest) => Promise<Answer>;
+export type Gate<Request = MoodleRequest> = (
+  request: Request,
+) => Promise<Answer>;
 
 /** A request without an answer ends after this time (D-08). */
 const TIMEOUT = 25_000;
+/** Ed gets one request at a time, with this pause in between (D-08). */
+const ED_PAUSE = 500;
 
-function build(request: MoodleRequest): [URL, RequestInit] {
+function build(request: MoodleRequest | EdRequest): [URL, RequestInit] {
+  if ('ed' in request) {
+    if (!Object.hasOwn(ED_CALLS, request.ed)) throw refused(request.ed);
+    if (!isEdToken(request.token)) throw refused('a sign-in of another form');
+    return [
+      new URL(ED_CALLS[request.ed], ED_ORIGIN),
+      {
+        method: 'GET',
+        headers: { 'X-Token': request.token },
+        // The sign-in is in the header. Cookies would only say more.
+        credentials: 'omit',
+      },
+    ];
+  }
   if ('page' in request) {
     if (!Object.hasOwn(PAGES, request.page)) throw refused(request.page);
     return [new URL(PAGES[request.page], MOODLE_ORIGIN), { method: 'GET' }];
@@ -81,14 +108,18 @@ const refused = (what: string) =>
  * `stillHere` makes one small call to the browser before each request. Without
  * it the browser stops the background program after 30 seconds (D-08).
  */
-export function createGate(send: typeof fetch, stillHere: () => void): Gate {
-  return async (request) => {
-    const [url, init] = build(request);
+export function createGate(
+  send: typeof fetch,
+  stillHere: () => void,
+  wait = (time: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, time)),
+): Gate<MoodleRequest | EdRequest> {
+  const ask = async (url: URL, init: RequestInit): Promise<Answer> => {
     stillHere();
     try {
       const response = await send(url, {
-        ...init,
         credentials: 'include',
+        ...init,
         cache: 'no-store',
         // Following would be a request that is not on the list. Signed out,
         // Moodle sends the browser on to Monash's sign-in page (B4).
@@ -101,5 +132,13 @@ export function createGate(send: typeof fetch, stillHere: () => void): Gate {
     } catch {
       return { kind: 'none' };
     }
+  };
+  let edIsFree: Promise<void> = Promise.resolve();
+  return async (request) => {
+    const [url, init] = build(request);
+    if (!('ed' in request)) return ask(url, init);
+    const answer = edIsFree.then(() => ask(url, init));
+    edIsFree = answer.then(() => wait(ED_PAUSE));
+    return answer;
   };
 }

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { createGate, type MoodleRequest } from './gate';
+import { TOKEN } from './ed.fixture';
+import { createGate, type EdRequest, type MoodleRequest } from './gate';
 
 function recording(response: () => Response | Promise<Response>) {
   const sent: { url: string; init: RequestInit }[] = [];
@@ -87,6 +88,71 @@ test.each([
     expect(sent).toEqual([]);
   },
 );
+
+test('Ed gets the sign-in in a header, no cookies, and nothing in the address', async () => {
+  const { gate, sent } = recording(() => new Response('{}'));
+  await gate({ ed: 'account', token: TOKEN });
+  expect(sent[0]?.url).toBe('https://edstem.org/api/user');
+  expect(sent[0]?.init).toMatchObject({
+    method: 'GET',
+    headers: { 'X-Token': TOKEN },
+    credentials: 'omit',
+    redirect: 'manual',
+  });
+  expect(sent[0]?.init.body).toBeUndefined();
+});
+
+test.each([
+  { ed: 'renew_token', token: TOKEN },
+  { ed: '/api/courses/1/threads', token: TOKEN },
+  { ed: 'toString', token: TOKEN },
+  { ed: 'account', token: 'two\r\nlines' },
+  { ed: 'account', token: '' },
+])('any other request to Ed is refused and never sent: %o', async (request) => {
+  const { gate, sent, history } = recording(() => new Response(''));
+  const refused = gate(request as unknown as EdRequest);
+  await expect(refused).rejects.toThrow('does not know');
+  await expect(refused).rejects.not.toThrow(TOKEN);
+  expect([sent, history]).toEqual([[], []]);
+});
+
+test('Ed gets one request at a time with a pause between, and Moodle does not wait', async () => {
+  const history: string[] = [];
+  let under = 0;
+  const gate = createGate(
+    async (url) => {
+      const site = new URL(String(url)).host;
+      history.push(site);
+      if (site !== 'edstem.org') return new Response('');
+      under += 1;
+      expect(under).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      under -= 1;
+      if (history.filter((one) => one === site).length === 1)
+        throw new TypeError('offline');
+      return new Response('{}');
+    },
+    () => {},
+    async (time) => void history.push(`pause ${time}`),
+  );
+  const ask = () => gate({ ed: 'account', token: TOKEN });
+  const answers = [ask(), ask(), gate({ page: 'dashboard' })];
+  expect(await Promise.all(answers)).toMatchObject([
+    { kind: 'none' },
+    { kind: 'text' },
+    { kind: 'text' },
+  ]);
+  await ask();
+  const ed = history.filter((one) => one !== 'learning.monash.edu');
+  expect(ed.slice(0, 5)).toEqual([
+    'edstem.org',
+    'pause 500',
+    'edstem.org',
+    'pause 500',
+    'edstem.org',
+  ]);
+  expect(history.indexOf('learning.monash.edu')).toBeLessThan(3);
+});
 
 test('no answer from the site is told apart from an answer', async () => {
   const { gate } = recording(() => Promise.reject(new TypeError('offline')));

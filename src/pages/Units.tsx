@@ -102,9 +102,16 @@ export function Units({ units, send, title }: Props) {
 
 function Name({ unit, dated }: { unit: SortedUnit; dated: boolean }) {
   const { t, write } = useLook();
+  const where =
+    unit.on.length > 1
+      ? t.onBoth
+      : unit.on.includes('ed')
+        ? t.onEd
+        : t.onMoodle;
   return (
     <span>
       <b>{unit.code}</b> {unit.name}
+      <small>{where}</small>
       {dated && unit.updated !== undefined && (
         <small>{fill(t.updated, { time: write.since(unit.updated) })}</small>
       )}

@@ -11,9 +11,13 @@ import {
 import { pointInTime } from './time';
 import {
   byUnit,
+  type EdCourse,
   type Group,
   isWaiting,
+  joinMoves,
+  matches,
   moodleUnit,
+  semester,
   sortedUnits,
   thisSemester,
   toSave,
@@ -75,8 +79,20 @@ describe('the two groups', () => {
   test('a new unit is in this semester; a page without a code in neither', () => {
     const { semester, completed } = sortedUnits(saved.units, NONE);
     expect(semester).toEqual([
-      { id: 'moodle:2', code: 'ABC1000', name: 'Knots', updated: LAST },
-      { id: 'moodle:1', code: 'ABC1234', name: 'Boats', updated: LAST },
+      {
+        id: 'moodle:2',
+        code: 'ABC1000',
+        name: 'Knots',
+        on: ['moodle'],
+        updated: LAST,
+      },
+      {
+        id: 'moodle:1',
+        code: 'ABC1234',
+        name: 'Boats',
+        on: ['moodle'],
+        updated: LAST,
+      },
     ]);
     expect(completed).toEqual([]);
   });
@@ -86,6 +102,110 @@ describe('the two groups', () => {
       sortedUnits(saved.units, moved(1, to)).completed.map(({ code }) => code);
     expect(at('completed')).toEqual(['ABC1234']);
     expect(at('semester')).toEqual([]);
+  });
+});
+
+describe('a Moodle course and an Ed course', () => {
+  const unit = (id: number, name: string, code?: string): SavedUnit => ({
+    id,
+    name,
+    ...(code ? { code } : {}),
+  });
+  const course = (
+    id: number,
+    written: string,
+    more: Partial<EdCourse> = {},
+  ): EdCourse => ({
+    id,
+    written,
+    name: 'Boats',
+    session: 'Semester 2',
+    year: '2026',
+    code: 'ABC1234',
+    ...more,
+  });
+  const S1 = unit(1, 'ABC1234 Boats - S1 2026', 'ABC1234');
+  const S2 = unit(2, 'ABC1234 Boats - S2 2026', 'ABC1234');
+  const pairs = (units: SavedUnit[], ...courses: EdCourse[]) =>
+    [...matches(units, courses)].map(([id, { id: onEd }]) => [id, onEd]);
+
+  test.each([
+    ['ABC1234 Boats - S2 2026', '2 2026'],
+    ['ABC1234 Boats - MUM S1 2025', '1 2025'],
+    ['ABC1234 Boats - Semester 1 2025', '1 2025'],
+    ['ABC1234 Boats - Summer sem 2024', 'summer 2024'],
+    ['ABC1234 Boats - MUM OCT 2024', 'oct 2024'],
+    ['ABC1234 Boats - October 2024', 'oct 2024'],
+    ['ABC2024 Boats - S1 2025', '1 2025'],
+    // Not clear, so nothing is claimed.
+    ['ABC1234 Boats', undefined],
+    ['ABC1234 Boats 2026', undefined],
+    ['ABC1234 Boats - S1 S2 2026', undefined],
+    ['ABC1234 Boats - S1 2025/2026', undefined],
+    ['ABC1234 Marine boats, stage 2, 2026', undefined],
+  ])('%s is in %s', (name, when) => {
+    expect(semester(name)).toBe(when);
+  });
+
+  test('match by the code and the semester, however Ed writes it', () => {
+    for (const written of ['ABC1234', 'ABC1234 S2 2026', 'ABC1234 2026 S2'])
+      expect(pairs([S1, S2], course(9, written))).toEqual([[2, 9]]);
+  });
+
+  test('match by the semester in the code where Ed’s own field disagrees', () => {
+    const october = unit(3, 'ABC1234 Boats - MUM OCT 2026', 'ABC1234');
+    const written = course(9, 'ABC1234 MUM OCT 2026');
+    expect(pairs([S2, october], written)).toEqual([[3, 9]]);
+  });
+
+  test('the same code in two semesters: each finds its own', () => {
+    const first = course(8, 'ABC1234', { session: 'Semester 1' });
+    expect(pairs([S1, S2], course(9, 'ABC1234'), first)).toEqual([
+      [2, 9],
+      [1, 8],
+    ]);
+    const lastYear = course(9, 'ABC1234', { year: '2025' });
+    expect(pairs([S1, S2], lastYear)).toEqual([]);
+  });
+
+  test('a course for two units matches one that has either code', () => {
+    const both = course(9, 'ABC1234/ABC5678', { code: 'ABC1234/ABC5678' });
+    expect(pairs([S2], both)).toEqual([[2, 9]]);
+  });
+
+  test('stand alone without exactly one match', () => {
+    const both = course(9, 'ABC1234/ABC5678', { code: 'ABC1234/ABC5678' });
+    const other = unit(3, 'ABC5678 Sails - S2 2026', 'ABC5678');
+    expect(pairs([S2, other], both)).toEqual([]);
+    expect(pairs([S2], course(8, 'ABC1234'), course(9, 'ABC1234'))).toEqual([]);
+    const { code: _, ...noCode } = course(9, 'ABC12**');
+    expect(pairs([S2], noCode)).toEqual([]);
+    expect(pairs([unit(2, 'Boats', 'ABC1234')], course(9, 'ABC1234'))).toEqual(
+      [],
+    );
+    expect(sortedUnits([S2, other], NONE, [both]).semester).toMatchObject([
+      { id: 'moodle:2', on: ['moodle'] },
+      { id: 'ed:9', on: ['ed'] },
+      { id: 'moodle:3', on: ['moodle'] },
+    ]);
+  });
+
+  test('matched, have one group: that of the later press', () => {
+    const at = (moodle: number, ed: number) =>
+      joinMoves(
+        byUnit([
+          { id: 'moodle:2', to: 'completed', at: day(moodle) },
+          { id: 'ed:9', to: 'semester', at: day(ed) },
+        ]),
+        [S2],
+        [course(9, 'ABC1234')],
+      );
+    expect(at(2, 1).get('ed:9')).toMatchObject({ to: 'completed' });
+    expect(at(1, 2).get('moodle:2')).toEqual({
+      id: 'moodle:2',
+      to: 'semester',
+      at: day(2),
+    });
   });
 });
 

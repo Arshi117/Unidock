@@ -325,6 +325,8 @@ test('another account: nothing more is asked, nothing is saved, what is saved is
   expect(requests).toHaveLength(1);
   expect(await readOverview(database)).toEqual({
     hidden: true,
+    hiddenBy: 'moodle',
+    ed: {},
     unread: [],
     lastTry: { at: clock, outcome: 'otherAccount' },
   });

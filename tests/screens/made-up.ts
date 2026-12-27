@@ -11,12 +11,14 @@ import type { SyncOutcome } from '../../src/core/reading';
 import { type PointInTime, pointInTime } from '../../src/core/time';
 import {
   byUnit,
+  type EdCourse,
+  joinMoves,
   type Move,
   moodleUnit,
   sortedUnits,
   thisSemester,
 } from '../../src/core/units';
-import type { Overview } from '../../src/store/moodle';
+import type { EdOverview, Overview } from '../../src/store/moodle';
 
 /*
  * The invented units of the approved mock, on its Wednesday, so that a picture
@@ -134,12 +136,23 @@ const FULL = [
   }),
 ];
 
+const ED_READ: EdOverview = {
+  lastTry: { at: READ, outcome: 'done' },
+  lastRead: READ,
+};
+const edTried = (outcome: SyncOutcome): EdOverview => ({
+  lastTry: { at: READ, outcome },
+  lastRead: YESTERDAY,
+});
+
 type Change = Readonly<{
   made?: readonly Made[];
   units?: readonly SavedUnit[];
   outcome?: SyncOutcome;
   readAt?: PointInTime;
   moves?: readonly Move[];
+  courses?: readonly EdCourse[];
+  ed?: EdOverview;
 }>;
 
 function overview({
@@ -148,6 +161,8 @@ function overview({
   outcome = 'done',
   readAt = READ,
   moves = [],
+  courses = [],
+  ed = ED_READ,
 }: Change = {}): Overview {
   const items: SavedItem[] = [];
   const dates: SavedDate[] = [];
@@ -203,17 +218,19 @@ function overview({
   return {
     lists: deadlineLists(saved),
     hidden: false,
+    ed,
     lastRead,
     lastTry: { at: outcome === 'done' ? readAt : READ, outcome },
     timeZone,
     unread: unreadUnits(saved),
-    units: sortedUnits(all, sorted),
+    units: sortedUnits(all, joinMoves(sorted, all, courses), courses),
   };
 }
 
 const nothing = (more: Partial<Overview>): Overview => ({
   hidden: false,
   unread: [],
+  ed: {},
   ...more,
 });
 const tried = (outcome: SyncOutcome) => ({ lastTry: { at: READ, outcome } });
@@ -231,8 +248,34 @@ const TWENTY: SavedUnit[] = Array.from({ length: 20 }, (_, n) => ({
       : `Made-up Unit ${n + 1}`),
 }));
 
+const course = (id: number, written: string, name: string): EdCourse => {
+  const code = /[A-Z]{3}\d{4}/.exec(written)?.[0];
+  return {
+    id,
+    written,
+    name,
+    session: 'Semester 2',
+    year: '2026',
+    ...(code ? { code } : {}),
+  };
+};
+
 /** The states of Manage units (S-11). They take what was moved since. */
 export const UNIT_SCREENS = {
+  /** Two on both sites, two on one only. */
+  unitsOnEd: (moves: readonly Move[] = []) =>
+    overview({
+      units: UNITS.slice(0, 3).map((unit) => ({
+        ...unit,
+        name: `${unit.code} ${unit.name} - S2 2026`,
+      })),
+      courses: [
+        course(901, 'ABC1001', 'Coastal Biology'),
+        course(902, 'ABC1002 S2 2026', 'Statistics'),
+        course(903, 'ABC10**', 'Peer tutors'),
+      ],
+      moves,
+    }),
   noUnits: (moves: readonly Move[] = []) =>
     overview({ units: [], made: [], moves }),
   fourUnits: (moves: readonly Move[] = []) =>
@@ -299,7 +342,31 @@ export const SCREENS = {
   cannotRead: () => overview({ outcome: 'changed', readAt: YESTERDAY }),
   neverRead: () => nothing(tried('unreachable')),
   tooMany: () => overview({ outcome: 'tooMany', readAt: YESTERDAY }),
-  otherAccount: () => nothing({ hidden: true, ...tried('otherAccount') }),
+  otherAccount: () =>
+    nothing({
+      hidden: true,
+      hiddenBy: 'moodle',
+      ...tried('otherAccount'),
+      ed: { lastTry: { at: READ, outcome: 'done' } },
+    }),
+  edNotConnected: () =>
+    overview({ ed: { lastTry: { at: READ, outcome: 'signedOut' } } }),
+  edSignedOut: () => overview({ ed: edTried('signedOut') }),
+  edCannotRead: () => overview({ ed: edTried('unreachable') }),
+  edTooMany: () => overview({ ed: edTried('tooMany') }),
+  bothSignedOut: () =>
+    overview({
+      outcome: 'signedOut',
+      readAt: YESTERDAY,
+      ed: edTried('signedOut'),
+    }),
+  edOtherAccount: () =>
+    nothing({
+      hidden: true,
+      hiddenBy: 'ed',
+      ...tried('done'),
+      ed: { lastTry: { at: READ, outcome: 'otherAccount' } },
+    }),
   completedUnit: () => overview({ moves: inCompleted(1, 2) }),
   fault: () => overview(),
   storeFailed: () => undefined,

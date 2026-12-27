@@ -26,7 +26,7 @@
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
 | .1 | Sort units | P0 | finished units moved to Completed are gone from Deadlines and from the number on the icon | nothing | built, not yet tried by the owner |
-| .2 | Connect Ed | P0 | Ed stands beside Moodle with its state; Manage units shows which units are on Ed too | .1 | not started |
+| .2 | Connect Ed | P0 | Ed stands beside Moodle with its state; Manage units shows which units are on Ed too | .1 | built, not yet tried by the owner |
 | .3 | Ed's announcements | P1 | a page with the staff announcements from Ed, to read in full | .2 | not started |
 | .4 | Moodle's announcements | P1 | the same page holds those from Moodle too, by date | .3 | not started |
 | .5 | The page as designed | P2 | filters, every state of the mock, and unread ones counted on the icon | .4 | not started |
@@ -71,7 +71,11 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## .2 · Connect Ed
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
+   - Looked at first, on the owner's account with their yes, reading only: Ed answers 401 without a sign-in and with an altered one. Whether it also refuses the old sign-in after the student signs out was not tried, so Unidock deletes its copy as soon as Ed's page has none.
+   - Seen there too: the semester stands in Ed's own fields and often in the code as well. Where the two disagree, the code agrees with Moodle, so it goes first. With this rule each of the owner's Ed courses that has a unit code matched exactly one Moodle course.
+   - Checked with made-up data: all of 6 except the last sentence. Also the built extension in Edge and in Chrome, with both sites replaced by made-up ones on this computer: not connected, connected after a sign-in on Ed's page, another account and back, refused while Moodle goes on, signed out on Ed's page.
+   - Not checked: the loaded extension with the real Ed and Moodle, and that Ed's sign-in lasts from day to day.
 2. **Waits for**: .1.
 3. **Files**: new `src/entrypoints/` (a script for `edstem.org`), `src/connectors/ed.ts`, its made-up answers, `src/store/ed.ts`, with tests. Changed: `src/connectors/gate.ts`, `src/core/units.ts`, `src/core/commands.ts`, `src/core/jobs.ts`, `src/store/database.ts`, `src/store/moodle.ts`, `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/university/monash.ts`, `src/pages/` (`App`, `SidePanel`, `Banners`, `Units`, texts, styles), `wxt.config.ts`, `permissions.json`, `scripts/check_layers.py`, `tests/screens/`.
 4. **Change**:
@@ -169,4 +173,8 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 - .1: Overdue work on a Moodle page without a unit code cannot be moved away, as P-03 says. Only units stand on Manage units.
 - .1: when every unit left in "This semester" disappears from Moodle at once, a sync says for one day that Moodle can't be read, then believes it (P-21). This can happen when the last such unit is dropped and there is no Moodle page without a unit code.
+- .2: `src/store/units.ts` still says that it is the only place that writes a move. Since .2 the move of a unit on Ed is written in `src/store/ed.ts`, also only on a press. The file is not named by .2, so its comment waits.
+- .2: a Moodle course whose name does not say its semester matches no Ed course, and then both are listed. None was seen.
+- .2: before a new Ed account is taken as the owner of the saved data, Moodle is asked once who is signed in, so that a second person's Ed is not joined to the first one's Moodle (P-17).
+- .1, .2: both READMEs still say that one page works so far. No task names them, so this is to be brought up to date before the branch reaches `main`. The sites they list are right.
 - .1: the version in `package.json` stays 0.5.0, and [current status](../progress/current-status.md) still says that no task is started: neither file is named by the task.

@@ -1,9 +1,11 @@
+import type { Ed } from '../connectors/ed';
 import type { Moodle, Session } from '../connectors/moodle';
 import { covered, gather, type Job, openJobs, planJobs } from '../core/jobs';
 import type { Read, Reason, SyncOutcome } from '../core/reading';
 import { monthsAround, pointInTime } from '../core/time';
 import { isCompleted } from '../core/units';
 import type { Database } from '../store/database';
+import { noteEdFailure, readEdState, saveCourses } from '../store/ed';
 import {
   beginOrGoOn,
   checkAccount,
@@ -168,6 +170,49 @@ async function doJob(
   }
   const found = await moodle.unitWork(session, job.unit.id);
   return { ...job, tries, ...result(found) };
+}
+
+/** The student's sign-in to Ed, kept where only the background program reads. */
+export type EdSignInKeeper = Readonly<{
+  read: () => Promise<string | undefined>;
+  /** Deletes this one. A newer one that has come since stays. */
+  forget: (token: string) => Promise<void>;
+}>;
+
+/**
+ * Reads the account and the courses on Ed: one request. It shares nothing with
+ * the sync of Moodle, so either site can fail alone (G-03).
+ */
+export async function syncEd({
+  ed,
+  signIn,
+  moodle,
+  database,
+  now,
+  online,
+}: SyncParts &
+  Readonly<{ ed: Ed; signIn: EdSignInKeeper }>): Promise<SyncOutcome> {
+  const at = pointInTime(now().getTime());
+  const fail = async (outcome: Exclude<SyncOutcome, 'done'>) => {
+    await noteEdFailure(database, outcome, at);
+    return outcome;
+  };
+  const token = await signIn.read();
+  if (!token) return fail('signedOut');
+  if (!online()) return fail('offline');
+  const account = await ed.account(token);
+  if (!account.ok) {
+    // Refused, so it is of no more use (D-06). Any other failure keeps it.
+    if (account.reason === 'signedOut') await signIn.forget(token);
+    return fail(account.reason);
+  }
+  // Before an Ed account is taken as the owner of the data, look whether
+  // Moodle shows the same person as before (P-17).
+  if ((await readEdState(database)).accountId === undefined) {
+    const session = await moodle.whoIsSignedIn();
+    if (session.ok) await checkAccount(database, session.value.accountId);
+  }
+  return saveCourses(database, { ...account.value, at });
 }
 
 const result = <T>(answer: Read<T>) =>

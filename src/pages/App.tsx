@@ -147,7 +147,10 @@ export function App({ language, timeZone, watch, send }: Props) {
           syncNow={syncNow}
         />
         {saved?.hidden ? (
-          <OtherAccount t={t} />
+          <OtherAccount
+            t={t}
+            site={saved.hiddenBy === 'ed' ? 'Ed' : 'Moodle'}
+          />
         ) : page === 'units' && units ? (
           <Units units={units} send={send} title={title} />
         ) : lists ? (
@@ -177,7 +180,7 @@ function FirstSignIn({ t, syncNow }: { t: Texts; syncNow: () => void }) {
       <p>{fill(t.otherMoodle, { site: new URL(MOODLE_START).host })}</p>
       <div className="actions">
         <MoodleLink path={MOODLE_START} className="button">
-          {t.openSignIn}
+          {fill(t.openSignIn, { site: 'Moodle' })}
         </MoodleLink>
         <button type="button" className="button" onClick={syncNow}>
           {t.tryAgain}
@@ -187,10 +190,10 @@ function FirstSignIn({ t, syncNow }: { t: Texts; syncNow: () => void }) {
   );
 }
 
-function OtherAccount({ t }: { t: Texts }) {
+function OtherAccount({ t, site }: { t: Texts; site: string }) {
   return (
     <Panel className="message">
-      <h2>{t.otherAccountTitle}</h2>
+      <h2>{fill(t.otherAccountTitle, { site })}</h2>
       <p>{t.otherAccount}</p>
     </Panel>
   );

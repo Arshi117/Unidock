@@ -233,7 +233,7 @@ describe.concurrent('every state', () => {
 
   test('cards: readable by day and night', async ({ open }) => {
     for (const now of [DAY, NIGHT])
-      for (const opener of [/Map critique/, /^Moodle/, 'All units']) {
+      for (const opener of [/Map critique/, /^Moodle/, /^Ed/, 'All units']) {
         const page = await open('check', { now });
         await button(page, opener).click();
         expect(await card(page).count()).toBe(1);
@@ -300,6 +300,16 @@ describe.concurrent('what a state says', () => {
       'Moodle can’t be read right now. Showing data from yesterday 21:14.',
     ],
     ['check', '1 item could not be read:'],
+    [
+      'edSignedOut',
+      'Sign in to Ed to update. Showing data from yesterday 21:14.',
+    ],
+    [
+      'edCannotRead',
+      'Ed can’t be read right now. Showing data from yesterday 21:14.',
+    ],
+    ['edTooMany', 'Ed asked for fewer requests'],
+    ['edNotConnected', 'Open Ed once in this browser'],
   ] as const)(
     '%s: the reason stands above the saved deadlines',
     async ([name, words], { open }) => {
@@ -308,6 +318,41 @@ describe.concurrent('what a state says', () => {
       expect(await page.getByText('Weekly quiz 10').count()).toBeGreaterThan(0);
     },
   );
+
+  test('Ed has its own state beside Moodle’s, and leads to its own page', async ({
+    open,
+  }) => {
+    const page = await open('edSignedOut');
+    const state = (name: string) =>
+      button(page, new RegExp(`^${name}`)).getAttribute('title');
+    expect(await state('Moodle')).toBe('Moodle: Signed in');
+    expect(await state('Ed')).toBe('Ed: Signed out');
+    await button(page, /^Ed/).click();
+    expect(await card(page).innerText()).toContain('Updated yesterday 21:14');
+    for (const place of [card(page), page.locator('.banner')])
+      expect(await place.getByRole('link').getAttribute('href')).toBe(
+        'https://edstem.org/au/',
+      );
+  });
+
+  test('signed out of both: one line for each', async ({ open }) => {
+    const page = await open('bothSignedOut');
+    const lines = await page.locator('.banner > span').allInnerTexts();
+    expect(lines.map((line) => line.slice(0, 18))).toEqual([
+      'Sign in to Moodle ',
+      'Sign in to Ed to u',
+    ]);
+  });
+
+  test('another account on Ed hides everything and says where', async ({
+    open,
+  }) => {
+    const page = await open('edOtherAccount');
+    expect(await page.locator('[data-due]').count()).toBe(0);
+    expect(await page.locator('main h2').innerText()).toBe(
+      'You are signed in to Ed with a different account',
+    );
+  });
 
   test('two dates that disagree, or none, are not hidden', async ({ open }) => {
     const page = await open('check');
@@ -491,6 +536,22 @@ describe.concurrent('Manage units', () => {
     expect(await none.locator('main').innerText()).toBe(
       'Manage units\nThis semester\nCompleted',
     );
+  });
+
+  test('each unit stands there once, with where it is', async ({ open }) => {
+    const page = await open('unitsOnEd');
+    const rows = async (name: string) =>
+      (await box(page, name).locator('li > span').allInnerTexts()).map((row) =>
+        row.replaceAll('\n', ' '),
+      );
+    expect(await rows('This semester')).toEqual([
+      'ABC10** Peer tutors On Ed',
+      'ABC1001 Coastal Biology - S2 2026 On Moodle and Ed',
+      'ABC1002 Statistics for Fieldwork - S2 2026 On Moodle and Ed',
+      'ABC1003 Cities and Water - S2 2026 On Moodle',
+    ]);
+    await button(page, /^Move to Completed ABC10\*\*/).press('Enter');
+    expect(await rows('Completed')).toEqual(['ABC10** Peer tutors On Ed']);
   });
 
   test('one button moves a unit, either way, and the next one has the focus', async ({

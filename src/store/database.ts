@@ -8,9 +8,9 @@ import type {
 import type { Job } from '../core/jobs';
 import type { SyncOutcome } from '../core/reading';
 import type { PointInTime } from '../core/time';
-import type { Move } from '../core/units';
+import type { EdCourse, Move } from '../core/units';
 
-/** What is known about one site: whose data this is, and how reading went. */
+/** What is known about Moodle: whose data this is, and how reading went. */
 export type SiteState = {
   site: 'moodle';
   /** Everything in this database belongs to this account (P-17). */
@@ -27,15 +27,58 @@ export type SiteState = {
   emptySince?: PointInTime;
 };
 
+/** The same about Ed, whose list of courses covers no span of time. */
+export type EdState = {
+  site: 'ed';
+  accountId?: number;
+  otherAccount: boolean;
+  lastTry?: { at: PointInTime; outcome: SyncOutcome };
+  lastRead?: PointInTime;
+  emptySince?: PointInTime;
+};
+
+export const siteState = async (database: Database): Promise<SiteState> => {
+  const state = await database.sites.get('moodle');
+  return state?.site === 'moodle'
+    ? state
+    : { site: 'moodle', otherAccount: false };
+};
+export const edState = async (database: Database): Promise<EdState> => {
+  const state = await database.sites.get('ed');
+  return state?.site === 'ed' ? state : { site: 'ed', otherAccount: false };
+};
+
+/**
+ * Whether the account seen on one site is not the one the data belongs to
+ * (P-17). A site whose account is not known yet takes the one it sees (D-05),
+ * but not while the other site shows somebody else: it would be theirs.
+ */
+export const isSomebodyElse = (
+  { accountId }: SiteState | EdState,
+  seen: number,
+  otherSite: SiteState | EdState,
+) => (accountId === undefined ? otherSite.otherAccount : accountId !== seen);
+
+/** Leaves out what is undefined, which the types keep apart from missing. */
+export function defined<T extends object>(
+  record: T,
+): { [K in keyof T]: Exclude<T[K], undefined> } {
+  return Object.fromEntries(
+    Object.entries(record).filter(([, value]) => value !== undefined),
+  ) as { [K in keyof T]: Exclude<T[K], undefined> };
+}
+
 export type Database = Dexie & {
   units: EntityTable<SavedUnit, 'id'>;
   items: EntityTable<SavedItem, 'id'>;
   dates: EntityTable<SavedDate, 'id'>;
-  sites: EntityTable<SiteState, 'site'>;
+  sites: EntityTable<SiteState | EdState, 'site'>;
   /** The jobs of the sync that is under way, with what they found. */
   jobs: EntityTable<Job, 'id'>;
-  /** What the student sorted. Written only by a press (`units.ts`). */
+  /** What the student sorted. Written only by a press (`moveAnyUnit`). */
   moves: EntityTable<Move, 'id'>;
+  /** The student's courses on Ed. */
+  courses: EntityTable<EdCourse, 'id'>;
 };
 
 /**
@@ -63,6 +106,7 @@ export async function openDatabase(): Promise<Database> {
   database.version(4).stores({ jobs: 'id' });
   // Nobody has sorted yet, so every unit starts in "This semester".
   database.version(5).stores({ moves: 'id' });
+  database.version(6).stores({ courses: 'id' });
   await database.open();
   return database;
 }
