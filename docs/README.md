@@ -26,6 +26,7 @@ Status: *canonical* is current and authoritative; *historical* is kept as a reco
 | Rules for agents | [AGENTS.md](../AGENTS.md) and [agents/](agents/) | canonical |
 | Where things stand now and what is next | [progress/current-status.md](progress/current-status.md) | canonical |
 | In which steps the first usable version is built, and how each is checked | [plans/2026-12-25-deadlines-first.md](plans/2026-12-25-deadlines-first.md) | canonical |
+| In which steps announcements and the sorting of units are built, and how each is checked | [plans/2026-12-27-announcements.md](plans/2026-12-27-announcements.md) | canonical |
 | Which tasks exist and their state | [plans/task-index.md](plans/task-index.md) | canonical |
 | What each task did | [progress/](progress/README.md) | historical (one record per task) |
 
