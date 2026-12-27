@@ -185,6 +185,8 @@ describe('what cannot be read', () => {
       rows: [],
       notRead: ['ABC1234'],
       elsewhere: [],
+      failed: [],
+      noneOnMoodle: true,
     });
   });
 

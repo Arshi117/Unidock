@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
+import type { AnnouncementRow } from './announcements';
 import type { DeadlineLists, Row, UnreadUnit } from './deadlines';
 import type { SyncOutcome } from './reading';
-import { dueSoon, isDue, isRunning } from './schedule';
+import { dueSoon, isDue, isRunning, onIcon } from './schedule';
 import { pointInTime } from './time';
 
 const MINUTE = 60_000;
@@ -93,5 +94,57 @@ describe('the number on the icon', () => {
       lists: lists({ check: [row(2)] }),
     };
     expect(dueSoon(state, NOW)).toBe(1);
+  });
+
+  describe('with the announcements', () => {
+    const one = (id: number, isRead: boolean): AnnouncementRow => ({
+      id: `ed:${id}`,
+      site: 'ed',
+      unit: '',
+      unitName: '',
+      title: '',
+      html: '',
+      postedAt: NOW,
+      link: '',
+      read: isRead,
+      gone: false,
+    });
+    const ed = (ms: number, outcome: SyncOutcome = 'done') => ({
+      lastTry: { at: ago(0), outcome },
+      lastRead: ago(ms),
+    });
+    const news = {
+      rows: [one(1, false), one(2, true), one(3, false)],
+      notRead: [],
+      failed: [],
+    };
+    const both = {
+      ...good,
+      lists: lists({ dated: [row(1), row(9)] }),
+      ed: ed(MINUTE),
+    };
+
+    test('adds what is unread to what is due soon', () => {
+      expect(onIcon(both, news, NOW)).toEqual({ due: 1, unread: 2 });
+    });
+
+    test.each<[string, Partial<typeof both> | object, object | undefined]>([
+      ['Moodle is signed out', read(MINUTE, 'signedOut'), news],
+      ['Moodle was read long ago', read(121 * MINUTE), news],
+      ['Ed is signed out', { ed: ed(MINUTE, 'signedOut') }, news],
+      ['Ed has another account', { ed: ed(MINUTE, 'otherAccount') }, news],
+      ['Ed was read long ago', { ed: ed(121 * MINUTE) }, news],
+      ['Ed was never opened', { ed: {} }, news],
+      ['nothing was read', {}, undefined],
+      ['a unit was not read yet', {}, { ...news, notRead: ['ABC1234'] }],
+      [
+        'the announcements of a unit failed',
+        {},
+        { ...news, failed: [{ unit: 'ABC1234', path: '' }] },
+      ],
+    ])('is not known when %s', (_, more, saved) => {
+      const state = { ...both, ...more } as typeof both;
+      expect(onIcon(state, saved as typeof news, NOW)).toBeUndefined();
+    });
   });
 });

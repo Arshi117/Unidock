@@ -1,28 +1,52 @@
 import { type RefObject, useEffect, useId, useRef, useState } from 'react';
-import type {
-  AnnouncementRow,
-  Announcements as Saved,
+import {
+  type AnnouncementRow,
+  type Days,
+  filtered,
+  inDays,
+  type NewsFilter,
+  type Announcements as Saved,
+  unitsOf,
 } from '../core/announcements';
 import type { Site } from '../core/units';
 import { Cleaned } from './Cleaned';
+import { Ink } from './ink';
 import { useLook } from './look';
-import { MoodleLink, Panel } from './parts';
+import { closeCard, MoodleLink, Panel, WithCard } from './parts';
 import { fill } from './texts';
 
 const NAMES: Record<Site, string> = { moodle: 'Moodle', ed: 'Ed' };
 /** So many stand there before "Show more", and so many more with each press. */
 const SHOWN = 25;
 
+type Props = {
+  saved: Saved | undefined;
+  filter: NewsFilter;
+  /** The zone that says which day it is. */
+  timeZone: string;
+  updating: boolean;
+  /** The first read of Ed is under way. */
+  edLoading: boolean;
+  syncNow: () => void;
+};
+
 /**
  * The staff announcements (S-05): the list on the left, the opened one on the
  * right. Opening one never marks it read (P-06).
  */
-export function Announcements({ saved }: { saved: Saved | undefined }) {
-  const { t, write } = useLook();
+export function Announcements({
+  saved,
+  filter,
+  timeZone,
+  updating,
+  edLoading,
+  syncNow,
+}: Props) {
+  const { t, now } = useLook();
   const [openId, setOpenId] = useState<string>();
   const [most, setMost] = useState(SHOWN);
   const title = useRef<HTMLHeadingElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   /** Where the focus goes after the next change: the text, or a line. */
   const goTo = useRef<'title' | number>(undefined);
   useEffect(() => {
@@ -30,7 +54,7 @@ export function Announcements({ saved }: { saved: Saved | undefined }) {
     goTo.current = undefined;
     if (to === 'title') title.current?.focus();
     else if (to !== undefined)
-      list.current?.children[to]?.querySelector('button')?.focus();
+      list.current?.querySelectorAll<HTMLElement>('.notice')[to]?.focus();
   });
 
   if (!saved)
@@ -39,37 +63,45 @@ export function Announcements({ saved }: { saved: Saved | undefined }) {
         <p>{t.notReadYet}</p>
       </Panel>
     );
-  const { rows, notRead, elsewhere } = saved;
+  const rows = filtered(saved.rows, filter, openId);
   const open = rows.find((row) => row.id === openId) ?? rows[0];
-  const missing = (notRead.length > 0 || elsewhere.length > 0) && (
-    <>
-      {notRead.length > 0 && (
-        <p className="missing">
-          {fill(t.unitsNotRead, { units: notRead.join(t.comma) })}
-        </p>
-      )}
-      {/* Unidock does not open these, so that it changes nothing there. */}
-      {elsewhere.length > 0 && (
-        <p className="missing">
-          {t.onlyOnMoodle}{' '}
-          {elsewhere.map(({ unit, name, path }, n) => (
-            <span key={path}>
-              {n > 0 && t.comma}
-              <MoodleLink path={path}>
-                {unit} {name ?? t.forums}
-              </MoodleLink>
-            </span>
-          ))}
-        </p>
-      )}
-    </>
+  const unread = rows.filter((row) => !row.read).length;
+  const moodleLoading = updating && saved.noneOnMoodle;
+  const missing = (
+    <Missing
+      saved={saved}
+      loading={edLoading ? 'ed' : moodleLoading ? 'moodle' : undefined}
+      updating={updating}
+      syncNow={syncNow}
+    />
   );
-  if (!open)
+  if (!open) {
+    const { rows: all, notRead, failed, elsewhere } = saved;
+    // What was not read is never shown as nothing there.
+    const isKnown =
+      notRead.length + failed.length + elsewhere.length === 0 &&
+      !edLoading &&
+      !moodleLoading;
     return (
-      <Panel className="notices empty">
-        {missing || <p>{t.noAnnouncements}</p>}
-      </Panel>
+      <>
+        {missing}
+        {(all.length > 0 || isKnown) && (
+          <Panel className="notices empty">
+            <div className="heading">
+              <h2>{t.announcements}</h2>
+            </div>
+            <p>
+              {all.length === 0
+                ? t.noAnnouncements
+                : filter.unreadOnly
+                  ? t.nothingUnread
+                  : t.noAnnouncementsHere}
+            </p>
+          </Panel>
+        )}
+      </>
     );
+  }
 
   const show = (row: AnnouncementRow) => {
     // In one column the text stands above the list, out of sight.
@@ -86,44 +118,245 @@ export function Announcements({ saved }: { saved: Saved | undefined }) {
   };
   const left = rows.length - most;
   return (
-    <div className="feed">
-      <Panel className="notices">
-        {missing}
-        <ul ref={list}>
-          {rows.slice(0, most).map((row) => (
-            <li key={row.id}>
-              <button
-                type="button"
-                className={row.read ? 'notice' : 'notice unread'}
-                aria-current={row === open}
-                onClick={() => show(row)}
-              >
-                <span>
-                  <b>{row.title || t.noTitle}</b>
-                  <small>
-                    {!row.read && (
-                      <>
-                        <em>{t.unread}</em>
-                        {t.comma}
-                      </>
-                    )}
-                    {NAMES[row.site]}
-                    {t.comma}
-                    {write.dayAndTime(row.postedAt)}
-                  </small>
-                </span>
-                <span className="unit">{row.unit}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {left > 0 && (
-          <button type="button" className="button more" onClick={showMore}>
-            {fill(t.showMore, { n: Math.min(left, SHOWN) })}
+    <>
+      {missing}
+      <div className="feed">
+        <Panel className="notices">
+          <div className="heading">
+            <h2>
+              {unread > 0 ? fill(t.unreadCount, { n: unread }) : t.allRead}
+            </h2>
+          </div>
+          <div ref={list}>
+            {inDays(rows.slice(0, most), now, timeZone).map((days) => (
+              <Day key={days.rows[0]?.id} days={days} open={open} show={show} />
+            ))}
+          </div>
+          {left > 0 && (
+            <button type="button" className="button more" onClick={showMore}>
+              {fill(t.showMore, { n: Math.min(left, SHOWN) })}
+            </button>
+          )}
+        </Panel>
+        <Reader key={open.id} row={open} title={title} />
+      </div>
+    </>
+  );
+}
+
+/** One day, or a longer time further back, with what was posted then. */
+function Day({
+  days: { kind, at, rows },
+  open,
+  show,
+}: {
+  days: Days;
+  open: AnnouncementRow;
+  show: (row: AnnouncementRow) => void;
+}) {
+  const { t, write } = useLook();
+  const id = useId();
+  const near = write.near(at);
+  const heading =
+    kind === 'lastWeek'
+      ? t.lastWeek
+      : kind === 'month'
+        ? write.month(at)
+        : [t.today, t.yesterday].includes(near)
+          ? near
+          : write.title(at);
+  const zone = write.named ? fill(t.inZone, { zone: write.zone }) : '';
+  return (
+    <>
+      <h3 id={id}>{heading}</h3>
+      <ul aria-labelledby={id}>
+        {rows.map((row) => (
+          <li key={row.id}>
+            <button
+              type="button"
+              className={row.read ? 'notice' : 'notice unread'}
+              aria-current={row === open}
+              onClick={() => show(row)}
+            >
+              <span>
+                <b>{row.title || t.noTitle}</b>
+                <small>
+                  {!row.read && (
+                    <>
+                      <em>{t.unread}</em>
+                      {t.comma}
+                    </>
+                  )}
+                  {NAMES[row.site]}
+                  {t.comma}
+                  {kind === 'day'
+                    ? write.clock(row.postedAt) + zone
+                    : write.since(row.postedAt)}
+                </small>
+              </span>
+              <span className="unit">{row.unit}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** What is not in the list, and why, with the way to it. */
+function Missing({
+  saved: { notRead, failed, elsewhere },
+  loading,
+  updating,
+  syncNow,
+}: {
+  saved: Saved;
+  loading: Site | undefined;
+  updating: boolean;
+  syncNow: () => void;
+}) {
+  const { t, online } = useLook();
+  return (
+    <div role="status">
+      {loading && (
+        <div className="banner quiet">
+          <span>{fill(t.stillLoading, { site: NAMES[loading] })}</span>
+        </div>
+      )}
+      {failed.length > 0 && !updating && (
+        <div className="banner">
+          <span>
+            {failed.length === 1
+              ? t.newsUnreadOne
+              : fill(t.newsUnreadMany, { n: failed.length })}{' '}
+            {failed.map(({ unit, path }, n) => (
+              <span key={path}>
+                {n > 0 && t.comma}
+                <MoodleLink path={path}>{unit}</MoodleLink>
+              </span>
+            ))}
+          </span>
+          <button
+            type="button"
+            className="button"
+            disabled={!online}
+            onClick={syncNow}
+          >
+            {t.syncNow}
           </button>
-        )}
-      </Panel>
-      <Reader key={open.id} row={open} title={title} />
+        </div>
+      )}
+      {notRead.length > 0 && !loading && (
+        <div className="banner quiet">
+          <span>{fill(t.unitsNotRead, { units: notRead.join(t.comma) })}</span>
+        </div>
+      )}
+      {/* Unidock does not open these, so that it changes nothing there. */}
+      {elsewhere.length > 0 && (
+        <div className="banner quiet">
+          <span>
+            {t.onlyOnMoodle}{' '}
+            {elsewhere.map(({ unit, name, path }, n) => (
+              <span key={path}>
+                {n > 0 && t.comma}
+                <MoodleLink path={path}>
+                  {unit} {name ?? t.forums}
+                </MoodleLink>
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SITES = [undefined, 'moodle', 'ed'] as const;
+
+/** By source, by unit, and only the unread ones. */
+export function NewsFilters({
+  rows,
+  filter,
+  choose,
+}: {
+  rows: readonly AnnouncementRow[];
+  filter: NewsFilter;
+  choose: (filter: NewsFilter) => void;
+}) {
+  const { t } = useLook();
+  const { unit: chosen, site: from, unreadOnly = false } = filter;
+  const all = { unit: undefined, name: t.everyUnit, n: rows.length };
+  return (
+    <div className="filters">
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms */}
+      <div role="group" className="sites" aria-label={t.source}>
+        {SITES.map((site) => (
+          <button
+            key={site ?? 'both'}
+            type="button"
+            aria-pressed={site === from}
+            onClick={() => choose({ ...filter, site })}
+          >
+            {site ? NAMES[site] : t.bothSites}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="button"
+        aria-pressed={unreadOnly}
+        onClick={() => choose({ ...filter, unreadOnly: !unreadOnly })}
+      >
+        {unreadOnly && <span aria-hidden="true">✓ </span>}
+        {t.unreadOnly}
+      </button>
+      <WithCard
+        label={t.allUnits}
+        className="filter"
+        cardClass="card menu"
+        button={
+          <>
+            {chosen ?? t.allUnits} <Ink name="down" className="sign" />
+          </>
+        }
+        buttonProps={{ className: 'button' }}
+      >
+        {[all, ...unitsOf(rows)].map(({ unit, name, n }) => (
+          <button
+            key={unit ?? 'all'}
+            type="button"
+            aria-pressed={unit === chosen}
+            onClick={(event) => {
+              choose({ ...filter, unit });
+              closeCard(event);
+            }}
+          >
+            <b>{unit ?? t.all}</b>
+            <span>{name}</span>
+            {n}
+          </button>
+        ))}
+      </WithCard>
+    </div>
+  );
+}
+
+/** Before the first read: it never looks like nothing was announced. */
+export function NewsLoading() {
+  const { t } = useLook();
+  return (
+    <div className="feed" aria-busy="true">
+      {[9, 4].map((bars, n) => (
+        <Panel key={bars} className="notices">
+          <div className="heading">{n === 0 && <h2>{t.announcements}</h2>}</div>
+          <div className="bars">
+            {Array.from({ length: bars }, (_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: they are all alike
+              <i key={i} />
+            ))}
+          </div>
+        </Panel>
+      ))}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { LastRead, SavedUnit } from './deadlines';
-import type { PointInTime } from './time';
+import { clockTime, daysFrom, type PointInTime, weeksFrom } from './time';
 import {
   type EdCourse,
   edUnit,
@@ -247,6 +247,10 @@ export type Announcements = Readonly<{
   rows: readonly AnnouncementRow[];
   /** Units whose list was not read to its end since they are here, by code. */
   notRead: readonly string[];
+  /** Units on Moodle whose last try failed, whatever was read before (G-09). */
+  failed: readonly Readonly<{ unit: string; path: string }>[];
+  /** Nothing of the announcements on Moodle was ever read. */
+  noneOnMoodle: boolean;
   /** Units whose announcements open on Moodle only (P-14). */
   elsewhere: readonly (Elsewhere & Readonly<{ unit: string }>)[];
 }>;
@@ -293,7 +297,21 @@ export function listAnnouncements({
       )
       .map(({ id }) => moodleUnit(id)),
   ];
+  const failed = withNews.filter(
+    ({ id }) => feedOf.get(moodleUnit(id))?.failedAt !== undefined,
+  );
+  const known = new Set(failed.map(({ id }) => moodleUnit(id)));
   return {
+    failed: failed
+      .map(({ id, code = '' }) => ({
+        unit: code,
+        path: `/course/view.php?id=${id}`,
+      }))
+      .sort((a, b) => a.unit.localeCompare(b.unit)),
+    noneOnMoodle: withNews.every(({ id }) => {
+      const feed = feedOf.get(moodleUnit(id));
+      return (feed?.readAt ?? feed?.elsewhere) === undefined;
+    }),
     rows: announcements
       .flatMap(({ unit: key, seenAt, ...one }) => {
         const unit = unitOf(key);
@@ -315,7 +333,11 @@ export function listAnnouncements({
       })
       .sort((a, b) => b.postedAt - a.postedAt || a.id.localeCompare(b.id)),
     notRead: [
-      ...new Set(waiting.flatMap((key) => unitOf(key)?.code ?? [])),
+      ...new Set(
+        waiting.flatMap((key) =>
+          known.has(key) ? [] : (unitOf(key)?.code ?? []),
+        ),
+      ),
     ].sort(),
     elsewhere: withNews
       .flatMap(({ id, code = '' }) => {
@@ -326,4 +348,65 @@ export function listAnnouncements({
       })
       .sort((a, b) => a.unit.localeCompare(b.unit)),
   };
+}
+
+/** What the student wants to see of the announcements (S-05). */
+export type NewsFilter = Readonly<{
+  unit?: string | undefined;
+  site?: Site | undefined;
+  unreadOnly?: boolean;
+}>;
+
+/** `openId` stays although it is read by now, so that it does not vanish. */
+export const filtered = (
+  rows: readonly AnnouncementRow[],
+  { unit, site, unreadOnly = false }: NewsFilter,
+  openId?: string,
+) =>
+  rows.filter(
+    (row) =>
+      (unit === undefined || row.unit === unit) &&
+      (site === undefined || row.site === site) &&
+      (!unreadOnly || !row.read || row.id === openId),
+  );
+
+/** The units that have announcements, with how many. */
+export function unitsOf(rows: readonly AnnouncementRow[]) {
+  const units = new Map<string, { unit: string; name: string; n: number }>();
+  for (const { unit, unitName } of rows) {
+    const known = units.get(unit) ?? { unit, name: unitName, n: 0 };
+    units.set(unit, { ...known, n: known.n + 1 });
+  }
+  return [...units.values()].sort((a, b) => a.unit.localeCompare(b.unit));
+}
+
+/** Each day of this week, then last week, then month by month. */
+export type Days = Readonly<{
+  kind: 'day' | 'lastWeek' | 'month';
+  /** When the newest of them was posted. */
+  at: PointInTime;
+  rows: readonly AnnouncementRow[];
+}>;
+
+/** Puts what is sorted, newest first, under its days. */
+export function inDays(
+  rows: readonly AnnouncementRow[],
+  now: PointInTime,
+  zone: string,
+): Days[] {
+  const groups = new Map<string, Days & { rows: AnnouncementRow[] }>();
+  for (const row of rows) {
+    const at = row.postedAt;
+    const day = daysFrom(now, at, zone);
+    const week = weeksFrom(now, at, zone);
+    const { year, month } = clockTime(at, zone);
+    const kind =
+      day >= -1 || week === 0 ? 'day' : week === -1 ? 'lastWeek' : 'month';
+    const key =
+      kind === 'day' ? day : kind === 'month' ? `${year}-${month}` : kind;
+    const group = groups.get(String(key));
+    if (group) group.rows.push(row);
+    else groups.set(String(key), { kind, at, rows: [row] });
+  }
+  return [...groups.values()];
 }

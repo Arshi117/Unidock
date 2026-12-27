@@ -11,13 +11,14 @@ import {
 } from '../core/commands';
 import type { SyncOutcome } from '../core/reading';
 import {
-  dueSoon,
   isDue,
   isRunning,
   MINUTES_BETWEEN_SYNCS,
+  onIcon,
 } from '../core/schedule';
 import { pointInTime } from '../core/time';
 import { badgeTitle, texts } from '../pages/texts';
+import { readAnnouncements } from '../store/announcements';
 import { openDatabase } from '../store/database';
 import { moveAnyUnit, readEdSyncState } from '../store/ed';
 import { dropRun, readOverview, readSyncState } from '../store/moodle';
@@ -69,7 +70,13 @@ export default defineBackground(() => {
   closed.catch(() => {});
 
   const showBadge = async () => {
-    const count = dueSoon(await readOverview(await database), now());
+    const saved = await database;
+    const known = onIcon(
+      await readOverview(saved),
+      await readAnnouncements(saved),
+      now(),
+    );
+    const count = known && known.due + known.unread;
     const text =
       count === undefined
         ? '?'
@@ -79,7 +86,7 @@ export default defineBackground(() => {
             ? '99+'
             : String(count);
     await browser.action.setBadgeText({ text });
-    await browser.action.setTitle({ title: badgeTitle(texts.en, count) });
+    await browser.action.setTitle({ title: badgeTitle(texts.en, known) });
   };
 
   const run = async (): Promise<SyncOutcome | 'paused'> => {

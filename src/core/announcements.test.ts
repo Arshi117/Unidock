@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import {
   type Announcement,
+  type AnnouncementRow,
   type Feed,
+  filtered,
+  inDays,
   isFeedWaiting,
   listAnnouncements,
   type SavedAnnouncement,
   toKeep,
+  unitsOf,
 } from './announcements';
 import { coursesToRead } from './jobs';
 import { pointInTime } from './time';
@@ -188,4 +192,90 @@ test('a sync starts with what waited longest and leaves completed courses out', 
   expect(coursesToRead(left, feeds, moves).map(({ id }) => id)).toEqual([
     9002, 9001,
   ]);
+});
+
+describe('what the page shows of the list', () => {
+  const row = (
+    id: number,
+    more: Partial<AnnouncementRow> = {},
+  ): AnnouncementRow => ({
+    id: `ed:${id}`,
+    site: 'ed',
+    unit: 'ABC1234',
+    unitName: 'Boats',
+    title: '',
+    html: '',
+    postedAt: NOW,
+    link: '',
+    read: false,
+    gone: false,
+    ...more,
+  });
+  const rows = [
+    row(1),
+    row(2, { read: true }),
+    row(3, { site: 'moodle', unit: 'ABC1001', unitName: 'Tides' }),
+  ];
+  const ids = (found: readonly AnnouncementRow[]) =>
+    found.map(({ id }) => id.slice(3));
+
+  test('the filters work together, and the opened one does not vanish', () => {
+    expect(ids(filtered(rows, {}))).toEqual(['1', '2', '3']);
+    expect(ids(filtered(rows, { site: 'ed' }))).toEqual(['1', '2']);
+    expect(ids(filtered(rows, { site: 'ed', unreadOnly: true }))).toEqual([
+      '1',
+    ]);
+    expect(filtered(rows, { site: 'ed', unit: 'ABC1001' })).toEqual([]);
+    expect(ids(filtered(rows, { unreadOnly: true }, 'ed:2'))).toEqual([
+      '1',
+      '2',
+      '3',
+    ]);
+  });
+
+  test('the units are named once, by code, with how many each has', () => {
+    expect(unitsOf(rows)).toEqual([
+      { unit: 'ABC1001', name: 'Tides', n: 1 },
+      { unit: 'ABC1234', name: 'Boats', n: 2 },
+    ]);
+  });
+
+  test('stands under its days, then last week, then the months', () => {
+    // Wednesday noon in Melbourne.
+    const now = pointInTime(Date.UTC(2026, 9, 14, 1));
+    const zone = 'Australia/Melbourne';
+    const at = (month: number, day: number, hour = 1) =>
+      pointInTime(Date.UTC(2026, month - 1, day, hour));
+    const times = [
+      at(10, 14),
+      at(10, 13, 13), // Already Wednesday in Melbourne.
+      at(10, 13, 12),
+      at(10, 12),
+      at(10, 11),
+      at(10, 5),
+      at(10, 2),
+      at(9, 30),
+      at(9, 2),
+    ];
+    const days = inDays(
+      times.map((postedAt, n) => row(n, { postedAt })),
+      now,
+      zone,
+    );
+    expect(days.map(({ kind, rows: under }) => [kind, ids(under)])).toEqual([
+      ['day', ['0', '1']],
+      ['day', ['2']],
+      ['day', ['3']],
+      ['lastWeek', ['4', '5']],
+      ['month', ['6']],
+      ['month', ['7', '8']],
+    ]);
+  });
+
+  test('yesterday is a day of its own on a Monday too', () => {
+    const monday = pointInTime(Date.UTC(2026, 9, 12, 1));
+    const sunday = pointInTime(monday - DAY);
+    const [day] = inDays([row(1, { postedAt: sunday })], monday, 'UTC');
+    expect(day?.kind).toBe('day');
+  });
 });

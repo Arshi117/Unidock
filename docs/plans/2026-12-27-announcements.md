@@ -1,6 +1,6 @@
 # Development plan 2: announcements, and only this semester's units
 
-- State: approved by the owner 2026-12-27 ("批准计划", UD-15). Building: .1 to .4 are built.
+- State: approved by the owner 2026-12-27 ("批准计划", UD-15). All five are built.
 - Goal: the owner reads all staff announcements of this semester's units from Ed and Moodle on one page, sees which are unread, and finished units no longer fill Deadlines.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-14 row 2, P-03, P-06, P-12, P-17, P-18, P-21), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-05, S-11, G-02 to G-05, G-09), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-08, D-10, D-13, D-17), the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), probe [E7](../architecture/prototype/2026-12-17-lms-access.md).
 - Follows [plan 1](2026-12-25-deadlines-first.md) and takes over two rows of its "Not in this plan": sorting units, and Ed with its announcements. It overturns nothing there.
@@ -29,7 +29,7 @@
 | .2 | Connect Ed | P0 | Ed stands beside Moodle with its state; Manage units shows which units are on Ed too | .1 | built, not yet tried by the owner |
 | .3 | Ed's announcements | P1 | a page with the staff announcements from Ed, to read in full | .2 | built, not yet tried by the owner |
 | .4 | Moodle's announcements | P1 | the same page holds those from Moodle too, by date | .3 | built, not yet tried by the owner |
-| .5 | The page as designed | P2 | filters, every state of the mock, and unread ones counted on the icon | .4 | not started |
+| .5 | The page as designed | P2 | filters, every state of the mock, and unread ones counted on the icon | .4 | built, not yet tried by the owner |
 
 **Why this order**: .1 first, because every later reader asks only for this semester's units, and Ed refuses requests that come too fast (E7). Then the riskiest, .2: if Unidock cannot get and keep Ed's sign-in, .3 and every later plan about Ed fall away. Moodle comes after Ed because that sign-in already works.
 
@@ -140,7 +140,10 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## .5 · The page as designed
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
+   - Checked with made-up data: every state of 4 in the screen tests, by day and night, in both languages, by keyboard and with axe; the number with each site signed out, old, never opened or partly read. The built extension was tried in Edge and in Chrome with a made-up Moodle and Ed on this computer: "?" before Ed was opened, then unread plus due soon, one less after an announcement was opened on Moodle, and "?" again when Moodle's page was altered.
+   - Compared with the mock from pictures of both, the page by day and by night, the mock by day. Different, apart from the two buttons: **the closed and open letter in front of each announcement are missing** ("Found on the way", .3), the side panel has only what works so far, and the line "Posted" also gives the date.
+   - Not checked: the owner's look beside the mock, half a day of normal use, and the number on the owner's real account.
 2. **Waits for**: .4.
 3. **Files**: `src/pages/` (`Announcements`, `App`, `SidePanel`, texts, styles), `src/core/announcements.ts`, `src/core/schedule.ts`, `src/entrypoints/background.ts`, `wxt.config.ts` (its description), `tests/screens/`, `docs/agents/validation.md`, `README.md`, `README.zh-CN.md`.
 4. **Change**:
@@ -186,14 +189,19 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## Found on the way
 
-- .4: a unit whose announcement forum is not sure, or is ticked when viewed, stands on the page as "Only on Moodle" with a link. The link has no line under it yet, because the styles are a file of .5.
+- .5: D-08 shows "?" on the icon while a site is signed out. So a student who never opens Ed sees "?" all the time, never a number. This follows the text; whether it is wanted is a question for a new version.
+- .5: the mock has no announcements older than last week. Older ones stand under their month.
+- .5: the unit menu of Announcements repeats a few lines of the one in `src/pages/Deadlines.tsx`, which .5 does not name.
+- .5: the menu now has Deadlines before Announcements, and the title of Manage units is as large as that of Announcements, both as in the mock.
+- .4, .5: the screen tests have one test for each look of a state. With all four in one, one ran out of time while another project's tests used the computer.
+- .4: a unit whose announcement forum is not sure, or is ticked when viewed, stands on the page as "Only on Moodle" with a link.
 - .4: replies in the announcement forum are not read. A line says that there is something that cannot be shown.
 - .1: Overdue work on a Moodle page without a unit code cannot be moved away, as P-03 says. Only units stand on Manage units.
 - .1: when every unit left in "This semester" disappears from Moodle at once, a sync says for one day that Moodle can't be read, then believes it (P-21). This can happen when the last such unit is dropped and there is no Moodle page without a unit code.
 - .2: `src/store/units.ts` still says that it is the only place that writes a move. Since .2 the move of a unit on Ed is written in `src/store/ed.ts`, also only on a press. The file is not named by .2, so its comment waits.
 - .2: a Moodle course whose name does not say its semester matches no Ed course, and then both are listed. None was seen.
 - .2: before a new Ed account is taken as the owner of the saved data, Moodle is asked once who is signed in, so that a second person's Ed is not joined to the first one's Moodle (P-17).
-- .1, .2: both READMEs still say that one page works so far. No task names them, so this is to be brought up to date before the branch reaches `main`. The sites they list are right.
+- .1, .2: both READMEs said that one page works so far. Brought up to date in .5.
 - .3: the address of Ed's file host stands in `src/core/announcements.ts`. D-17 wants addresses in `src/university/monash.ts`, which .3 does not name.
 - .3: the page opens a second connection to the database for the announcements, because `entrypoints/app/main.tsx`, which hands out the first, is not named by .3.
 - .3: a unit on Ed that is moved back to "This semester" gets its announcements with the next read of Ed (page opened again, "Sync now" or the half-hour sync), not at once. That needs `entrypoints/background.ts`.

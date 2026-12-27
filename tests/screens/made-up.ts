@@ -441,6 +441,13 @@ const NEWS: AnnouncementRow[] = [
   ),
   row(5, 1, '2025-11-20T10:00', '', { read: true, html: '' }),
 ];
+const NONE: Announcements = {
+  rows: [],
+  notRead: [],
+  failed: [],
+  elsewhere: [],
+  noneOnMoodle: false,
+};
 const news = (saved: Announcements | undefined) => () => ({
   ...overview(),
   news: saved,
@@ -448,23 +455,40 @@ const news = (saved: Announcements | undefined) => () => ({
 
 /** The states of Announcements (S-05). */
 export const NEWS_SCREENS = {
-  news: news({ rows: NEWS, notRead: [], elsewhere: [] }),
+  news: news({ ...NONE, rows: NEWS }),
   newsHostile: news({
+    ...NONE,
     rows: [row(6, 1, '2026-10-14T08:15', '<img src=x>', { html: HOSTILE })],
-    notRead: [],
-    elsewhere: [],
+  }),
+  /** Deadlines and Ed's are there, Moodle's announcements are on their way. */
+  newsMoodleLoading: () => ({
+    ...news({ ...NONE, rows: NEWS.slice(0, 1), noneOnMoodle: true })(),
+    running: READ,
+  }),
+  newsEdLoading: () => ({
+    ...news({ ...NONE, rows: NEWS.slice(1, 2) })(),
+    ed: {},
+  }),
+  newsLoading: () => nothing({ running: READ }),
+  newsUnread: news({
+    ...NONE,
+    rows: NEWS,
+    failed: [
+      { unit: 'ABC1003', path: '/course/view.php?id=3' },
+      { unit: 'ABC1006', path: '/course/view.php?id=6' },
+    ],
   }),
   newsMany: news({
+    ...NONE,
     rows: Array.from({ length: 60 }, (_, n) =>
       row(100 + n, 1 + (n % 8), '2026-09-01T10:00', `Weekly note ${60 - n}`, {
         read: n > 2,
         html: '<p>A long story.</p>'.repeat(60),
       }),
     ),
-    notRead: [],
-    elsewhere: [],
   }),
   newsPartly: news({
+    ...NONE,
     rows: NEWS.slice(1, 3),
     notRead: ['ABC1001', 'ABC1004'],
     elsewhere: [
@@ -472,11 +496,13 @@ export const NEWS_SCREENS = {
       { unit: 'ABC1006', path: '/mod/forum/index.php?id=6' },
     ],
   }),
-  newsEmpty: news({ rows: [], notRead: [], elsewhere: [] }),
+  newsEmpty: news(NONE),
   newsNotRead: news(undefined),
+  /** Moodle signed out before anything was read. */
+  newsSignInFirst: () => nothing(tried('signedOut')),
   /** The deadlines were read, the announcements on Moodle were not (S-05). */
   newsFailed: () => ({
-    ...news({ rows: NEWS, notRead: [], elsewhere: [] })(),
+    ...news({ ...NONE, rows: NEWS })(),
     newsFailed: { since: at('2026-10-14T07:30') },
   }),
 };

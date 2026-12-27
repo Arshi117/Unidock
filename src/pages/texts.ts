@@ -44,6 +44,20 @@ const en = {
   noLongerOn: 'No longer on {site}',
   noTitle: 'No title',
   noAnnouncements: 'No announcements yet',
+  noAnnouncementsHere: 'No announcements here',
+  nothingUnread: 'Nothing unread here',
+  unreadCount: '{n} unread',
+  allRead: 'All read',
+  bothSites: 'Moodle and Ed',
+  source: 'Source',
+  unreadOnly: 'Unread only',
+  lastWeek: 'Last week',
+  loadingShort: 'Loading',
+  cannotReadShort: 'Can’t read',
+  stillLoading:
+    '{site} is still loading. Its announcements are not on this page yet.',
+  newsUnreadOne: 'The announcements of 1 unit could not be read:',
+  newsUnreadMany: 'The announcements of {n} units could not be read:',
   unitsNotRead: 'Not read yet: {units}',
   /** Before the names of forums, each a link. */
   onlyOnMoodle: 'Only on Moodle:',
@@ -114,7 +128,9 @@ const en = {
   unreadUnits: 'Some units could not be read completely:',
   mayBeMore: '{unit} (there may be more that Unidock does not know)',
   badgeUnknown:
-    'What is due soon is not known right now. Open Unidock to see why.',
+    'What is due soon or unread is not known right now. Open Unidock to see why.',
+  badgeUnreadOne: '1 unread announcement',
+  badgeUnreadMany: '{n} unread announcements',
   badgeOne: '1 due in the next 7 days',
   badgeMany: '{n} due in the next 7 days',
   signInTitle: 'Sign in to Moodle',
@@ -187,6 +203,19 @@ const zh: Texts = {
   noAnnouncements: '还没有公告',
   unitsNotRead: '还没有读取：{units}',
   onlyOnMoodle: '只能在 Moodle 上看：',
+  noAnnouncementsHere: '这里没有公告',
+  nothingUnread: '这里没有未读的',
+  unreadCount: '{n} 条未读',
+  allRead: '都已读',
+  bothSites: 'Moodle 和 Ed',
+  source: '来源',
+  unreadOnly: '只看未读',
+  lastWeek: '上周',
+  loadingShort: '读取中',
+  cannotReadShort: '读不了',
+  stillLoading: '{site} 还在读取，它的公告还没有出现在这个页面上。',
+  newsUnreadOne: '有 1 门课的公告没能读取：',
+  newsUnreadMany: '有 {n} 门课的公告没能读取：',
   forums: '讨论区',
   picture: '图片',
   partFile: '文件',
@@ -252,7 +281,9 @@ const zh: Texts = {
   unreadItems: '有 {n} 项没能读出来：',
   unreadUnits: '有些单元没能完整读出来：',
   mayBeMore: '{unit}（可能还有 Unidock 不知道的内容）',
-  badgeUnknown: '现在不知道最近有什么要交。打开 Unidock 查看原因。',
+  badgeUnknown: '现在不知道最近有什么要交、有什么未读。打开 Unidock 查看原因。',
+  badgeUnreadOne: '1 条未读公告',
+  badgeUnreadMany: '{n} 条未读公告',
   badgeOne: '未来 7 天内有 1 项截止',
   badgeMany: '未来 7 天内有 {n} 项截止',
   signInTitle: '请登录 Moodle',
@@ -282,10 +313,17 @@ export const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (all, name) => String(values[name] ?? all));
 
 /** What the browser shows when the pointer rests on Unidock's icon. */
-export function badgeTitle(t: Texts, dueSoon: number | undefined): string {
-  if (dueSoon === undefined) return `Unidock. ${t.badgeUnknown}`;
+export function badgeTitle(
+  t: Texts,
+  known: Readonly<{ due: number; unread: number }> | undefined,
+): string {
+  if (!known) return `Unidock. ${t.badgeUnknown}`;
+  const { due, unread } = known;
+  const parts = [
+    unread > 0 &&
+      fill(unread === 1 ? t.badgeUnreadOne : t.badgeUnreadMany, { n: unread }),
+    due > 0 && fill(due === 1 ? t.badgeOne : t.badgeMany, { n: due }),
+  ].filter((part) => part !== false);
   // Nothing found is not claimed to be nothing due (P-20).
-  if (dueSoon === 0) return 'Unidock';
-  const text = dueSoon === 1 ? t.badgeOne : t.badgeMany;
-  return `Unidock. ${fill(text, { n: dueSoon })}`;
+  return parts.length === 0 ? 'Unidock' : `Unidock. ${parts.join(t.comma)}`;
 }

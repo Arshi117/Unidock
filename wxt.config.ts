@@ -31,7 +31,8 @@ export default defineConfig({
   },
   manifest: {
     name: 'Unidock',
-    description: 'Your Moodle deadlines in one place, on this computer only.',
+    description:
+      'Your deadlines and your teachers’ announcements in one place, on this computer only.',
     key: PUBLIC_KEY,
     // Lowest version with the browser's own Temporal (D-11).
     minimum_chrome_version: '144',

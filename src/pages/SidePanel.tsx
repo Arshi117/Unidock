@@ -39,7 +39,7 @@ export function SidePanel({ page, overview, updating, syncNow }: Props) {
       <div className="rail">
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms */}
         <div role="group" aria-label={t.sources}>
-          <Moodle overview={overview} />
+          <Moodle overview={overview} updating={updating} />
           <Ed overview={overview} />
         </div>
         <div className="sync">
@@ -58,11 +58,11 @@ export function SidePanel({ page, overview, updating, syncNow }: Props) {
       </div>
       <nav aria-label={t.mainMenu}>
         <h2>{t.allUnits}</h2>
-        <a href="#announcements" aria-current={here('announcements')}>
-          {t.announcements}
-        </a>
         <a href="#deadlines" aria-current={here('deadlines')}>
           {t.deadlines}
+        </a>
+        <a href="#announcements" aria-current={here('announcements')}>
+          {t.announcements}
         </a>
         <a href="#units" aria-current={here('units')}>
           {t.manageUnits}
@@ -79,6 +79,8 @@ type SourceProps = {
   readAt: PointInTime | undefined;
   /** Nothing was ever read, because the student has not opened it yet. */
   unconnected?: boolean;
+  /** Its first read is under way. */
+  loading?: boolean;
   /** What else there is to know about the last read. */
   children?: ReactNode;
 };
@@ -89,12 +91,15 @@ function Source({
   outcome,
   readAt,
   unconnected = false,
+  loading = false,
   children,
 }: SourceProps) {
   const { t, write } = useLook();
   const signedOut = outcome === 'signedOut';
   const state = !outcome
-    ? t.notReadYet
+    ? loading
+      ? t.loadingShort
+      : t.notReadYet
     : unconnected
       ? t.notConnected
       : signedOut
@@ -105,6 +110,7 @@ function Source({
             ? t.signedIn
             : t.cannotRead;
   const good = state === t.signedIn;
+  const short = state === t.cannotRead ? t.cannotReadShort : undefined;
   return (
     <WithCard
       label={name}
@@ -119,6 +125,7 @@ function Source({
           </i>
           {name}
           {signedOut && <b>{unconnected ? t.connect : t.signIn}</b>}
+          {(short ?? (loading && state)) && <small>{short ?? state}</small>}
         </>
       }
       buttonProps={{ title: `${name}: ${state}` }}
@@ -148,14 +155,21 @@ function Source({
   );
 }
 
-function Moodle({ overview }: { overview: Overview | undefined }) {
-  const { t, write } = useLook();
+function Moodle({
+  overview,
+  updating,
+}: {
+  overview: Overview | undefined;
+  updating: boolean;
+}) {
+  const { t, write, online } = useLook();
   const read = overview?.hidden ? undefined : overview?.lastRead;
   return (
     <Source
       name="Moodle"
       start={MOODLE_START}
       outcome={overview?.lastTry?.outcome}
+      loading={updating && online && !overview?.lastTry}
       readAt={read?.at}
     >
       {read && (
@@ -170,8 +184,12 @@ function Moodle({ overview }: { overview: Overview | undefined }) {
   );
 }
 
+/** Ed is asked as soon as the page opens, so no try yet means the first one. */
+export const isEdLoading = (overview: Overview | undefined, online: boolean) =>
+  online && overview !== undefined && !overview.hidden && !overview.ed.lastTry;
+
 function Ed({ overview }: { overview: Overview | undefined }) {
-  const { t } = useLook();
+  const { t, online } = useLook();
   const { lastTry, lastRead } = overview?.ed ?? {};
   const unconnected =
     lastTry?.outcome === 'signedOut' &&
@@ -184,6 +202,7 @@ function Ed({ overview }: { overview: Overview | undefined }) {
       outcome={lastTry?.outcome}
       readAt={lastRead}
       unconnected={unconnected}
+      loading={isEdLoading(overview, online)}
     >
       {unconnected && <p>{t.connectEd}</p>}
     </Source>

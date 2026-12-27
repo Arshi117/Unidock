@@ -258,7 +258,8 @@ describe('trouble with the announcements leaves the deadlines alone', () => {
     await sync(forums, altered);
     expect(await readAnnouncements(database)).toMatchObject({
       rows: [],
-      notRead: ['ABC1234'],
+      notRead: [],
+      failed: [{ unit: 'ABC1234', path: '/course/view.php?id=101' }],
     });
     expect((await readOverview(database)).newsFailed).toEqual({});
   });

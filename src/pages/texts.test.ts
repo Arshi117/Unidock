@@ -15,8 +15,13 @@ test('a value is put in as it is, and an unknown place stays', () => {
 });
 
 test('the icon says what it counts, and never that nothing is due', () => {
-  expect(badgeTitle(texts.en, 1)).toBe('Unidock. 1 due in the next 7 days');
-  expect(badgeTitle(texts.en, 3)).toBe('Unidock. 3 due in the next 7 days');
-  expect(badgeTitle(texts.en, 0)).toBe('Unidock');
+  const title = (due: number, unread: number) =>
+    badgeTitle(texts.en, { due, unread });
+  expect(title(1, 0)).toBe('Unidock. 1 due in the next 7 days');
+  expect(title(0, 1)).toBe('Unidock. 1 unread announcement');
+  expect(title(3, 2)).toBe(
+    'Unidock. 2 unread announcements, 3 due in the next 7 days',
+  );
+  expect(title(0, 0)).toBe('Unidock');
   expect(badgeTitle(texts.en, undefined)).toContain('not known');
 });

@@ -5,20 +5,20 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import type { Announcements as Saved } from '../core/announcements';
+import type { NewsFilter, Announcements as Saved } from '../core/announcements';
 import type { Command } from '../core/commands';
 import { isRunning } from '../core/schedule';
 import { watchAnnouncements } from '../store/announcements';
 import type { Overview } from '../store/moodle';
 import { MOODLE_START } from '../university/monash';
-import { Announcements } from './Announcements';
+import { Announcements, NewsFilters, NewsLoading } from './Announcements';
 import { Banners } from './Banners';
 import { Below, Deadlines, Loading, UnitFilter } from './Deadlines';
 import { dateWriter, zoneShown } from './dates';
 import { type Look, LookProvider, useNow, useOnline } from './look';
 import { MoodleLink, Panel } from './parts';
 import { feelPresses } from './press';
-import { PAGES, type PageName, SidePanel } from './SidePanel';
+import { isEdLoading, PAGES, type PageName, SidePanel } from './SidePanel';
 import { fill, type Language, type Texts, texts } from './texts';
 import { isNight, turnTo } from './theme';
 import { Units } from './Units';
@@ -56,7 +56,9 @@ export function App({
   watchNews = watchAnnouncements,
 }: Props) {
   const [overview, setOverview] = useState<Overview | 'failed'>();
-  const [news, setNews] = useState<Saved>();
+  /** Undefined until the store has answered. */
+  const [news, setNews] = useState<{ saved: Saved | undefined }>();
+  const [filter, setFilter] = useState<NewsFilter>({});
   const [pressed, setPressed] = useState(false);
   /** Which was the last try when a press failed. A later one makes it old. */
   const [faultAfter, setFaultAfter] = useState<number>();
@@ -71,7 +73,14 @@ export function App({
   const t = texts[language];
 
   useEffect(() => watch(setOverview, () => setOverview('failed')), [watch]);
-  useEffect(() => watchNews(setNews, () => setOverview('failed')), [watchNews]);
+  useEffect(
+    () =>
+      watchNews(
+        (saved) => setNews({ saved }),
+        () => setOverview('failed'),
+      ),
+    [watchNews],
+  );
   useEffect(() => turnTo(night), [night]);
   useEffect(feelPresses, []);
   const name = {
@@ -142,6 +151,12 @@ export function App({
     )
       ? unitId
       : undefined;
+  const rows = saved?.hidden ? [] : (news?.saved?.rows ?? []);
+  const newsFilter = rows.some((row) => row.unit === filter.unit)
+    ? filter
+    : { ...filter, unit: undefined };
+  const signInFirst = !lists && saved?.lastTry?.outcome === 'signedOut';
+  const edLoading = isEdLoading(saved, online);
 
   return (
     <LookProvider value={look}>
@@ -154,11 +169,18 @@ export function App({
       />
       <main ref={main}>
         <div className="top">
-          <h1 ref={title} tabIndex={-1}>
+          <h1
+            ref={title}
+            className={page === 'deadlines' ? 'date' : ''}
+            tabIndex={-1}
+          >
             {page === 'deadlines' ? look.write.title(now) : name}
           </h1>
           {page === 'deadlines' && lists && (
             <UnitFilter lists={lists} unitId={chosen} choose={setUnitId} />
+          )}
+          {page === 'announcements' && rows.length > 0 && (
+            <NewsFilters rows={rows} filter={newsFilter} choose={setFilter} />
           )}
         </div>
         <Banners
@@ -172,7 +194,31 @@ export function App({
             site={saved.hiddenBy === 'ed' ? 'Ed' : 'Moodle'}
           />
         ) : page === 'announcements' ? (
-          saved && <Announcements saved={news} />
+          saved &&
+          news && (
+            <>
+              {signInFirst && <FirstSignIn t={t} syncNow={syncNow} />}
+              {!news.saved &&
+              !signInFirst &&
+              online &&
+              (updating || edLoading) ? (
+                <NewsLoading />
+              ) : (
+                (news.saved || !signInFirst) && (
+                  <Announcements
+                    // Another choice starts at the top of its own list.
+                    key={JSON.stringify(newsFilter)}
+                    saved={news.saved}
+                    filter={newsFilter}
+                    timeZone={moodleZone ?? timeZone}
+                    updating={updating && online}
+                    edLoading={edLoading}
+                    syncNow={syncNow}
+                  />
+                )
+              )}
+            </>
+          )
         ) : page === 'units' && units ? (
           <Units units={units} send={send} title={title} />
         ) : lists ? (

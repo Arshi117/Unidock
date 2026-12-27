@@ -77,8 +77,8 @@ Each check is listed as: name, command, what it proves, when to run it.
 
 ### screens
 
-- Command: `npm run screens` (exit 0 = pass; about a minute; needs Microsoft Edge on this computer, and downloads no browser)
-- Proves: the Deadlines page in the installed Edge, on the made-up units in `tests/screens/made-up.ts`, in every state this version can be in, by day and by night, in both languages:
+- Command: `npm run screens` (exit 0 = pass; two to four minutes, longer on a busy computer; needs Microsoft Edge on this computer, and downloads no browser)
+- Proves: Deadlines, Announcements and Manage units in the installed Edge, on the made-up data in `tests/screens/made-up.ts`, in every state this version can be in, by day and by night, in both languages:
   - axe finds no fault, and no text on glass is fainter than AA against the least favourable point behind it;
   - every control is reached by keyboard and shows a ring, a card gives the focus back, and nothing is wider than the window from 1440 down to 320 px;
   - what each state says and what it must not say; the page keeps to the extension's own content rules and reaches no address outside.

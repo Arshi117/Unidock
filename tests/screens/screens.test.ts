@@ -659,9 +659,18 @@ describe.concurrent('Announcements', () => {
     expect(await page.locator('h1').innerText()).toBe('Announcements');
     const lines = await notices(page).allInnerTexts();
     expect(lines.slice(0, 3).map((line) => line.split('\n'))).toEqual([
-      ['Boats leave an hour early', 'Unread, Ed, Today 08:15', 'ABC1001'],
-      ['Lab room changed', 'Unread, Moodle, Tue 16:20', 'ABC1002'],
-      ['Guest lecture on Thursday', 'Ed, Mon 09:00', 'ABC1003'],
+      ['Boats leave an hour early', 'Unread, Ed, 08:15', 'ABC1001'],
+      ['Lab room changed', 'Unread, Moodle, 16:20', 'ABC1002'],
+      ['Guest lecture on Thursday', 'Ed, 09:00', 'ABC1003'],
+    ]);
+    expect(lines[3]).toContain('Ed, Fri 2 Oct 10:45');
+    expect(await page.locator('.notices h2').innerText()).toBe('2 unread');
+    expect(await page.locator('.notices h3').allInnerTexts()).toEqual([
+      'Today',
+      'Yesterday',
+      'Monday 12 October',
+      'October 2026',
+      'November 2025',
     ]);
     expect(lines[4]).toContain('No title');
     const text = await reader(page).innerText();
@@ -761,11 +770,52 @@ describe.concurrent('Announcements', () => {
     ).toBe('https://learning.monash.edu/mod/forum/discuss.php?d=2');
   });
 
+  test('filters by source, unit and unread, by keyboard', async ({ open }) => {
+    const page = await open('news');
+    const titles = () => page.locator('.notice b').allInnerTexts();
+    const heading = () => page.locator('.notices h2').innerText();
+    await button(page, 'Unread only').focus();
+    await page.keyboard.press('Enter');
+    expect(await titles()).toEqual([
+      'Boats leave an hour early',
+      'Lab room changed',
+    ]);
+    // The focus stays on the filter.
+    expect(await focused(page)).toContain('Unread only');
+    await page
+      .getByRole('group', { name: 'Source', exact: true })
+      .getByText('Moodle', { exact: true })
+      .click();
+    expect(await titles()).toEqual(['Lab room changed']);
+    expect(await reader(page).locator('h2').innerText()).toBe(
+      'Lab room changed',
+    );
+    await button(page, 'All units').click();
+    expect(await card(page).innerText()).toMatch(
+      /All\s+Every unit\s+5[\s\S]*ABC1001\s+Coastal Biology\s+2/,
+    );
+    await card(page).getByText('ABC1003').click();
+    expect(await card(page).count()).toBe(0);
+    expect(await page.locator('.notices').innerText()).toContain(
+      'Nothing unread here',
+    );
+    await button(page, 'Unread only').click();
+    expect(await page.locator('.notices').innerText()).toContain(
+      'No announcements here',
+    );
+    await button(page, 'Moodle and Ed').click();
+    expect(await titles()).toEqual(['Guest lecture on Thursday']);
+    expect(await heading()).toBe('All read');
+    await page.locator('.filter > button').click();
+    await card(page).getByText('Every unit').click();
+    expect(await titles()).toHaveLength(5);
+  });
+
   test('a forum Unidock does not open is named, with the way to it', async ({
     open,
   }) => {
     const page = await open('newsPartly');
-    const line = page.locator('.missing', { hasText: 'Only on Moodle:' });
+    const line = page.locator('.banner', { hasText: 'Only on Moodle:' });
     expect(
       await line
         .locator('a')
@@ -876,12 +926,34 @@ describe.concurrent('Announcements', () => {
 
   test('nothing read is never shown as nothing there', async ({ open }) => {
     const words = async (name: ScreenName) =>
-      (await open(name)).locator('main .notices').innerText();
-    expect(await words('newsNotRead')).toBe('Not read yet');
+      (await open(name)).locator('main').innerText();
+    expect(await words('newsNotRead')).toContain('Not read yet');
     expect(await words('newsPartly')).toContain(
       'Not read yet: ABC1001, ABC1004',
     );
-    expect(await words('newsEmpty')).toBe('No announcements yet');
+    expect(await words('newsEmpty')).toContain('No announcements yet');
+    expect(await words('newsUnread')).toContain(
+      'The announcements of 2 units could not be read:',
+    );
+    const failed = await open('newsUnread');
+    expect(
+      await failed.getByRole('link', { name: 'ABC1006' }).getAttribute('href'),
+    ).toBe('https://learning.monash.edu/course/view.php?id=6');
+    for (const [name, site] of [
+      ['newsEdLoading', 'Ed'],
+      ['newsMoodleLoading', 'Moodle'],
+    ] as const)
+      expect(await words(name)).toContain(
+        `${site} is still loading. Its announcements are not on this page yet.`,
+      );
+    const loading = await open('newsLoading');
+    expect(await loading.locator('main [aria-busy=true]').count()).toBe(1);
+    expect(await loading.locator('main').innerText()).not.toContain('No ann');
+    const signIn = await open('newsSignInFirst');
+    expect(await signIn.locator('main').innerText()).toContain(
+      'Sign in to Moodle',
+    );
+    expect(await signIn.locator('.notices').count()).toBe(0);
     const other = await open('otherAccount', { at: 'announcements' });
     expect(await other.locator('.notices').count()).toBe(0);
   });
