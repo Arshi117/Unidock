@@ -178,3 +178,12 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 - .2: before a new Ed account is taken as the owner of the saved data, Moodle is asked once who is signed in, so that a second person's Ed is not joined to the first one's Moodle (P-17).
 - .1, .2: both READMEs still say that one page works so far. No task names them, so this is to be brought up to date before the branch reaches `main`. The sites they list are right.
 - .1: the version in `package.json` stays 0.5.0, and [current status](../progress/current-status.md) still says that no task is started: neither file is named by the task.
+
+## To discuss later with the owner
+
+Put off by the owner on 2026-12-27, together with the wider question of how to make what Unidock reads more accurate. Nothing of it is built, and no task waits for it.
+
+- **Graded work can stand under Overdue.** Seen by the owner: SCORM packages with a mark on Moodle's grade page are listed as overdue. Assignments and quizzes have lists with a state or a mark; for every other kind Unidock knows only Moodle's own tick (P-15), and Moodle gave none. Whether the teacher keeps no completion there, or a condition is not met, was not looked at.
+  - Proposed: read each unit's grade page and count a mark above 0 as done, without keeping the mark. 0 and "-" stay open, because missing work can be given 0 automatically.
+  - Not solved by it: activities without a mark, such as a group selection or a forum.
+  - Needs: a new version of P-15 with its hard gates, one more page per unit and sync (D-08), and a task of its own.
