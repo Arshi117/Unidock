@@ -20,8 +20,10 @@ Unidock puts them on one page, so that within a minute you know what is due, wha
 teachers announced and what to study next.
 
 > [!NOTE]
-> **Unidock is still being designed.** There is no app code yet and nothing to install. The
-> pictures show the design, with made-up units and marks.
+> **Unidock is being built, and there is nothing to install yet.** One page works so far, in
+> English: your assignment and quiz deadlines from Moodle, which it reads again by itself. The
+> rest of this page describes the plan. The pictures show the design, with made-up units and
+> marks.
 
 ## What you can do
 
@@ -125,7 +127,7 @@ this will be confirmed with the first release.
 
 Everything decided so far is in [docs/](docs/README.md): what Unidock must do, what it promises,
 every screen, and the research behind them. The rules for coding agents are in
-[AGENTS.md](AGENTS.md). `python3 scripts/check.py` checks the documents.
+[AGENTS.md](AGENTS.md). `python3 scripts/check.py` checks the documents and the code.
 
 ## Problems and suggestions
 

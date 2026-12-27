@@ -18,6 +18,7 @@ All five parts of the [plan](../plans/2026-12-25-deadlines-first.md), each passe
 - .3: every unit's assignment and quiz lists are read too and compared with the calendar; what is doubtful is shown as doubtful.
 - .4: Unidock syncs every 30 minutes and on opening, goes on after an interruption, and shows on its icon what is due in the next 7 days, or "?".
 - .5: the Deadlines page as in the mock, by day and by night, by keyboard, with screen tests in Edge.
+- Both READMEs say what works so far and that the rest is the plan (owner, 2026-12-27: "先改 README").
 
 ## Problems met
 
@@ -46,7 +47,7 @@ All five parts of the [plan](../plans/2026-12-25-deadlines-first.md), each passe
 
 ## Still open
 
-- Both READMEs say that there is no app code yet.
+- `SECURITY.md` still says that Unidock is in the design stage.
 - cheerio's open security notices (plan, "Found on the way"): look again at each update.
 - What the plan leaves out: its table "Not in this plan".
 

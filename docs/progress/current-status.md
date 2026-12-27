@@ -17,7 +17,6 @@ This records only the present, not history: at the end of a task, rewrite the af
 ## Waiting on you
 
 - Is UD-14 done? Then it is merged into `main` and pushed.
-- Both READMEs say "There is no app code yet". May that line change?
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed it may not be reversible.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
