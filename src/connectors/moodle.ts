@@ -1,10 +1,17 @@
 import * as v from 'valibot';
+import type { Forum, Found, NewsLine } from '../core/announcements';
 import type { FoundDate, Item, Progress, Unit } from '../core/deadlines';
 import type { MonthFound, UnitWork } from '../core/jobs';
 import { type Read, type Reason, read, unread } from '../core/reading';
 import { fromUnixSeconds, isZone, type Month } from '../core/time';
 import { unitCode } from '../university/monash';
-import type { Answer, Gate, MoodleCall } from './gate';
+import type { Answer, Gate, MoodleCall, MoodleRequest } from './gate';
+import {
+  type ForumPage,
+  findForum,
+  readForumPage,
+  readPost,
+} from './moodle-announcements';
 import { type Line, type ListKind, pageNumber, readList } from './moodle-lists';
 
 /**
@@ -27,6 +34,22 @@ export interface Moodle {
   units(session: Session): Promise<Read<Unit[]>>;
   calendarMonth(session: Session, month: Month): Promise<Read<MonthFound>>;
   unitWork(session: Session, unitId: number): Promise<Read<UnitWork>>;
+  /** Where the announcements of a unit stand. Opens no forum. */
+  announcementForum(session: Session, unitId: number): Promise<Read<Forum>>;
+  /** One page of their list. Marks nothing read. */
+  announcementList(
+    session: Session,
+    unitId: number,
+    forum: Extract<Forum, { at: 'forum' }>,
+    pageNumber: number,
+  ): Promise<Read<ForumPage | 'otherKind'>>;
+  /** The text of one. Marks nothing read. */
+  announcement(
+    session: Session,
+    unitId: number,
+    line: NewsLine,
+    tracked: boolean,
+  ): Promise<Read<Found>>;
 }
 
 export function createMoodle(gate: Gate): Moodle {
@@ -49,12 +72,13 @@ export function createMoodle(gate: Gate): Moodle {
       await call('core_courseformat_get_state', sesskey, { courseid: unitId }),
     );
 
-  const list = async (
+  /** A page about one unit, for the account the sync is for. */
+  const pageText = async (
     session: Session,
-    kind: ListKind,
     unitId: number,
-  ): Promise<Read<Line[]>> => {
-    const answer = await gate({ list: kind, unitId });
+    request: MoodleRequest,
+  ): Promise<Read<string>> => {
+    const answer = await gate(request);
     if (answer.kind === 'redirect') {
       // Signed out meanwhile, or this list is closed to the student. The data
       // call tells the two apart (D-09).
@@ -70,11 +94,16 @@ export function createMoodle(gate: Gate): Moodle {
       owner.value.sesskey !== session.sesskey
     )
       return unread('unreachable');
-    return readList(
-      answer.kind === 'text' ? answer.text : '',
-      kind,
-      session.timeZone,
-    );
+    return read(answer.kind === 'text' ? answer.text : '');
+  };
+
+  const list = async (
+    session: Session,
+    kind: ListKind,
+    unitId: number,
+  ): Promise<Read<Line[]>> => {
+    const text = await pageText(session, unitId, { list: kind, unitId });
+    return text.ok ? readList(text.value, kind, session.timeZone) : text;
   };
 
   return {
@@ -120,6 +149,31 @@ export function createMoodle(gate: Gate): Moodle {
       return read(
         joinWork(unitId, inUnit.ok ? inUnit.value : undefined, lists, complete),
       );
+    },
+    async announcementForum(session, unitId) {
+      const inUnit = await contents(session, unitId);
+      if (!inUnit.ok) return inUnit;
+      const forums = inUnit.value.filter(
+        (entry) => entry.module === 'forum' && entry.open,
+      );
+      if (forums.length === 0) return read({ at: 'nowhere' });
+      const text = await pageText(session, unitId, { list: 'forum', unitId });
+      return text.ok ? findForum(text.value, unitId, forums) : text;
+    },
+    async announcementList(session, unitId, forum, pageNumber) {
+      const text = await pageText(session, unitId, {
+        forumId: forum.id,
+        pageNumber,
+      });
+      return text.ok ? readForumPage(text.value, forum, pageNumber) : text;
+    },
+    async announcement({ sesskey }, unitId, line, tracked) {
+      const answer = await call('mod_forum_get_discussion_posts', sesskey, {
+        discussionid: line.id,
+        sortby: 'created',
+        sortdirection: 'ASC',
+      });
+      return readPost(answer, unitId, line, tracked);
     },
   };
 }
@@ -236,6 +290,7 @@ const Contents = v.object({
       module: v.string(),
       uservisible: v.boolean(),
       hascmrestrictions: v.boolean(),
+      sectionnumber: v.optional(v.number()),
       // Both are missing where Moodle does not keep track.
       isoverallcomplete: v.optional(v.boolean()),
       completionstate: v.optional(v.number()),
@@ -252,6 +307,9 @@ type Entry = Readonly<{
   done: boolean;
   /** Done because of a mark, not only ticked. */
   passed: boolean;
+  /** Moodle keeps its completion. */
+  isTracked: boolean;
+  section?: number;
 }>;
 
 /** Everything that stands on the page of a unit. */
@@ -273,6 +331,12 @@ export function readContents(answer: Read<unknown>): Read<Entry[]> {
         open: entry.uservisible,
         done: entry.isoverallcomplete ?? false,
         passed: (entry.completionstate ?? 0) > 1,
+        isTracked:
+          entry.completionstate !== undefined ||
+          entry.isoverallcomplete !== undefined,
+        ...(entry.sectionnumber === undefined
+          ? {}
+          : { section: entry.sectionnumber }),
       })),
   );
 }

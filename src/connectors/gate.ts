@@ -12,16 +12,22 @@ const PAGES = {
   myCourses: '/my/courses.php',
 } as const;
 
-/** The lists of one unit. They open no single activity (P-15 rule 4). */
+/**
+ * The lists of one unit. They open no single activity (P-15 rule 4), and the
+ * one of the forums shows nothing of what was written in them.
+ */
 const LISTS = {
   assign: '/mod/assign/index.php',
   quiz: '/mod/quiz/index.php',
+  forum: '/mod/forum/index.php',
 } as const;
 
 const CALLS = [
   'core_course_get_enrolled_courses_by_timeline_classification',
   'core_calendar_get_calendar_monthly_view',
   'core_courseformat_get_state',
+  // Gives the text of an announcement and marks nothing read (E7).
+  'mod_forum_get_discussion_posts',
 ] as const;
 
 export type MoodlePage = keyof typeof PAGES;
@@ -30,6 +36,11 @@ export type MoodleCall = (typeof CALLS)[number];
 export type MoodleRequest =
   | { readonly page: MoodlePage }
   | { readonly list: keyof typeof LISTS; readonly unitId: number }
+  /**
+   * One page of the list in the announcement forum. moodle-announcements.ts
+   * says which forum that is; no other one is asked for (N-05).
+   */
+  | { readonly forumId: number; readonly pageNumber: number }
   | {
       readonly call: MoodleCall;
       readonly args: Readonly<Record<string, string | number | boolean>>;
@@ -110,6 +121,16 @@ function build(request: MoodleRequest | EdRequest): [URL, RequestInit] {
     if (!Number.isSafeInteger(request.unitId)) throw refused('unit');
     const url = new URL(LISTS[request.list], MOODLE_ORIGIN);
     url.searchParams.set('id', String(request.unitId));
+    return [url, { method: 'GET' }];
+  }
+  if ('forumId' in request) {
+    const { forumId, pageNumber } = request;
+    if (!Number.isSafeInteger(forumId) || forumId < 1) throw refused('forum');
+    if (!Number.isSafeInteger(pageNumber) || pageNumber < 0)
+      throw refused('page');
+    const url = new URL('/mod/forum/view.php', MOODLE_ORIGIN);
+    url.searchParams.set('f', String(forumId));
+    if (pageNumber > 0) url.searchParams.set('p', String(pageNumber));
     return [url, { method: 'GET' }];
   }
   if (!CALLS.includes(request.call)) throw refused(request.call);

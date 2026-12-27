@@ -184,6 +184,7 @@ describe('what cannot be read', () => {
     expect(await readAnnouncements(database)).toEqual({
       rows: [],
       notRead: ['ABC1234'],
+      elsewhere: [],
     });
   });
 

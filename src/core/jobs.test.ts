@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { FoundDate } from './deadlines';
 import {
   type Before,
+  type DeadlineJob,
   gather,
-  type Job,
   type MonthJob,
   openJobs,
   planJobs,
@@ -12,7 +12,7 @@ import {
 import { pointInTime } from './time';
 
 const NOTHING: Before = { asked: 0, units: new Set(), inCalendar: 0 };
-const month = (more: Partial<MonthJob> = {}): Job => ({
+const month = (more: Partial<MonthJob> = {}): DeadlineJob => ({
   id: 'month',
   tries: 1,
   month: { year: 2026, month: 11 },
@@ -20,7 +20,7 @@ const month = (more: Partial<MonthJob> = {}): Job => ({
   ...more,
 });
 const work = { complete: true, items: [], dates: [], done: new Set<string>() };
-const unit = (id: number, more: Partial<UnitJob> = {}): Job => ({
+const unit = (id: number, more: Partial<UnitJob> = {}): DeadlineJob => ({
   id: `unit:${id}`,
   tries: 1,
   unit: { id, name: `Unit ${id}` },
@@ -28,8 +28,8 @@ const unit = (id: number, more: Partial<UnitJob> = {}): Job => ({
   ...more,
 });
 /** The same job, without anything found. */
-const without = ({ found: _, ...job }: Job) => job as Job;
-const ids = (jobs: Job[], before = NOTHING) =>
+const without = ({ found: _, ...job }: DeadlineJob) => job as DeadlineJob;
+const ids = (jobs: DeadlineJob[], before = NOTHING) =>
   openJobs(jobs, before).map((job) => job.id);
 
 test('deadlines come first: the months in order, then the units', () => {

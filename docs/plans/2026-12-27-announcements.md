@@ -1,6 +1,6 @@
 # Development plan 2: announcements, and only this semester's units
 
-- State: approved by the owner 2026-12-27 ("批准计划", UD-15). Building: .1, .2 and .3 are built.
+- State: approved by the owner 2026-12-27 ("批准计划", UD-15). Building: .1 to .4 are built.
 - Goal: the owner reads all staff announcements of this semester's units from Ed and Moodle on one page, sees which are unread, and finished units no longer fill Deadlines.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-14 row 2, P-03, P-06, P-12, P-17, P-18, P-21), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-05, S-11, G-02 to G-05, G-09), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-08, D-10, D-13, D-17), the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), probe [E7](../architecture/prototype/2026-12-17-lms-access.md).
 - Follows [plan 1](2026-12-25-deadlines-first.md) and takes over two rows of its "Not in this plan": sorting units, and Ed with its announcements. It overturns nothing there.
@@ -28,7 +28,7 @@
 | .1 | Sort units | P0 | finished units moved to Completed are gone from Deadlines and from the number on the icon | nothing | built, not yet tried by the owner |
 | .2 | Connect Ed | P0 | Ed stands beside Moodle with its state; Manage units shows which units are on Ed too | .1 | built, not yet tried by the owner |
 | .3 | Ed's announcements | P1 | a page with the staff announcements from Ed, to read in full | .2 | built, not yet tried by the owner |
-| .4 | Moodle's announcements | P1 | the same page holds those from Moodle too, by date | .3 | not started |
+| .4 | Moodle's announcements | P1 | the same page holds those from Moodle too, by date | .3 | built, not yet tried by the owner |
 | .5 | The page as designed | P2 | filters, every state of the mock, and unread ones counted on the icon | .4 | not started |
 
 **Why this order**: .1 first, because every later reader asks only for this semester's units, and Ed refuses requests that come too fast (E7). Then the riskiest, .2: if Unidock cannot get and keep Ed's sign-in, .3 and every later plan about Ed fall away. Moodle comes after Ed because that sign-in already works.
@@ -113,8 +113,12 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## .4 · Moodle's announcements
 
-1. **Status**: looked at 2026-12-27, waiting for the owner's decision on one point. Nothing is built.
-   - Looked at on the owner's account with their yes, reading only, and compared with Moodle's public source (4.5). No forum was opened that was not surely the announcement forum. Texts were asked for only where the post was already read.
+1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
+   - **Decided by the owner on 2026-12-27** ("打开后再核对"): a forum is opened only when it is the one forum of its unit with the signs below and opening ticks nothing. It is read only when its page says that it is an announcement forum. Any other one is thrown away unread, nothing of it is saved, and it is never opened again. So "no request to any other forum" in 6 now allows one such opening of a wrongly recognised forum.
+   - Checked with made-up data: all of 6 except the last sentence. Also a forum of another kind that has every sign (opened once, nothing kept), a sync the browser stops in the middle of the texts, a completed unit, another account, and the page with Moodle's pictures and files. The built extension was tried in Edge and in Chrome with a made-up Moodle on this computer: first sync, a picture that needs the sign-in, one opened on Moodle is read here after the next sync, and an altered page brings the line on top while the deadlines stay.
+   - Not checked: the loaded extension with the real Moodle, so also not "the same announcements as on Moodle" nor the unread state before and after.
+   - How "read" is taken over (D-10): Moodle's age limit is a number of whole days. A post still unread there at 2 days and 5 hours proves a limit of 3 days or more, so "read" is believed for posts younger than 3 days. What one unit proves holds for all. An older one that Moodle calls read stays unread here.
+   - Looked at first, on the owner's account with their yes, reading only, and compared with Moodle's public source (4.5). No forum was opened that was not surely the announcement forum. Texts were asked for only where the post was already read.
    - **Can the announcement forum be told without opening another one?** Only in part. `/mod/forum/index.php?id={unit}` lists the forums and opens none. Its table "General forums" holds the announcement forum, and also every other forum of the unit's first section. So a forum in that table that stands in a later section is surely the announcement forum (or a "social" one). One in the first section, the usual place, is not sure. It has one more sign, that nobody can end the subscription to it, but a teacher can set that for any forum. Moodle's block "Latest announcements" names it surely, but few units show the block.
    - The forum's own page says it for certain: its body has the class `forumtype-news`. That is known only after opening it.
    - Every unit looked at that lists its forums had exactly one forum with both signs. Where it could be checked it was the announcement forum.
@@ -182,6 +186,8 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## Found on the way
 
+- .4: a unit whose announcement forum is not sure, or is ticked when viewed, stands on the page as "Only on Moodle" with a link. The link has no line under it yet, because the styles are a file of .5.
+- .4: replies in the announcement forum are not read. A line says that there is something that cannot be shown.
 - .1: Overdue work on a Moodle page without a unit code cannot be moved away, as P-03 says. Only units stand on Manage units.
 - .1: when every unit left in "This semester" disappears from Moodle at once, a sync says for one day that Moodle can't be read, then believes it (P-21). This can happen when the last such unit is dropped and there is no Moodle page without a unit code.
 - .2: `src/store/units.ts` still says that it is the only place that writes a move. Since .2 the move of a unit on Ed is written in `src/store/ed.ts`, also only on a press. The file is not named by .2, so its comment waits.

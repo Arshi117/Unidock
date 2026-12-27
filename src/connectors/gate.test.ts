@@ -32,13 +32,19 @@ test('a page is asked from Moodle with the student’s session, and redirects ar
   });
 });
 
-test('a unit’s list is asked for by the number of the unit', async () => {
+test('a list is asked for by the number of its unit or forum', async () => {
   const { gate, sent } = recording(() => new Response(''));
   await gate({ list: 'assign', unitId: 101 });
   await gate({ list: 'quiz', unitId: 102 });
+  await gate({ list: 'forum', unitId: 101 });
+  await gate({ forumId: 51, pageNumber: 0 });
+  await gate({ forumId: 51, pageNumber: 2 });
   expect(sent.map(({ url, init }) => [init.method, url])).toEqual([
     ['GET', 'https://learning.monash.edu/mod/assign/index.php?id=101'],
     ['GET', 'https://learning.monash.edu/mod/quiz/index.php?id=102'],
+    ['GET', 'https://learning.monash.edu/mod/forum/index.php?id=101'],
+    ['GET', 'https://learning.monash.edu/mod/forum/view.php?f=51'],
+    ['GET', 'https://learning.monash.edu/mod/forum/view.php?f=51&p=2'],
   ]);
 });
 
@@ -71,8 +77,11 @@ test('a data call names one method and carries the key of the session', async ()
 test.each([
   { page: 'https://example.com/' },
   { page: 'toString' },
-  { list: 'forum', unitId: 1 },
+  { list: 'workshop', unitId: 1 },
   { list: 'assign', unitId: '1&action=grading' },
+  { forumId: '51&mark=read', pageNumber: 0 },
+  { forumId: 51, pageNumber: -1 },
+  { call: 'mod_forum_set_subscription_state', args: {}, sesskey: 'k' },
   {
     call: 'core_completion_update_activity_completion_status_manually',
     args: {},

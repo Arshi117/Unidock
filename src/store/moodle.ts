@@ -1,4 +1,5 @@
 import { liveQuery } from 'dexie';
+import { isNewsWaiting, unitsWithNews } from '../core/announcements';
 import {
   changedDeadlines,
   type DeadlineLists,
@@ -16,21 +17,26 @@ import {
 import {
   BELIEVE_EMPTY,
   type Before,
+  type DeadlineJob,
   type Gathered,
   inCalendar,
+  isNews,
   type Job,
+  type NewsJob,
+  planNews,
   unitsWithWork,
   whatWasThere,
 } from '../core/jobs';
 import type { SyncOutcome } from '../core/reading';
 import { isRunning, type SyncState } from '../core/schedule';
-import type { PointInTime } from '../core/time';
+import { type PointInTime, pointInTime } from '../core/time';
 import {
   byUnit,
   type Group,
   isWaiting,
   joinMoves,
   type Moves,
+  moodleUnit,
   type Site,
   type SortedUnit,
   sortedUnits,
@@ -264,21 +270,115 @@ export function dropRun(database: Database): Promise<void> {
   );
 }
 
-export const readJobs = (database: Database): Promise<Job[]> =>
-  database.jobs.toArray();
+export const readJobs = async (database: Database): Promise<DeadlineJob[]> =>
+  (await database.jobs.toArray()).flatMap((job) => (isNews(job) ? [] : job));
+export const readNewsJobs = async (database: Database): Promise<NewsJob[]> =>
+  (await database.jobs.toArray()).filter(isNews);
 export const saveJobs = (database: Database, jobs: readonly Job[]) =>
   database.jobs.bulkPut([...jobs]);
 
-export async function readSyncState(database: Database): Promise<SyncState> {
-  const [state, units, moves] = await Promise.all([
+/** Whether a unit was moved back and its deadlines were not read since. */
+export async function isUnitWaiting(database: Database): Promise<boolean> {
+  const [{ lastRead }, units, moves] = await Promise.all([
     siteState(database),
     database.units.toArray(),
     readMoves(database),
   ]);
-  const { lastRead } = state;
-  if (!lastRead) return state;
-  const waiting = units.some((unit) => isWaiting(unit, moves, lastRead));
+  return (
+    lastRead !== undefined &&
+    units.some((unit) => isWaiting(unit, moves, lastRead))
+  );
+}
+
+/** The units whose announcements are read, with how that stands. */
+async function newsState(database: Database) {
+  const [{ lastRead }, units, moves, feeds] = await Promise.all([
+    siteState(database),
+    database.units.toArray(),
+    readMoves(database),
+    database.feeds.toArray(),
+  ]);
+  const feedOf = new Map(feeds.map((feed) => [feed.id, feed]));
+  return unitsWithNews(units, moves, lastRead).map((unit) => {
+    const feed = feedOf.get(moodleUnit(unit.id));
+    return { unit, feed, isWaiting: isNewsWaiting(unit, feed, moves) };
+  });
+}
+
+export async function readSyncState(database: Database): Promise<SyncState> {
+  const state = await siteState(database);
+  if (!state.lastRead) return state;
+  const waiting =
+    (await isUnitWaiting(database)) ||
+    (await newsState(database)).some((unit) => unit.isWaiting);
   return { ...state, waiting };
+}
+
+/**
+ * Begins the second part of a sync, the announcements. The one that waited
+ * longest comes first. Until `endNews` the sync counts as under way, so it goes
+ * on when the browser stops it (D-08).
+ */
+export function beginNews(database: Database, at: PointInTime): Promise<void> {
+  const { sites, jobs, units, moves, courses, feeds } = database;
+  return database.transaction(
+    'rw',
+    [sites, jobs, units, moves, courses, feeds],
+    async () => {
+      const waited = (await newsState(database)).sort(
+        (a, b) =>
+          Number(b.isWaiting) - Number(a.isWaiting) ||
+          (a.feed?.readAt ?? 0) - (b.feed?.readAt ?? 0) ||
+          a.unit.id - b.unit.id,
+      );
+      await jobs.clear();
+      await jobs.bulkPut(planNews(waited.map(({ unit }) => unit.id)));
+      const begun: SiteState = {
+        ...(await siteState(database)),
+        running: at,
+      };
+      await sites.put(begun);
+    },
+  );
+}
+
+/** When the announcements that are being read began, if a sync was there. */
+export async function newsUnderWay(
+  database: Database,
+  now: PointInTime,
+): Promise<PointInTime | undefined> {
+  const state = await siteState(database);
+  return isRunning(state, now) && (await readNewsJobs(database)).length > 0
+    ? state.running
+    : undefined;
+}
+
+/**
+ * Ends a sync after the announcements. Units that were not read are marked, for
+ * the line on top of the page. A sign-out concerns all of Moodle.
+ */
+export function endNews(
+  database: Database,
+  at: PointInTime,
+  outcome: 'done' | 'signedOut' | 'otherAccount',
+): Promise<void> {
+  const { sites, jobs, feeds } = database;
+  return database.transaction('rw', [sites, jobs, feeds], async () => {
+    for (const { newsOf, found } of await readNewsJobs(database)) {
+      if (found || outcome !== 'done') continue;
+      const id = moodleUnit(newsOf);
+      const feed = (await feeds.get(id)) ?? { id, firstAt: at };
+      await feeds.put({ ...feed, failedAt: at });
+    }
+    await jobs.clear();
+    await sites.put(
+      defined({
+        ...(await siteState(database)),
+        ...NOT_RUNNING,
+        ...(outcome === 'done' ? {} : { lastTry: { at, outcome } }),
+      }),
+    );
+  });
 }
 
 /** What the student sorted (P-18), one group for a unit on both sites. */
@@ -364,6 +464,8 @@ export type Overview = SyncState &
     unread: readonly UnreadUnit[];
     /** Every unit in its group (S-11). Missing whenever `lists` is. */
     units?: Readonly<Record<Group, readonly SortedUnit[]>>;
+    /** The last try to read announcements on Moodle failed for some unit. */
+    newsFailed?: Readonly<{ since?: PointInTime }>;
   }>;
 
 export async function readOverview(database: Database): Promise<Overview> {
@@ -383,6 +485,10 @@ export async function readOverview(database: Database): Promise<Overview> {
   if (hiddenBy) return { ...state, hidden: true, hiddenBy, unread: [] };
   const saved = await allSaved(database, { lastRead, timeZone });
   if (!lastRead || !saved) return { ...state, hidden: false, unread: [] };
+  const failed = (await newsState(database)).filter(
+    ({ feed }) => feed?.failedAt !== undefined,
+  );
+  const since = failed.flatMap(({ feed }) => feed?.readAt ?? []);
   return {
     ...state,
     hidden: false,
@@ -390,6 +496,13 @@ export async function readOverview(database: Database): Promise<Overview> {
     lastRead,
     ...(timeZone ? { timeZone } : {}),
     unread: unreadUnits(saved),
+    ...(failed.length === 0
+      ? {}
+      : {
+          newsFailed: since.length
+            ? { since: pointInTime(Math.min(...since)) }
+            : {},
+        }),
     units: sortedUnits(
       await database.units.toArray(),
       await readMoves(database),
@@ -414,6 +527,7 @@ export function watchOverview(
         database.sites,
         database.moves,
         database.courses,
+        database.feeds,
       ],
       () => readOverview(database),
     ),

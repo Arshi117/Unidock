@@ -71,6 +71,7 @@ export type MadeUpActivity = {
   closed?: boolean;
   /** Hidden from the student on Moodle too. */
   hidden?: boolean;
+  section?: number;
 };
 
 /** The same two, with the dates as Moodle writes them in Melbourne's time. */
@@ -92,6 +93,139 @@ export const quizWork: MadeUpActivity = {
   state: '',
 };
 
+export type MadeUpPost = {
+  id: number;
+  title?: string;
+  message?: string;
+  /** Seconds. */
+  created: number;
+  modified?: number;
+  unread?: boolean;
+  files?: string[];
+  replies?: number;
+};
+export type MadeUpForum = {
+  unitId: number;
+  /** Moodle's two numbers of it: of the forum, and of its place in the unit. */
+  id: number;
+  cmid: number;
+  name?: string;
+  section?: number;
+  kind?: string;
+  /** False when the student may end the subscription. */
+  forced?: boolean;
+  /** False when Moodle does not keep what is read in it. */
+  tracked?: boolean;
+  completion?: 0 | 1;
+  /** Named in the unit, but not listed on the page of the forums. */
+  unlisted?: boolean;
+  posts?: MadeUpPost[];
+};
+const asActivity = (forum: MadeUpForum): MadeUpActivity => ({
+  unitId: forum.unitId,
+  cmid: forum.cmid,
+  module: 'forum',
+  name: forum.name ?? 'Announcements',
+  section: forum.section ?? 0,
+  ...(forum.completion === undefined ? {} : { completion: forum.completion }),
+});
+
+/** The page that lists the forums of a unit. */
+export function forumsPage(forums: MadeUpForum[], userId = 7): string {
+  const cells = (one: MadeUpForum) => [
+    `<a href="view.php?f=${one.id}">${one.name ?? 'Announcements'}</a>`,
+    '<table class="generaltable"><tr><td>A description</td></tr></table>',
+    `<a href="view.php?f=${one.id}">${one.posts?.length ?? 0}</a>`,
+    one.tracked === false
+      ? '-'
+      : `<span class="unread"><a href="view.php?f=${one.id}#unread">${one.posts?.filter((post) => post.unread).length ?? 0}</a><a title="Mark all read" href="markposts.php?f=${one.id}&amp;mark=read&amp;sesskey=x"><i></i></a></span>`,
+    '<form method="post" action="settracking.php"><button>Yes</button></form>',
+    one.forced === false
+      ? '<form method="post" action="subscribe.php"><button>Yes</button></form>'
+      : 'Yes',
+  ];
+  const titles = [
+    'Forum',
+    'Description',
+    'Discussions',
+    'Unread posts',
+    'Track',
+    'Subscribed',
+  ];
+  const table = (head: string[], rows: string[][]) =>
+    rows.length === 0
+      ? ''
+      : `<table class="generaltable"><thead><tr>${head.map((title) => `<th>${title}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const isGeneral = (one: MadeUpForum) =>
+    (one.kind ?? 'news') === 'news' || (one.section ?? 0) === 0;
+  const listed = forums.filter((one) => !one.unlisted);
+  return page(
+    userId,
+    table(titles, listed.filter(isGeneral).map(cells)) +
+      table(
+        ['Week', ...titles],
+        listed
+          .filter((one) => !isGeneral(one))
+          .map((one) => ['Week 1', ...cells(one)]),
+      ),
+  ).replace(
+    '<body>',
+    '<body id="page-mod-forum-index" class="path-mod-forum">',
+  );
+}
+
+const POSTS_ON_A_PAGE = 100;
+
+/** One page of the list in a forum. */
+export function forumPage(
+  { id, kind = 'news', posts = [] }: MadeUpForum,
+  { pageNumber = 0, userId = 7 } = {},
+): string {
+  const time = (name: string, at: number) =>
+    `<time id="time-${name}-1" data-timestamp="${at}">1 Nov</time>`;
+  const rows = posts
+    .slice(pageNumber * POSTS_ON_A_PAGE, (pageNumber + 1) * POSTS_ON_A_PAGE)
+    .map(
+      (post) =>
+        `<tr class="discussion subscribed${post.unread ? ' hasunread' : ''}" data-region="discussion-list-item" data-discussionid="${post.id}" data-forumid="${id}"><td></td><th scope="row"><a href="https://learning.monash.edu/mod/forum/discuss.php?d=${post.id}" title="${post.title ?? `Note ${post.id}`}">Short…</a></th><td>Teacher Nobody</td><td>${time('created', post.created)}${time('modified', post.modified ?? post.created)}</td></tr>`,
+    );
+  const pages = Math.ceil(posts.length / POSTS_ON_A_PAGE);
+  const paging =
+    pages > 1
+      ? `<nav class="pagination"><ul>${Array.from({ length: pages }, (_, n) => `<li><a href="https://learning.monash.edu/mod/forum/view.php?f=${id}&amp;p=${n}">${n + 1}</a></li>`).join('')}</ul></nav>`
+      : '';
+  return page(
+    userId,
+    posts.length === 0
+      ? '<div class="forumnodiscuss alert">(No announcements have been posted yet.)</div>'
+      : `${paging}<table class="table discussion-list"><tbody>${rows.join('')}</tbody></table>`,
+  ).replace('<body>', `<body class="path-mod-forum forumtype-${kind}">`);
+}
+
+/** What the call for the text of a discussion answers. */
+export const postsAnswer = (post: MadeUpPost, tracked = true) => ({
+  posts: [
+    ...Array.from({ length: post.replies ?? 0 }, (_, n) => ({
+      id: post.id * 100 + n + 1,
+      hasparent: true,
+      message: 'Words of a student',
+    })),
+    {
+      id: post.id * 100,
+      discussionid: post.id,
+      hasparent: false,
+      subject: post.title ?? `Note ${post.id}`,
+      message: post.message ?? '<p>Made up.</p>',
+      author: { id: 900, fullname: 'Teacher Nobody' },
+      timecreated: post.created,
+      timemodified: post.modified ?? post.created,
+      unread: tracked ? (post.unread ?? false) : null,
+      isdeleted: false,
+      attachments: (post.files ?? []).map((filename) => ({ filename })),
+    },
+  ],
+});
+
 /** The answer is JSON inside JSON, as Moodle sends it. */
 export const contents = (activities: MadeUpActivity[]) =>
   JSON.stringify({
@@ -104,6 +238,7 @@ export const contents = (activities: MadeUpActivity[]) =>
       uservisible: !rest.closed && !rest.hidden,
       hascmrestrictions: rest.closed ?? false,
       istrackeduser: true,
+      sectionnumber: rest.section ?? 1,
       ...(completion === undefined
         ? {}
         : { completionstate: completion, isoverallcomplete: completion > 0 }),
@@ -181,6 +316,7 @@ export type MadeUpMoodle = {
   courses: unknown[];
   events: MadeUpEvent[];
   activities?: MadeUpActivity[];
+  forums?: MadeUpForum[];
   /** An answer to give instead, for the requests it picks. */
   instead?: (request: MoodleRequest) => Answer | undefined;
 };
@@ -188,7 +324,11 @@ export type MadeUpMoodle = {
 /** A gate to the made-up Moodle that writes down every request. */
 export function madeUpGate(moodle: MadeUpMoodle) {
   const requests: MoodleRequest[] = [];
-  const activities = moodle.activities ?? [essayWork, quizWork];
+  const forums = moodle.forums ?? [];
+  const activities = [
+    ...(moodle.activities ?? [essayWork, quizWork]),
+    ...forums.map(asActivity),
+  ];
   const answer = (request: MoodleRequest): Answer => {
     const instead = moodle.instead?.(request);
     if (instead) return instead;
@@ -196,6 +336,13 @@ export function madeUpGate(moodle: MadeUpMoodle) {
       return moodle.userId ? startPage(moodle.userId) : { kind: 'redirect' };
     if ('list' in request) {
       if (!moodle.userId) return { kind: 'redirect' };
+      if (request.list === 'forum')
+        return text(
+          forumsPage(
+            forums.filter((one) => one.unitId === request.unitId),
+            moodle.userId,
+          ),
+        );
       const inList = activities.filter(
         (one) =>
           one.unitId === request.unitId &&
@@ -205,7 +352,25 @@ export function madeUpGate(moodle: MadeUpMoodle) {
       );
       return text(listPage(request.list, inList, { userId: moodle.userId }));
     }
+    if ('forumId' in request) {
+      const forum = forums.find((one) => one.id === request.forumId);
+      return moodle.userId && forum
+        ? text(
+            forumPage(forum, {
+              pageNumber: request.pageNumber,
+              userId: moodle.userId,
+            }),
+          )
+        : { kind: 'redirect' };
+    }
     if (!moodle.userId) return callFailure('servicerequireslogin');
+    if (request.call === 'mod_forum_get_discussion_posts') {
+      for (const { posts, tracked } of forums)
+        for (const post of posts ?? [])
+          if (post.id === request.args.discussionid)
+            return callAnswer(postsAnswer(post, tracked));
+      return callFailure('nopermissions');
+    }
     if (request.call === 'core_courseformat_get_state')
       return callAnswer(
         contents(

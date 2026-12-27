@@ -39,12 +39,30 @@ export function Announcements({ saved }: { saved: Saved | undefined }) {
         <p>{t.notReadYet}</p>
       </Panel>
     );
-  const { rows, notRead } = saved;
+  const { rows, notRead, elsewhere } = saved;
   const open = rows.find((row) => row.id === openId) ?? rows[0];
-  const missing = notRead.length > 0 && (
-    <p className="missing">
-      {fill(t.unitsNotRead, { units: notRead.join(t.comma) })}
-    </p>
+  const missing = (notRead.length > 0 || elsewhere.length > 0) && (
+    <>
+      {notRead.length > 0 && (
+        <p className="missing">
+          {fill(t.unitsNotRead, { units: notRead.join(t.comma) })}
+        </p>
+      )}
+      {/* Unidock does not open these, so that it changes nothing there. */}
+      {elsewhere.length > 0 && (
+        <p className="missing">
+          {t.onlyOnMoodle}{' '}
+          {elsewhere.map(({ unit, name, path }, n) => (
+            <span key={path}>
+              {n > 0 && t.comma}
+              <MoodleLink path={path}>
+                {unit} {name ?? t.forums}
+              </MoodleLink>
+            </span>
+          ))}
+        </p>
+      )}
+    </>
   );
   if (!open)
     return (

@@ -73,6 +73,12 @@ export function Banners({ overview, fault, syncNow }: Props) {
         ) : (
           siteTrouble('Ed', ED_START, ed?.lastTry?.outcome, ed?.lastRead)
         )}
+        {/* Trouble with all of Moodle has its own line already. */}
+        {overview?.newsFailed && lastTry?.outcome === 'done' && (
+          <Banner actions={again}>
+            {t.newsFailed + since(overview.newsFailed.since)}
+          </Banner>
+        )}
       </>
     );
   };

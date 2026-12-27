@@ -40,7 +40,7 @@ beforeAll(async () => {
       port: 0,
       headers: {
         'content-security-policy':
-          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://static.au.edusercontent.com; font-src 'self'",
+          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://static.au.edusercontent.com; font-src 'self'",
       },
     },
   });
@@ -227,19 +227,17 @@ const wide = (page: Page) =>
   });
 
 describe.concurrent('every state', () => {
+  // One test for each look, so that a busy computer has time for all of them.
   for (const name of NAMES)
-    test(`${name}: readable by day and night, in both languages`, async ({
-      open,
-    }) => {
-      for (const look of LOOKS) {
+    for (const look of LOOKS) {
+      const night = look.now === NIGHT;
+      test(`${name}: readable by ${night ? 'night' : 'day'}, in ${look.language}`, async ({
+        open,
+      }) => {
         const page = await open(name, look);
-        const night = look.now === NIGHT;
-        expect(
-          await page
-            .locator('html')
-            .getAttribute('class')
-            .then((c) => c ?? ''),
-        ).toBe(night ? 'dark' : '');
+        expect((await page.locator('html').getAttribute('class')) ?? '').toBe(
+          night ? 'dark' : '',
+        );
         // The folded lists are read as well.
         await page.evaluate(() => {
           for (const fold of document.querySelectorAll('details'))
@@ -248,9 +246,8 @@ describe.concurrent('every state', () => {
         expect(await findings(page)).toEqual([]);
         expect(await wide(page)).toBe(false);
         expect(await faintOnGlass(page)).toEqual({ checked: true, faint: [] });
-        await page.context().close();
-      }
-    });
+      });
+    }
 
   test('cards: readable by day and night', async ({ open }) => {
     for (const now of [DAY, NIGHT])
@@ -663,7 +660,7 @@ describe.concurrent('Announcements', () => {
     const lines = await notices(page).allInnerTexts();
     expect(lines.slice(0, 3).map((line) => line.split('\n'))).toEqual([
       ['Boats leave an hour early', 'Unread, Ed, Today 08:15', 'ABC1001'],
-      ['Lab room changed', 'Unread, Ed, Tue 16:20', 'ABC1002'],
+      ['Lab room changed', 'Unread, Moodle, Tue 16:20', 'ABC1002'],
       ['Guest lecture on Thursday', 'Ed, Mon 09:00', 'ABC1003'],
     ]);
     expect(lines[4]).toContain('No title');
@@ -737,6 +734,67 @@ describe.concurrent('Announcements', () => {
     ]);
     expect(await text.locator('ol').getAttribute('start')).toBe('3');
     expect(await pictures.first().getAttribute('width')).toBe('2000');
+  });
+
+  test('Moodle shows its pictures and files, and nothing else is fetched', async ({
+    open,
+  }) => {
+    const page = await open('news');
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(request.url()));
+    await notices(page).nth(1).click();
+    const text = page.locator('.text');
+    await text.getByText('Rooms.pdf').waitFor();
+    expect(await text.innerText()).toContain('Rooms.pdf Opens on Moodle');
+    expect(await text.innerText()).toContain('No file learning.monash.edu');
+    expect(await text.locator('img').count()).toBe(1);
+    expect(await text.locator('img').getAttribute('alt')).toBe('The way there');
+    // The test's own network refuses it: nothing leaves this computer.
+    await page.waitForTimeout(200);
+    expect(asked).toEqual([
+      'https://learning.monash.edu/pluginfile.php/1/mod_forum/post/1/way.png',
+    ]);
+    expect(
+      await reader(page)
+        .getByRole('link', { name: 'Open on Moodle' })
+        .getAttribute('href'),
+    ).toBe('https://learning.monash.edu/mod/forum/discuss.php?d=2');
+  });
+
+  test('a forum Unidock does not open is named, with the way to it', async ({
+    open,
+  }) => {
+    const page = await open('newsPartly');
+    const line = page.locator('.missing', { hasText: 'Only on Moodle:' });
+    expect(
+      await line
+        .locator('a')
+        .evaluateAll((all) =>
+          all.map((one) => [one.textContent, (one as HTMLAnchorElement).href]),
+        ),
+    ).toEqual([
+      [
+        'ABC1005 Unit news (opens in a new tab)',
+        'https://learning.monash.edu/mod/forum/view.php?id=5',
+      ],
+      [
+        'ABC1006 Forums (opens in a new tab)',
+        'https://learning.monash.edu/mod/forum/index.php?id=6',
+      ],
+    ]);
+  });
+
+  test('trouble with Moodle’s announcements has its own line, and the deadlines stay', async ({
+    open,
+  }) => {
+    const page = await open('newsFailed');
+    expect(await page.locator('.banner').innerText()).toContain(
+      'Moodle announcements can’t be read right now. Showing data from 07:30.',
+    );
+    expect(await button(page, 'Try again').count()).toBe(1);
+    expect(await notices(page).count()).toBe(5);
+    await page.getByRole('link', { name: 'Deadlines' }).click();
+    expect(await page.getByText('Weekly quiz 10').count()).toBeGreaterThan(0);
   });
 
   test('hostile text runs nothing, loads nothing and covers nothing', async ({

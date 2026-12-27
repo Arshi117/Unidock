@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import { useLayoutEffect, useRef } from 'react';
 import { ED_FILES } from '../core/announcements';
+import { MOODLE_ORIGIN } from '../university/monash';
 import { useLook } from './look';
 import { fill, type Texts } from './texts';
 
@@ -29,6 +30,14 @@ type Place = Readonly<{
   t: Texts;
   online: boolean;
 }>;
+
+/**
+ * Pictures come only from the places where the two sites keep files. Any other
+ * address on Moodle could do something there, such as tick an activity.
+ */
+const isFile = ({ origin, pathname }: URL) =>
+  origin === ED_FILES ||
+  (origin === MOODLE_ORIGIN && pathname.startsWith('/pluginfile.php/'));
 
 const address = (written: string | null, base: string) => {
   try {
@@ -67,8 +76,10 @@ function clean(html: string, { link, site, t, online }: Place) {
   for (const picture of page.body.querySelectorAll('img')) {
     const from = address(picture.getAttribute('src'), link);
     const name = picture.alt.trim() || t.picture;
-    if (from?.origin === ED_FILES) picture.alt = name;
-    else if (from && /^https?:$/.test(from.protocol))
+    if (from && isFile(from)) {
+      picture.src = from.href;
+      picture.alt = name;
+    } else if (from && /^https?:$/.test(from.protocol))
       picture.replaceWith(line(name, from.href, from.host));
     else picture.replaceWith(line(name, link, opensOn));
   }

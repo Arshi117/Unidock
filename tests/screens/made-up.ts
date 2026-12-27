@@ -396,6 +396,8 @@ const row = (
   ...more,
 });
 const FILE = 'https://static.au.edusercontent.com/files/made-up';
+const MOODLE_FILE =
+  'https://learning.monash.edu/pluginfile.php/1/mod_forum/post/1/way.png';
 
 /** Every kind of part that Ed's texts have, as the reader hands it over. */
 const EVERY_KIND = `<h3>Before the trip</h3><p>Bring <b>boots</b>, <i>a hat</i> and
@@ -422,7 +424,13 @@ const NEWS: AnnouncementRow[] = [
   row(1, 1, '2026-10-14T08:15', 'Boats leave an hour early', {
     html: EVERY_KIND,
   }),
-  row(2, 2, '2026-10-13T16:20', 'Lab room changed'),
+  row(2, 2, '2026-10-13T16:20', 'Lab room changed', {
+    id: 'moodle:2',
+    site: 'moodle',
+    html: `<p>Room 5, not 4.</p><p><img src="${MOODLE_FILE}" alt="The way there"></p>
+<p><img src="https://learning.monash.edu/mod/quiz/view.php?id=1" alt="No file"></p><object type="file" title="Rooms.pdf"></object>`,
+    link: 'https://learning.monash.edu/mod/forum/discuss.php?d=2',
+  }),
   row(3, 3, '2026-10-12T09:00', 'Guest lecture on Thursday', { read: true }),
   row(
     4,
@@ -440,10 +448,11 @@ const news = (saved: Announcements | undefined) => () => ({
 
 /** The states of Announcements (S-05). */
 export const NEWS_SCREENS = {
-  news: news({ rows: NEWS, notRead: [] }),
+  news: news({ rows: NEWS, notRead: [], elsewhere: [] }),
   newsHostile: news({
     rows: [row(6, 1, '2026-10-14T08:15', '<img src=x>', { html: HOSTILE })],
     notRead: [],
+    elsewhere: [],
   }),
   newsMany: news({
     rows: Array.from({ length: 60 }, (_, n) =>
@@ -453,10 +462,23 @@ export const NEWS_SCREENS = {
       }),
     ),
     notRead: [],
+    elsewhere: [],
   }),
-  newsPartly: news({ rows: NEWS.slice(1, 3), notRead: ['ABC1001', 'ABC1004'] }),
-  newsEmpty: news({ rows: [], notRead: [] }),
+  newsPartly: news({
+    rows: NEWS.slice(1, 3),
+    notRead: ['ABC1001', 'ABC1004'],
+    elsewhere: [
+      { unit: 'ABC1005', name: 'Unit news', path: '/mod/forum/view.php?id=5' },
+      { unit: 'ABC1006', path: '/mod/forum/index.php?id=6' },
+    ],
+  }),
+  newsEmpty: news({ rows: [], notRead: [], elsewhere: [] }),
   newsNotRead: news(undefined),
+  /** The deadlines were read, the announcements on Moodle were not (S-05). */
+  newsFailed: () => ({
+    ...news({ rows: NEWS, notRead: [], elsewhere: [] })(),
+    newsFailed: { since: at('2026-10-14T07:30') },
+  }),
 };
 
 export type ScreenName =

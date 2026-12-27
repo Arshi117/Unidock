@@ -6,7 +6,7 @@
     "storage": "keeps the sign-in to Ed where only the extension itself can read it, closed to the script on Ed's site (D-06)"
   },
   "host_permissions": {
-    "https://learning.monash.edu/*": "the gate reads who is signed in, the units, the calendar and each unit's contents, assignment list and quiz list on Monash's Moodle (D-06)",
+    "https://learning.monash.edu/*": "the gate reads who is signed in, the units, the calendar and each unit's contents, assignment list, quiz list and list of forums, and its announcements on Monash's Moodle (D-06)",
     "https://edstem.org/*": "the gate reads the account, its courses and what staff wrote in each course on Ed, of which only announcements are kept (D-06)"
   },
   "optional_permissions": {},

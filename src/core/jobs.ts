@@ -39,20 +39,43 @@ type Tried = Readonly<{
 export type MonthJob = Tried & Readonly<{ month: Month; found?: MonthFound }>;
 export type UnitJob = Tried & Readonly<{ unit: Unit; found?: UnitWork }>;
 
+/** What gives the deadlines. All of it is saved in one step at the end. */
+export type DeadlineJob = MonthJob | UnitJob;
+/**
+ * The announcements of one unit on Moodle. They come after the deadlines and
+ * are saved as they arrive, so the job only says whether that is done.
+ */
+export type NewsJob = Tried & Readonly<{ newsOf: number; found?: true }>;
+
 /**
  * One small piece of a sync, saved with its result, so that a sync goes on
  * where it was when the browser stopped the background program (D-08).
  */
-export type Job = MonthJob | UnitJob;
+export type Job = DeadlineJob | NewsJob;
 
 const isMonth = (job: Job): job is MonthJob => 'month' in job;
 const isUnit = (job: Job): job is UnitJob => 'unit' in job;
+export const isNews = (job: Job): job is NewsJob => 'newsOf' in job;
+/** The unit a job asks about. */
+export const unitOfJob = (job: Job) =>
+  isNews(job) ? job.newsOf : isUnit(job) ? job.unit.id : undefined;
+
+export const planNews = (unitIds: readonly number[]): NewsJob[] =>
+  unitIds.map((newsOf) => ({ id: `news:${newsOf}`, tries: 0, newsOf }));
+
+/** Each once, then a second try for what failed (P-21). */
+export function openNews(jobs: readonly NewsJob[]): NewsJob[] {
+  const untried = jobs.filter((job) => job.tries === 0);
+  return untried.length > 0
+    ? untried
+    : jobs.filter((job) => job.tries === 1 && !job.found);
+}
 
 /** Their IDs sort in the order they are done: deadlines first (D-08). */
 export function planJobs(
   months: readonly Month[],
   units: readonly Unit[],
-): Job[] {
+): DeadlineJob[] {
   return [
     ...months.map((month) => ({
       id: `month:${month.year}-${String(month.month).padStart(2, '0')}`,
@@ -160,7 +183,10 @@ export function whatWasThere(
  * second try to whatever failed, is incomplete or is suddenly empty. There is
  * no third; the next sync tries again.
  */
-export function openJobs(jobs: readonly Job[], before: Before): Job[] {
+export function openJobs(
+  jobs: readonly DeadlineJob[],
+  before: Before,
+): DeadlineJob[] {
   const untried = jobs.filter((job) => job.tries === 0);
   if (untried.length > 0) return untried;
   const calendarGone = suddenlyEmpty(

@@ -1,17 +1,31 @@
 import type { Ed } from '../connectors/ed';
 import type { Moodle, Session } from '../connectors/moodle';
 import {
+  type Forum,
+  type Found,
+  type NewsLine,
+  toRead,
+} from '../core/announcements';
+import {
   coursesToRead,
   covered,
+  type DeadlineJob,
   gather,
   type Job,
+  type NewsJob,
   openJobs,
+  openNews,
   planJobs,
+  unitOfJob,
 } from '../core/jobs';
 import type { Read, Reason, SyncOutcome } from '../core/reading';
 import { monthsAround, type PointInTime, pointInTime } from '../core/time';
-import { type EdCourse, edUnit, isCompleted } from '../core/units';
-import { saveAnnouncements } from '../store/announcements';
+import { type EdCourse, edUnit, isCompleted, moodleUnit } from '../core/units';
+import {
+  readFeed,
+  saveAnnouncements,
+  saveElsewhere,
+} from '../store/announcements';
 import type { Database } from '../store/database';
 import {
   endEdRead,
@@ -20,13 +34,17 @@ import {
   saveCourses,
 } from '../store/ed';
 import {
+  beginNews,
   beginOrGoOn,
   checkAccount,
+  endNews,
+  isUnitWaiting,
+  newsUnderWay,
   noteFailure,
   readBefore,
   readJobs,
   readMoves,
-  readSyncState,
+  readNewsJobs,
   saveJobs,
   saveRead,
 } from '../store/moodle';
@@ -40,6 +58,10 @@ const AT_A_TIME = 2;
 const RUN_ENDS_AFTER = 4 * 60 * 1000;
 /** So many jobs without an answer, one after another: Moodle is away. */
 const SILENT_IN_A_ROW = 3;
+/** No list of announcements on Moodle is followed further than this. */
+const MOST_PAGES = 20;
+/** So many texts are read before they are saved. */
+const TEXTS_AT_ONCE = 10;
 
 export type SyncParts = Readonly<{
   moodle: Moodle;
@@ -50,15 +72,156 @@ export type SyncParts = Readonly<{
 }>;
 
 /**
- * One sync. When a unit was moved back too late to be in it, a second one
- * follows, so that the unit is read at once (P-18).
+ * One sync: the deadlines, then the announcements, so that trouble with those
+ * leaves the deadlines alone (S-05). When a unit was moved back too late to be
+ * in it, a second one follows, so that the unit is read at once (P-18).
  */
 export async function sync(parts: SyncParts): Promise<SyncOutcome | 'paused'> {
-  const started = parts.now().getTime();
-  const outcome = await syncOnce(parts, started);
-  return outcome === 'done' && (await readSyncState(parts.database)).waiting
-    ? syncOnce(parts, started)
-    : outcome;
+  const { database, now } = parts;
+  const started = now().getTime();
+  if (!(await newsUnderWay(database, pointInTime(started)))) {
+    let outcome = await syncOnce(parts, started);
+    if (outcome === 'done' && (await isUnitWaiting(database)))
+      outcome = await syncOnce(parts, started);
+    if (outcome !== 'done') return outcome;
+    await beginNews(database, pointInTime(now().getTime()));
+  }
+  return readNews(parts, started);
+}
+
+/**
+ * Reads the announcements of one unit after another. Each is saved as it
+ * arrives, and one that fails is noted without a word about the deadlines.
+ */
+async function readNews(
+  parts: SyncParts,
+  started: number,
+): Promise<'done' | 'signedOut' | 'otherAccount' | 'paused'> {
+  const { moodle, database, now, online } = parts;
+  const at =
+    (await newsUnderWay(database, pointInTime(started))) ??
+    pointInTime(now().getTime());
+  const end = async (outcome: 'done' | 'signedOut' | 'otherAccount') => {
+    await endNews(database, at, outcome);
+    return outcome;
+  };
+  if ((await readNewsJobs(database)).length === 0 || !online())
+    return end('done');
+  const session = await moodle.whoIsSignedIn();
+  if (!session.ok)
+    return end(session.reason === 'signedOut' ? 'signedOut' : 'done');
+  if (!(await checkAccount(database, session.value.accountId)))
+    return end('otherAccount');
+  for (;;) {
+    const moves = await readMoves(database);
+    const open = openNews(
+      (await readNewsJobs(database)).filter(
+        (job) => !isCompleted(moves, job.newsOf),
+      ),
+    );
+    if (open.length === 0) return end('done');
+    const stopped = await work(open, parts, started, (job) =>
+      readUnitNews(job, session.value, parts, at, started),
+    );
+    if (stopped === 'paused') return stopped;
+    if (stopped) return end(stopped === 'signedOut' ? stopped : 'done');
+  }
+}
+
+/** One try at the announcements of one unit. */
+async function readUnitNews(
+  { reason: _, ...job }: NewsJob,
+  session: Session,
+  { moodle, database, now }: SyncParts,
+  at: PointInTime,
+  started: number,
+): Promise<NewsJob> {
+  const unitId = job.newsOf;
+  const unit = moodleUnit(unitId);
+  const failed = (reason: Reason): NewsJob => ({
+    ...job,
+    tries: job.tries + 1,
+    reason,
+  });
+  const done: NewsJob = { ...job, tries: job.tries + 1, found: true };
+  const save = (announcements: readonly Found[], complete: boolean) =>
+    saveAnnouncements(database, { unit, announcements, complete, at });
+
+  const forum = await moodle.announcementForum(session, unitId);
+  if (!forum.ok) return failed(forum.reason);
+  if (forum.value.at === 'nowhere')
+    return (await save([], true)) ? done : failed('changed');
+  if (forum.value.at === 'elsewhere') {
+    await saveElsewhere(database, unit, forum.value, at);
+    return done;
+  }
+  const { saved, otherForums } = await readFeed(database, unit);
+  const allForums = { path: `/mod/forum/index.php?id=${unitId}` };
+  if (otherForums.includes(forum.value.id)) {
+    await saveElsewhere(database, unit, allForums, at);
+    return done;
+  }
+  const list = await readLines(moodle, session, unitId, forum.value);
+  if (!list.ok) return failed(list.reason);
+  if (list.value === 'otherKind') {
+    await saveElsewhere(database, unit, allForums, at, forum.value.id);
+    return done;
+  }
+
+  const { open, known } = toRead(list.value.lines, saved);
+  const found: Found[] = [...known];
+  let reason: Reason | undefined = list.value.complete ? undefined : 'changed';
+  let unsaved: Found[] = [];
+  for (const line of open) {
+    // Saved so far, and not counted as a try: the next run goes on here.
+    if (now().getTime() - started >= RUN_ENDS_AFTER) {
+      if (unsaved.length > 0) await save(unsaved, false);
+      return job;
+    }
+    const text = await moodle.announcement(
+      session,
+      unitId,
+      line,
+      forum.value.tracked,
+    );
+    if (!text.ok) {
+      reason = text.reason;
+      if (reason === 'changed' || reason === 'notAllowed') continue;
+      break;
+    }
+    found.push(text.value);
+    unsaved.push(text.value);
+    if (unsaved.length < TEXTS_AT_ONCE) continue;
+    await save(unsaved, false);
+    unsaved = [];
+  }
+  const believed = await save(found, reason === undefined);
+  return believed ? done : failed(reason ?? 'changed');
+}
+
+/** All pages of the list. Not complete when they do not end. */
+async function readLines(
+  moodle: Moodle,
+  session: Session,
+  unitId: number,
+  forum: Extract<Forum, { at: 'forum' }>,
+): Promise<Read<'otherKind' | { lines: NewsLine[]; complete: boolean }>> {
+  const lines = new Map<number, NewsLine>();
+  for (let page = 0; page < MOST_PAGES; page += 1) {
+    const found = await moodle.announcementList(session, unitId, forum, page);
+    if (!found.ok) return found;
+    if (found.value === 'otherKind') return { ok: true, value: 'otherKind' };
+    const before = lines.size;
+    for (const line of found.value.lines) lines.set(line.id, line);
+    if (!found.value.more)
+      return {
+        ok: true,
+        value: { lines: [...lines.values()], complete: true },
+      };
+    // The same page again: the way to the next one is not the one we know.
+    if (lines.size === before) break;
+  }
+  return { ok: true, value: { lines: [...lines.values()], complete: false } };
 }
 
 /**
@@ -104,7 +267,9 @@ async function syncOnce(
   for (;;) {
     const open = openJobs(await jobsOfThisSemester(database), before);
     if (open.length === 0) break;
-    const stopped = await work(open, session.value, parts, started);
+    const stopped = await work(open, parts, started, (job) =>
+      doJob(job, moodle, session.value),
+    );
     if (stopped === 'paused') return stopped;
     if (stopped) return fail(stopped);
   }
@@ -119,10 +284,12 @@ async function syncOnce(
 }
 
 /** A unit that is completed during a sync is not asked for from then on. */
-const isOver = async (job: Job, database: Database) =>
-  'unit' in job && isCompleted(await readMoves(database), job.unit.id);
+const isOver = async (job: Job, database: Database) => {
+  const unitId = unitOfJob(job);
+  return unitId !== undefined && isCompleted(await readMoves(database), unitId);
+};
 
-async function jobsOfThisSemester(database: Database): Promise<Job[]> {
+async function jobsOfThisSemester(database: Database): Promise<DeadlineJob[]> {
   const moves = await readMoves(database);
   return (await readJobs(database)).filter(
     (job) => !('unit' in job && isCompleted(moves, job.unit.id)),
@@ -140,11 +307,11 @@ const monthsToRead = (today: Date) =>
  * Does the jobs in order, two at a time, and saves each result at once. Gives
  * back why it stopped early: the time is up, or going on makes no sense.
  */
-async function work(
-  jobs: readonly Job[],
-  session: Session,
-  { moodle, database, now, online }: SyncParts,
+async function work<J extends Job>(
+  jobs: readonly J[],
+  { database, now, online }: SyncParts,
   started: number,
+  doOne: (job: J) => Promise<Job>,
 ): Promise<Reason | 'offline' | 'paused' | undefined> {
   let stopped: Reason | 'offline' | 'paused' | undefined;
   let silent = 0;
@@ -157,7 +324,7 @@ async function work(
         return;
       }
       if (await isOver(job, database)) continue;
-      const done = await doJob(job, moodle, session);
+      const done = await doOne(job);
       await saveJobs(database, [done]);
       const { reason } = done;
       silent = reason === 'unreachable' ? silent + 1 : 0;
@@ -172,10 +339,10 @@ async function work(
 
 /** One try. What an earlier try found stays when this one finds nothing. */
 async function doJob(
-  { reason: _, ...job }: Job,
+  { reason: _, ...job }: DeadlineJob,
   moodle: Moodle,
   session: Session,
-): Promise<Job> {
+): Promise<DeadlineJob> {
   const tries = job.tries + 1;
   if ('month' in job) {
     const found = await moodle.calendarMonth(session, job.month);

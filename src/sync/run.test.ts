@@ -72,18 +72,26 @@ test('a sync reads account, units, twelve months and the lists that have somethi
   expect(outcome).toBe('done');
   expect(await shown()).toEqual(BOTH);
   const asked = requests.map((r) =>
-    'page' in r ? r.page : 'list' in r ? `${r.list} ${r.unitId}` : r.call,
+    'page' in r
+      ? r.page
+      : 'list' in r
+        ? `${r.list} ${r.unitId}`
+        : 'call' in r
+          ? r.call
+          : 'forum',
   );
   expect(asked.slice(0, 14)).toEqual([
     'dashboard',
     'core_course_get_enrolled_courses_by_timeline_classification',
     ...Array(12).fill('core_calendar_get_calendar_monthly_view'),
   ]);
-  // Three units, two of them with one kind of work. Which of two requests at
-  // the same time comes first does not matter.
+  // Three units, two of them with one kind of work, then the two with a unit
+  // code for their announcements. Which of two requests at the same time comes
+  // first does not matter.
   expect(asked.slice(14).sort()).toEqual([
     'assign 101',
-    ...Array(3).fill('core_courseformat_get_state'),
+    ...Array(5).fill('core_courseformat_get_state'),
+    'dashboard',
     'quiz 102',
   ]);
   const months = requests.flatMap((r) =>
@@ -441,6 +449,9 @@ describe('a sync that is interrupted', () => {
       });
     expect(await slow()).toBe('paused');
     expect((await readOverview(database)).lists).toBeUndefined();
+    // The deadlines are there before the announcements are read.
+    expect(await slow()).toBe('paused');
+    expect(await shown()).toEqual(BOTH);
     expect(await slow()).toBe('done');
     expect(await shown()).toEqual(BOTH);
   });
@@ -728,7 +739,8 @@ describe('a completed unit', () => {
       'call' in r && r.args.courseid === 103;
     const { outcome, requests } = await syncMoving('semester', inLastUnit);
     expect(outcome).toBe('done');
-    expect(requests.filter((r) => 'page' in r)).toHaveLength(2);
+    // Twice for the deadlines, and once for the announcements.
+    expect(requests.filter((r) => 'page' in r)).toHaveLength(3);
     expect(asksFor(requests, 101)).toBe(true);
     expect(await shown()).toEqual(BOTH);
   });

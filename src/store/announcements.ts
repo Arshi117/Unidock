@@ -1,9 +1,13 @@
 import { liveQuery } from 'dexie';
 import {
-  type Announcement,
   type Announcements,
+  ageProved,
+  type Elsewhere,
   type Feed,
+  type Found,
+  greatestUnreadAge,
   listAnnouncements,
+  type SavedAnnouncement,
   toKeep,
 } from '../core/announcements';
 import { suddenlyEmpty } from '../core/deadlines';
@@ -20,7 +24,7 @@ import {
 import { readMoves } from './moodle';
 
 /**
- * Saves what was found in one course. Nothing is ever removed: what is no
+ * Saves what was found in one course or unit. Nothing is ever removed: what is no
  * longer listed keeps its old `seenAt`, which marks it. True when the list was
  * read to its end and can be believed.
  */
@@ -33,14 +37,14 @@ export function saveAnnouncements(
     at,
   }: Readonly<{
     unit: UnitKey;
-    announcements: readonly Announcement[];
+    announcements: readonly Found[];
     complete: boolean;
     at: PointInTime;
   }>,
 ): Promise<boolean> {
   const { announcements, feeds } = database;
   return database.transaction('rw', [announcements, feeds], async () => {
-    const feed: Feed = (await feeds.get(unit)) ?? { id: unit, firstAt: at };
+    const feed = await feedOf(database, unit, at);
     const saved = new Map(
       (await announcements.where({ unit }).toArray()).map((one) => [
         one.id,
@@ -53,13 +57,70 @@ export function saveAnnouncements(
     const believed =
       complete &&
       (emptySince === undefined || at - emptySince >= BELIEVE_EMPTY);
+    const onMoodle = unit.startsWith('moodle:');
+    const ages = [
+      feed.unreadAge ?? 0,
+      (onMoodle ? greatestUnreadAge(found, at) : undefined) ?? 0,
+    ];
+    const next: Feed = defined({
+      ...feed,
+      emptySince,
+      unreadAge: Math.max(...ages) || undefined,
+      readAt: believed ? at : feed.readAt,
+      ...(believed ? { failedAt: undefined, elsewhere: undefined } : {}),
+    });
+    await feeds.put(next);
+    // What one unit proves about the age holds for all of Moodle (D-10).
+    const proved = onMoodle ? ageProved(await feeds.toArray()) : undefined;
     await announcements.bulkPut(
-      found.map((one) => toKeep(one, saved.get(one.id), feed, at)),
-    );
-    await feeds.put(
-      defined({ ...feed, emptySince, readAt: believed ? at : feed.readAt }),
+      found.map((one) => toKeep(one, saved.get(one.id), feed, at, proved)),
     );
     return believed;
+  });
+}
+
+const feedOf = async (
+  { feeds }: Database,
+  unit: UnitKey,
+  at: PointInTime,
+): Promise<Feed> => (await feeds.get(unit)) ?? { id: unit, firstAt: at };
+
+/** What is known of a unit before its list is read again. */
+export async function readFeed(
+  { announcements, feeds }: Database,
+  unit: UnitKey,
+): Promise<{
+  saved: SavedAnnouncement[];
+  otherForums: readonly number[];
+}> {
+  const [saved, feed] = await Promise.all([
+    announcements.where({ unit }).toArray(),
+    feeds.get(unit),
+  ]);
+  return { saved, otherForums: feed?.otherForums ?? [] };
+}
+
+/**
+ * Notes that the announcements of a unit can only be read on Moodle. What was
+ * read of them before stays. `otherForum` was opened and is none for
+ * announcements; it is not opened again.
+ */
+export function saveElsewhere(
+  database: Database,
+  unit: UnitKey,
+  { name, path }: Elsewhere,
+  at: PointInTime,
+  otherForum?: number,
+): Promise<void> {
+  return database.transaction('rw', database.feeds, async () => {
+    const { failedAt: _, ...feed } = await feedOf(database, unit, at);
+    await database.feeds.put({
+      ...feed,
+      elsewhere: { ...(name ? { name } : {}), path, at },
+      ...(otherForum
+        ? { otherForums: [...(feed.otherForums ?? []), otherForum] }
+        : {}),
+    });
   });
 }
 
@@ -76,7 +137,10 @@ export async function readAnnouncements(
   ]);
   if (moodle.otherAccount || ed.otherAccount) return undefined;
   const feeds = await database.feeds.toArray();
-  if (ed.lastRead === undefined && !feeds.some(({ readAt }) => readAt))
+  if (
+    ed.lastRead === undefined &&
+    !feeds.some(({ readAt, elsewhere }) => readAt ?? elsewhere)
+  )
     return undefined;
   const [announcements, units, courses, moves] = await Promise.all([
     database.announcements.toArray(),
@@ -84,7 +148,14 @@ export async function readAnnouncements(
     database.courses.toArray(),
     readMoves(database),
   ]);
-  return listAnnouncements({ announcements, feeds, units, courses, moves });
+  return listAnnouncements({
+    announcements,
+    feeds,
+    units,
+    courses,
+    moves,
+    last: moodle.lastRead,
+  });
 }
 
 /** Calls `show` now and after every change. Gives back how to stop. */
