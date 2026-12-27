@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-27
 task: UD-14
 scope: Development plan 1 built in five parts, from the scaffold to the Deadlines page fed by the owner's own Moodle
@@ -19,6 +19,7 @@ All five parts of the [plan](../plans/2026-12-25-deadlines-first.md), each passe
 - .4: Unidock syncs every 30 minutes and on opening, goes on after an interruption, and shows on its icon what is due in the next 7 days, or "?".
 - .5: the Deadlines page as in the mock, by day and by night, by keyboard, with screen tests in Edge.
 - Both READMEs say what works so far and that the rest is the plan (owner, 2026-12-27: "先改 README").
+- Owner sign-off: "UD-14 完成" (2026-12-27)
 
 ## Problems met
 
