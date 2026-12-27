@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { Command } from '../core/commands';
 import { isRunning } from '../core/schedule';
 import type { Overview } from '../store/moodle';
@@ -9,9 +15,10 @@ import { dateWriter, zoneShown } from './dates';
 import { type Look, LookProvider, useNow, useOnline } from './look';
 import { MoodleLink, Panel } from './parts';
 import { feelPresses } from './press';
-import { SidePanel } from './SidePanel';
+import { PAGES, type PageName, SidePanel } from './SidePanel';
 import { fill, type Language, type Texts, texts } from './texts';
 import { isNight, turnTo } from './theme';
+import { Units } from './Units';
 
 type Props = {
   language: Language;
@@ -23,13 +30,26 @@ type Props = {
   send: (command: Command) => Promise<void>;
 };
 
+/** The page the address names; the first one when it names none. */
+const usePage = (): PageName =>
+  useSyncExternalStore(
+    (changed) => {
+      window.addEventListener('hashchange', changed);
+      return () => window.removeEventListener('hashchange', changed);
+    },
+    () => PAGES.find((name) => location.hash === `#${name}`) ?? PAGES[0],
+  );
+
 export function App({ language, timeZone, watch, send }: Props) {
   const [overview, setOverview] = useState<Overview | 'failed'>();
   const [pressed, setPressed] = useState(false);
   /** Which was the last try when a press failed. A later one makes it old. */
   const [faultAfter, setFaultAfter] = useState<number>();
   const [unitId, setUnitId] = useState<number>();
-  const page = useRef<HTMLElement>(null);
+  const page = usePage();
+  const main = useRef<HTMLElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const shownPage = useRef(page);
   const online = useOnline();
   const now = useNow();
   const night = isNight(now);
@@ -38,10 +58,18 @@ export function App({ language, timeZone, watch, send }: Props) {
   useEffect(() => watch(setOverview, () => setOverview('failed')), [watch]);
   useEffect(() => turnTo(night), [night]);
   useEffect(feelPresses, []);
+  const name = page === 'units' ? t.manageUnits : t.deadlines;
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = `${t.deadlines} · Unidock`;
-  }, [language, t]);
+    document.title = `${name} · Unidock`;
+  }, [language, name]);
+  // On another page the keyboard starts at its title.
+  useEffect(() => {
+    if (shownPage.current === page) return;
+    shownPage.current = page;
+    main.current?.scrollTo({ top: 0 });
+    title.current?.focus();
+  }, [page]);
 
   // Back from signing in, back online, or just opened: read, if it is time.
   useEffect(() => {
@@ -85,7 +113,7 @@ export function App({ language, timeZone, watch, send }: Props) {
     };
   }, [t, language, moodleZone, timeZone, now, online, night]);
 
-  const { lists } = saved ?? {};
+  const { lists, units } = saved ?? {};
   // A unit that has left the lists does not stay chosen.
   const chosen =
     lists &&
@@ -98,11 +126,18 @@ export function App({ language, timeZone, watch, send }: Props) {
   return (
     <LookProvider value={look}>
       <div className="ground" aria-hidden="true" />
-      <SidePanel overview={saved} updating={updating} syncNow={syncNow} />
-      <main ref={page}>
+      <SidePanel
+        page={page}
+        overview={saved}
+        updating={updating}
+        syncNow={syncNow}
+      />
+      <main ref={main}>
         <div className="top">
-          <h1>{look.write.title(now)}</h1>
-          {lists && (
+          <h1 ref={title} tabIndex={-1}>
+            {page === 'units' ? t.manageUnits : look.write.title(now)}
+          </h1>
+          {page === 'deadlines' && lists && (
             <UnitFilter lists={lists} unitId={chosen} choose={setUnitId} />
           )}
         </div>
@@ -113,6 +148,8 @@ export function App({ language, timeZone, watch, send }: Props) {
         />
         {saved?.hidden ? (
           <OtherAccount t={t} />
+        ) : page === 'units' && units ? (
+          <Units units={units} send={send} title={title} />
         ) : lists ? (
           <Deadlines
             lists={lists}
@@ -120,14 +157,14 @@ export function App({ language, timeZone, watch, send }: Props) {
             unitId={chosen}
           />
         ) : saved && (updating || !saved.lastTry) && online ? (
-          <Loading />
+          <Loading page={page} />
         ) : (
           saved?.lastTry?.outcome === 'signedOut' && (
             <FirstSignIn t={t} syncNow={syncNow} />
           )
         )}
       </main>
-      <Below page={page} />
+      <Below page={main} />
     </LookProvider>
   );
 }

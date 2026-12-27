@@ -2,6 +2,7 @@ import type { Moodle, Session } from '../connectors/moodle';
 import { covered, gather, type Job, openJobs, planJobs } from '../core/jobs';
 import type { Read, Reason, SyncOutcome } from '../core/reading';
 import { monthsAround, pointInTime } from '../core/time';
+import { isCompleted } from '../core/units';
 import type { Database } from '../store/database';
 import {
   beginOrGoOn,
@@ -9,6 +10,8 @@ import {
   noteFailure,
   readBefore,
   readJobs,
+  readMoves,
+  readSyncState,
   saveJobs,
   saveRead,
 } from '../store/moodle';
@@ -32,6 +35,18 @@ export type SyncParts = Readonly<{
 }>;
 
 /**
+ * One sync. When a unit was moved back too late to be in it, a second one
+ * follows, so that the unit is read at once (P-18).
+ */
+export async function sync(parts: SyncParts): Promise<SyncOutcome | 'paused'> {
+  const started = parts.now().getTime();
+  const outcome = await syncOnce(parts, started);
+  return outcome === 'done' && (await readSyncState(parts.database)).waiting
+    ? syncOnce(parts, started)
+    : outcome;
+}
+
+/**
  * Begins a sync, or goes on with the one that was interrupted: who is signed
  * in, the units, then one saved job for each month of the calendar and for each
  * unit. `paused` means that jobs are left for the next run.
@@ -40,10 +55,12 @@ export type SyncParts = Readonly<{
  * account is compared at the start of each run and again in that step, so
  * nothing of two accounts is ever mixed (P-17).
  */
-export async function sync(parts: SyncParts): Promise<SyncOutcome | 'paused'> {
+async function syncOnce(
+  parts: SyncParts,
+  started: number,
+): Promise<SyncOutcome | 'paused'> {
   const { moodle, database, now, online } = parts;
-  const started = now().getTime();
-  const at = await beginOrGoOn(database, pointInTime(started));
+  const at = await beginOrGoOn(database, pointInTime(now().getTime()));
   const fail = async (outcome: Exclude<SyncOutcome, 'done'>) => {
     await noteFailure(database, outcome, pointInTime(now().getTime()));
     return outcome;
@@ -60,7 +77,9 @@ export async function sync(parts: SyncParts): Promise<SyncOutcome | 'paused'> {
     const units = await moodle.units(session.value);
     if (!units.ok) return fail(units.reason);
     const today = new Date(at);
-    await saveJobs(database, planJobs(monthsToRead(today), units.value));
+    const moves = await readMoves(database);
+    const asked = units.value.filter((unit) => !isCompleted(moves, unit.id));
+    await saveJobs(database, planJobs(monthsToRead(today), asked));
   }
 
   const before = await readBefore(
@@ -68,20 +87,31 @@ export async function sync(parts: SyncParts): Promise<SyncOutcome | 'paused'> {
     covered(monthsToRead(new Date(at))),
   );
   for (;;) {
-    const open = openJobs(await readJobs(database), before);
+    const open = openJobs(await jobsOfThisSemester(database), before);
     if (open.length === 0) break;
     const stopped = await work(open, session.value, parts, started);
     if (stopped === 'paused') return stopped;
     if (stopped) return fail(stopped);
   }
 
-  const found = gather(await readJobs(database), at);
+  const found = gather(await jobsOfThisSemester(database), at);
   if (typeof found === 'string') return fail(found);
   return saveRead(database, {
     accountId,
     ...(timeZone ? { timeZone } : {}),
     ...found,
   });
+}
+
+/** A unit that is completed during a sync is not asked for from then on. */
+const isOver = async (job: Job, database: Database) =>
+  'unit' in job && isCompleted(await readMoves(database), job.unit.id);
+
+async function jobsOfThisSemester(database: Database): Promise<Job[]> {
+  const moves = await readMoves(database);
+  return (await readJobs(database)).filter(
+    (job) => !('unit' in job && isCompleted(moves, job.unit.id)),
+  );
 }
 
 const monthsToRead = (today: Date) =>
@@ -111,6 +141,7 @@ async function work(
         stopped = 'paused';
         return;
       }
+      if (await isOver(job, database)) continue;
       const done = await doJob(job, moodle, session);
       await saveJobs(database, [done]);
       const { reason } = done;

@@ -8,6 +8,7 @@ import type {
 import type { Job } from '../core/jobs';
 import type { SyncOutcome } from '../core/reading';
 import type { PointInTime } from '../core/time';
+import type { Move } from '../core/units';
 
 /** What is known about one site: whose data this is, and how reading went. */
 export type SiteState = {
@@ -33,6 +34,8 @@ export type Database = Dexie & {
   sites: EntityTable<SiteState, 'site'>;
   /** The jobs of the sync that is under way, with what they found. */
   jobs: EntityTable<Job, 'id'>;
+  /** What the student sorted. Written only by a press (`units.ts`). */
+  moves: EntityTable<Move, 'id'>;
 };
 
 /**
@@ -58,6 +61,8 @@ export async function openDatabase(): Promise<Database> {
     await change.table('dates').toCollection().modify({ kind: 'due' });
   });
   database.version(4).stores({ jobs: 'id' });
+  // Nobody has sorted yet, so every unit starts in "This semester".
+  database.version(5).stores({ moves: 'id' });
   await database.open();
   return database;
 }

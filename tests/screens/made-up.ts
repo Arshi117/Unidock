@@ -9,6 +9,13 @@ import {
 } from '../../src/core/deadlines';
 import type { SyncOutcome } from '../../src/core/reading';
 import { type PointInTime, pointInTime } from '../../src/core/time';
+import {
+  byUnit,
+  type Move,
+  moodleUnit,
+  sortedUnits,
+  thisSemester,
+} from '../../src/core/units';
 import type { Overview } from '../../src/store/moodle';
 
 /*
@@ -132,6 +139,7 @@ type Change = Readonly<{
   units?: readonly SavedUnit[];
   outcome?: SyncOutcome;
   readAt?: PointInTime;
+  moves?: readonly Move[];
 }>;
 
 function overview({
@@ -139,6 +147,7 @@ function overview({
   units = UNITS,
   outcome = 'done',
   readAt = READ,
+  moves = [],
 }: Change = {}): Overview {
   const items: SavedItem[] = [];
   const dates: SavedDate[] = [];
@@ -175,16 +184,22 @@ function overview({
     until: at('2027-04-29T00:00'),
   };
   const timeZone = 'Australia/Melbourne';
-  const saved = {
-    units: units.map((unit) => ({
-      ...unit,
-      lists: { at: readAt, complete: unit.lists?.complete ?? true },
-    })),
+  const sorted = byUnit(moves);
+  const all = units.map((unit) => ({
+    ...unit,
+    lists: {
+      at: unit.lists?.at ?? readAt,
+      complete: unit.lists?.complete ?? true,
+    },
+  }));
+  const everything = {
+    units: all,
     items,
     dates,
     last: lastRead,
     timeZone,
   };
+  const saved = thisSemester(everything, sorted);
   return {
     lists: deadlineLists(saved),
     hidden: false,
@@ -192,6 +207,7 @@ function overview({
     lastTry: { at: outcome === 'done' ? readAt : READ, outcome },
     timeZone,
     unread: unreadUnits(saved),
+    units: sortedUnits(all, sorted),
   };
 }
 
@@ -201,6 +217,39 @@ const nothing = (more: Partial<Overview>): Overview => ({
   ...more,
 });
 const tried = (outcome: SyncOutcome) => ({ lastTry: { at: READ, outcome } });
+
+const inCompleted = (...ids: number[]): Move[] =>
+  ids.map((id) => ({ id: moodleUnit(id), to: 'completed', at: YESTERDAY }));
+
+const TWENTY: SavedUnit[] = Array.from({ length: 20 }, (_, n) => ({
+  id: n + 1,
+  code: n === 4 ? 'ABC1005/ABC5005' : `ABC10${String(n + 1).padStart(2, '0')}`,
+  name:
+    UNITS[n]?.name ??
+    (n === 19
+      ? 'Interdisciplinary Fieldwork, Laboratory Methods and Professional Communication for Environmental Scientists'
+      : `Made-up Unit ${n + 1}`),
+}));
+
+/** The states of Manage units (S-11). They take what was moved since. */
+export const UNIT_SCREENS = {
+  noUnits: (moves: readonly Move[] = []) =>
+    overview({ units: [], made: [], moves }),
+  fourUnits: (moves: readonly Move[] = []) =>
+    overview({ units: UNITS.slice(0, 4), moves }),
+  twentyUnits: (moves: readonly Move[] = []) =>
+    overview({
+      units: TWENTY.map((unit) =>
+        unit.id > 8
+          ? { ...unit, lists: { at: at('2026-06-30T14:05'), complete: true } }
+          : unit,
+      ),
+      moves: [
+        ...inCompleted(...TWENTY.map(({ id }) => id).filter((id) => id > 8)),
+        ...moves,
+      ],
+    }),
+};
 
 /** Every state of S-04 that this version can be in. */
 export const SCREENS = {
@@ -251,8 +300,9 @@ export const SCREENS = {
   neverRead: () => nothing(tried('unreachable')),
   tooMany: () => overview({ outcome: 'tooMany', readAt: YESTERDAY }),
   otherAccount: () => nothing({ hidden: true, ...tried('otherAccount') }),
+  completedUnit: () => overview({ moves: inCompleted(1, 2) }),
   fault: () => overview(),
   storeFailed: () => undefined,
 } satisfies Record<string, () => Overview | undefined>;
 
-export type ScreenName = keyof typeof SCREENS;
+export type ScreenName = keyof typeof SCREENS | keyof typeof UNIT_SCREENS;

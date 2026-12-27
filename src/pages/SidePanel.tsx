@@ -5,15 +5,21 @@ import { useLook } from './look';
 import { closeCard, Glass, MoodleLink, WithCard } from './parts';
 import { fill } from './texts';
 
+/** The pages in the menu, by the end of their address: `app.html#units`. */
+export const PAGES = ['deadlines', 'units'] as const;
+export type PageName = (typeof PAGES)[number];
+
 type Props = {
+  page: PageName;
   overview: Overview | undefined;
   updating: boolean;
   syncNow: () => void;
 };
 
 /** The sources with their state, and the menu. Only what works is in it. */
-export function SidePanel({ overview, updating, syncNow }: Props) {
+export function SidePanel({ page, overview, updating, syncNow }: Props) {
   const { t, write, online } = useLook();
+  const here = (name: PageName) => (name === page ? 'page' : undefined);
   const updated = overview?.lastRead;
   const state = updating
     ? t.updating
@@ -48,8 +54,11 @@ export function SidePanel({ overview, updating, syncNow }: Props) {
       </div>
       <nav aria-label={t.mainMenu}>
         <h2>{t.allUnits}</h2>
-        <a href="#deadlines" aria-current="page">
+        <a href="#deadlines" aria-current={here('deadlines')}>
           {t.deadlines}
+        </a>
+        <a href="#units" aria-current={here('units')}>
+          {t.manageUnits}
         </a>
       </nav>
     </aside>

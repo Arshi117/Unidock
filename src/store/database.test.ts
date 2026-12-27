@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { beforeEach, expect, test } from 'vitest';
+import { pointInTime } from '../core/time';
 import { openDatabase } from './database';
+import { readOverview } from './moodle';
 
 beforeEach(() => Dexie.delete('unidock'));
 
@@ -32,6 +34,7 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
     'dates',
     'items',
     'jobs',
+    'moves',
     'sites',
     'units',
   ]);
@@ -60,5 +63,61 @@ test('data of version 0.2 is brought along, and nothing is lost', async () => {
   const now = await openDatabase();
   expect(await now.items.toArray()).toEqual([{ ...item, seenAt: 0 }]);
   expect(await now.dates.toArray()).toEqual([{ ...date, kind: 'due' }]);
+  now.close();
+});
+
+test('data of version 0.5.0 is kept whole, and every unit is in this semester', async () => {
+  const old = new Dexie('unidock');
+  old.version(1).stores({});
+  old
+    .version(2)
+    .stores({ units: 'id', items: 'id', dates: 'id', sites: 'site' });
+  old.version(3);
+  old.version(4).stores({ jobs: 'id' });
+  await old.open();
+  const at = pointInTime(9);
+  const records = {
+    units: {
+      id: 1,
+      name: 'Boats',
+      code: 'ABC1234',
+      lists: { at, complete: true },
+    },
+    items: {
+      id: 'moodle:11',
+      unitId: 1,
+      name: 'Essay',
+      module: 'assign',
+      list: 'dated',
+      seenAt: at,
+    },
+    dates: {
+      id: 'list:11',
+      itemId: 'moodle:11',
+      source: 'list',
+      kind: 'due',
+      at: 5,
+      seenAt: at,
+    },
+    sites: {
+      site: 'moodle',
+      accountId: 7,
+      otherAccount: false,
+      lastRead: { at, from: 0, until: 99 },
+      lastTry: { at, outcome: 'done' },
+    },
+    jobs: { id: 'unit:1', tries: 0, unit: { id: 1, name: 'Boats' } },
+  };
+  for (const [table, record] of Object.entries(records))
+    await old.table(table).put(record);
+  old.close();
+
+  const now = await openDatabase();
+  for (const [table, record] of Object.entries(records))
+    expect(await now.table(table).toArray()).toEqual([record]);
+  const { lists, units } = await readOverview(now);
+  expect(lists?.dated.map((row) => row.name)).toEqual(['Essay']);
+  expect(units?.semester.map((unit) => unit.code)).toEqual(['ABC1234']);
+  expect(units?.completed).toEqual([]);
   now.close();
 });

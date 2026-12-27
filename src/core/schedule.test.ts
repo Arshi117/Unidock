@@ -22,6 +22,7 @@ describe('when to sync without a press', () => {
     ['the last try failed', read(MINUTE, 'signedOut'), true],
     ['one was interrupted', { ...read(MINUTE), running: ago(MINUTE) }, true],
     ['the clock was set back', read(-DAY), true],
+    ['a unit was moved back', { ...read(MINUTE), waiting: true }, true],
   ])('%s: %#', (_, state, due) => {
     expect(isDue(state, NOW)).toBe(due);
   });

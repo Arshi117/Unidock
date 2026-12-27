@@ -11,7 +11,7 @@ import {
 } from './jobs';
 import { pointInTime } from './time';
 
-const NOTHING: Before = { units: new Set(), inCalendar: 0 };
+const NOTHING: Before = { asked: 0, units: new Set(), inCalendar: 0 };
 const month = (more: Partial<MonthJob> = {}): Job => ({
   id: 'month',
   tries: 1,
@@ -74,7 +74,7 @@ describe('the check after a sync fetches once more', () => {
   });
 
   test('a unit and a calendar that are suddenly empty', () => {
-    const before = { units: new Set([1]), inCalendar: 3 };
+    const before = { asked: 1, units: new Set([1]), inCalendar: 3 };
     expect(ids([month(), unit(1), unit(2)], before)).toEqual([
       'month',
       'unit:1',

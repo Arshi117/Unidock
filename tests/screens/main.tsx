@@ -1,10 +1,12 @@
 import { createRoot } from 'react-dom/client';
 import { pointInTime } from '../../src/core/time';
+import type { Move } from '../../src/core/units';
 import { App } from '../../src/pages/App';
+import type { Overview } from '../../src/store/moodle';
 import '../../src/pages/app.css';
 import type { Language } from '../../src/pages/texts';
 import { isNight, setNight } from '../../src/pages/theme';
-import { SCREENS, type ScreenName } from './made-up';
+import { NOW, SCREENS, type ScreenName, UNIT_SCREENS } from './made-up';
 
 /*
  * Shows the real page with made-up data: ?screen=usual&language=en&zone=…
@@ -16,6 +18,10 @@ const screen = (asked.get('screen') ?? 'usual') as ScreenName;
 const sent: string[] = [];
 Object.assign(window, { sent });
 
+const moves: Move[] = [];
+const overview = () => ({ ...SCREENS, ...UNIT_SCREENS })[screen](moves);
+let showAgain = (_: Overview) => {};
+
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
 setNight(isNight(pointInTime(Date.now())));
@@ -24,14 +30,20 @@ createRoot(root).render(
     language={(asked.get('language') ?? 'en') as Language}
     timeZone={asked.get('zone') ?? 'Australia/Melbourne'}
     watch={(show, fail) => {
-      const overview = SCREENS[screen]();
-      if (overview) show(overview);
+      showAgain = show;
+      const saved = overview();
+      if (saved) show(saved);
       else fail();
       return () => {};
     }}
-    send={async ({ type }) => {
-      sent.push(type);
-      if (screen === 'fault' && type === 'syncNow') throw new Error('made up');
+    send={async (command) => {
+      sent.push(command.type);
+      if (screen === 'fault' && command.type !== 'opened')
+        throw new Error('made up');
+      if (command.type !== 'moveUnit') return;
+      moves.push({ id: command.unit, to: command.to, at: NOW });
+      const saved = overview();
+      if (saved) showAgain(saved);
     }}
   />,
 );

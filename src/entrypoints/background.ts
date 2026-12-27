@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { createGate } from '../connectors/gate';
 import { createMoodle } from '../connectors/moodle';
-import { readCommand } from '../core/commands';
+import { type Command, readCommand } from '../core/commands';
 import type { SyncOutcome } from '../core/reading';
 import {
   dueSoon,
@@ -14,6 +14,7 @@ import { pointInTime } from '../core/time';
 import { badgeTitle, texts } from '../pages/texts';
 import { openDatabase } from '../store/database';
 import { dropRun, readOverview, readSyncState } from '../store/moodle';
+import { moveUnit } from '../store/units';
 import { sync } from '../sync/run';
 
 /** Every half hour (P-04). */
@@ -105,14 +106,30 @@ export default defineBackground(() => {
     await browser.tabs.create({ url: browser.runtime.getURL('/app.html') });
   });
 
+  const obey = async (command: Command) => {
+    if (command.type === 'syncNow') await syncNow();
+    else if (command.type === 'opened') await syncIfDue();
+    else {
+      const { unit, to } = command;
+      await moveUnit(await database, unit, to, now());
+      await showBadge();
+      // The page does not wait for this. A sync that was just ending may have
+      // missed the move; then the unit is still due.
+      if (to === 'semester')
+        void syncNow().then((outcome) => {
+          if (outcome === 'done') return syncIfDue();
+        });
+    }
+  };
+
   browser.runtime.onMessage.addListener((message, _sender, answer) => {
     const command = readCommand(message);
     if (!command) return;
-    (command.type === 'syncNow' ? syncNow() : syncIfDue()).then(
+    obey(command).then(
       () => answer({ ok: true }),
       () => answer({ ok: false }),
     );
-    // Keeps the way back to the page open until the sync has ended.
+    // Keeps the way back to the page open until it is done.
     return true;
   });
 

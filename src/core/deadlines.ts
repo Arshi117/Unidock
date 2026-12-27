@@ -123,6 +123,11 @@ export type Saved = Readonly<{
   last: LastRead;
   /** The zone of the Moodle account, in which its pages write dates. */
   timeZone: string;
+  /**
+   * Units that were moved back since the last sync (P-18). What is saved of
+   * them is old, so it is doubted, and its absence proves nothing.
+   */
+  waiting?: ReadonlySet<number>;
 }>;
 
 /** What of a unit could not be read in the last sync, for the student (G-09). */
@@ -165,7 +170,7 @@ function deadline(
   item: SavedItem,
   unit: SavedUnit | undefined,
   all: SavedDate[],
-  { last, timeZone }: Saved,
+  { last, timeZone, waiting }: Saved,
 ): Outcome {
   const distinct = (dates: readonly SavedDate[]) =>
     dates
@@ -188,8 +193,9 @@ function deadline(
   const now = ownFirst(calendar);
   const listed = all.filter((date) => date.source === 'list');
   const asked = unit?.lists !== undefined && unit.lists.at >= last.at;
-  const says =
-    item.list && item.seenAt >= last.at
+  const says = waiting?.has(item.unitId)
+    ? 'unreadable'
+    : item.list && item.seenAt >= last.at
       ? item.list
       : asked && !unit.lists?.complete
         ? 'unreadable'
@@ -242,7 +248,13 @@ function isGone(date: SavedDate, last: LastRead): boolean {
  * marked as gone; only when its item has another date that is still listed, it
  * was moved, and the old one is left out.
  */
-function calendarOnly(all: SavedDate[], last: LastRead): Outcome[] {
+function calendarOnly(
+  all: SavedDate[],
+  last: LastRead,
+  isWaiting: boolean,
+): Outcome[] {
+  if (isWaiting)
+    return ownFirst(all).map((date) => ({ dates: [date.at], doubtful: true }));
   const listed = all.some((date) => date.seenAt >= last.at);
   return ownFirst(all)
     .map((date) => ({ dates: [date.at], gone: isGone(date, last) }))
@@ -256,7 +268,7 @@ const bySoonest = (a: Row, b: Row) =>
   (a.dates[0] ?? 0) - (b.dates[0] ?? 0) || a.id.localeCompare(b.id);
 
 /** "ABC1234 - Boats" beside the code ABC1234 is "Boats". */
-function withoutCode(name: string, code: string): string {
+export function withoutCode(name: string, code: string): string {
   const codes = code.split('/');
   const words = name.split(/[\s/_:|–—-]+/);
   const first = words.findIndex((word) => word && !codes.includes(word));
@@ -266,7 +278,7 @@ function withoutCode(name: string, code: string): string {
 
 /** Works out every deadline anew from what is saved. Changes nothing. */
 export function deadlineLists(saved: Saved): DeadlineLists {
-  const { units, items, dates, last } = saved;
+  const { units, items, dates, last, waiting } = saved;
   const unitById = new Map(units.map((unit) => [unit.id, unit]));
   const itemById = new Map(items.map((item) => [item.id, item]));
   const datesOf = Map.groupBy(dates, (date) => date.itemId);
@@ -312,7 +324,11 @@ export function deadlineLists(saved: Saved): DeadlineLists {
         ? real.length > 0 || item.list
           ? [row(deadline(item, unit, real, saved))]
           : []
-        : calendarOnly(real, last).map((outcome, i) =>
+        : calendarOnly(
+            real,
+            last,
+            waiting?.has(item?.unitId ?? 0) ?? false,
+          ).map((outcome, i) =>
             row(outcome, i === 0 ? itemId : `${itemId}#${i}`),
           );
     const done = isDone(item?.progress);
@@ -340,9 +356,16 @@ export function unreadUnits({
   units,
   items,
   last,
-}: Pick<Saved, 'units' | 'items' | 'last'>): UnreadUnit[] {
+  waiting,
+}: Pick<Saved, 'units' | 'items' | 'last' | 'waiting'>): UnreadUnit[] {
   const unread: UnreadUnit[] = [];
   for (const { id, code, name, lists } of units) {
+    const page = { unit: code ?? name, path: `/course/view.php?id=${id}` };
+    if (waiting?.has(id)) {
+      // Nothing failed: it was not asked for yet.
+      unread.push({ ...page, complete: false, items: [] });
+      continue;
+    }
     if (!lists || lists.at < last.at) continue;
     const failed = items.filter(
       (item) =>
@@ -354,8 +377,7 @@ export function unreadUnits({
     );
     if (lists.complete && failed.length === 0) continue;
     unread.push({
-      unit: code ?? name,
-      path: `/course/view.php?id=${id}`,
+      ...page,
       complete: lists.complete,
       items: failed.map((item) => ({
         id: item.id,

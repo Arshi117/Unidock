@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { build, type PreviewServer, preview } from 'vite';
 import { afterAll, test as anyTest, beforeAll, describe, expect } from 'vitest';
-import { NOW, SCREENS, type ScreenName } from './made-up';
+import { NOW, SCREENS, type ScreenName, UNIT_SCREENS } from './made-up';
 
 const HOUR = 60 * 60_000;
 const DAY = NOW;
@@ -49,6 +49,8 @@ type Way = Readonly<{
   width?: number;
   height?: number;
   calm?: boolean;
+  /** Manage units, or the page that belongs to the state. */
+  units?: boolean;
 }>;
 
 async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
@@ -73,7 +75,8 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   });
   await page.clock.setFixedTime(way.now ?? DAY);
   const asked = new URLSearchParams({ screen, language, zone });
-  await page.goto(`${address}?${asked}`);
+  const units = way.units ?? screen in UNIT_SCREENS;
+  await page.goto(`${address}?${asked}${units ? '#units' : ''}`);
   await page.locator('h1').waitFor();
   await page.evaluate(() => document.fonts.ready);
   expect(faults).toEqual([]);
@@ -100,7 +103,7 @@ const card = (page: Page) => page.locator('[popover]:popover-open');
 const focused = (page: Page) =>
   page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
 
-const NAMES = Object.keys(SCREENS) as ScreenName[];
+const NAMES = Object.keys({ ...SCREENS, ...UNIT_SCREENS }) as ScreenName[];
 const LOOKS = [
   { now: DAY, language: 'en' },
   { now: NIGHT, language: 'en' },
@@ -240,11 +243,12 @@ describe.concurrent('every state', () => {
   });
 
   test('narrow windows, as with a page zoomed to 200%', async ({ open }) => {
-    for (const width of [1280, 900, 640, 320]) {
-      const page = await open('full', { width, height: 720 });
-      expect([width, await wide(page)]).toEqual([width, false]);
-      await page.context().close();
-    }
+    for (const width of [1280, 900, 640, 320])
+      for (const state of ['full', 'twentyUnits'] as const) {
+        const page = await open(state, { width, height: 720 });
+        expect([width, await wide(page)]).toEqual([width, false]);
+        await page.context().close();
+      }
   });
 });
 
@@ -464,4 +468,91 @@ test.concurrent('the piece that is pressed shrinks, unless motion is reduced', a
     expect(scale).toBe(calm ? 'none' : '0.97');
     await page.mouse.up();
   }
+});
+
+describe.concurrent('Manage units', () => {
+  const box = (page: Page, name: string) =>
+    page.locator('main section', { has: page.getByRole('heading', { name }) });
+  const codes = (page: Page, name: string) =>
+    box(page, name).locator('li b').allTextContents();
+
+  test('two groups with their counts, and when a completed unit was updated', async ({
+    open,
+  }) => {
+    const page = await open('twentyUnits');
+    expect(await page.title()).toBe('Manage units · Unidock');
+    expect(await page.locator('main .heading').allInnerTexts()).toEqual([
+      'This semester\n8',
+      'Completed\n12',
+    ]);
+    const completed = box(page, 'Completed').locator('li').first();
+    expect(await completed.innerText()).toContain('Updated Tue 30 Jun 13:05');
+    const none = await open('noUnits');
+    expect(await none.locator('main').innerText()).toBe(
+      'Manage units\nThis semester\nCompleted',
+    );
+  });
+
+  test('one button moves a unit, either way, and the next one has the focus', async ({
+    open,
+  }) => {
+    const page = await open('fourUnits');
+    await button(page, /^Move to Completed ABC1002/).focus();
+    await page.keyboard.press('Enter');
+    expect(await codes(page, 'Completed')).toEqual(['ABC1002']);
+    expect(await focused(page)).toContain('ABC1003');
+    expect(await page.getByText('ABC1002 is now in Completed').count()).toBe(1);
+    // The last one of the group: the focus goes to the one before.
+    await button(page, /^Move to Completed ABC1004/).press('Enter');
+    expect(await focused(page)).toContain('ABC1003');
+    for (const _ of [1, 2]) await page.keyboard.press('Enter');
+    expect(await codes(page, 'This semester')).toEqual([]);
+    expect(await focused(page)).toBe('Manage units');
+
+    await button(page, /^Move back ABC1002/).press('Enter');
+    expect(await codes(page, 'This semester')).toEqual(['ABC1002']);
+  });
+
+  test('a completed unit is nowhere on Deadlines, and back when moved back', async ({
+    open,
+  }) => {
+    const page = await open('completedUnit');
+    const main = page.locator('main');
+    expect(await main.innerText()).toContain('Flood map report');
+    expect(await main.innerText()).not.toMatch(/ABC100[12]|Weekly quiz/);
+    await button(page, 'All units').click();
+    expect(await card(page).innerText()).not.toMatch(/ABC100[12]/);
+  });
+
+  test('the menu leads to both pages, and the keyboard to their title', async ({
+    open,
+  }) => {
+    const page = await open('fourUnits', { units: false });
+    const link = page.getByRole('link', { name: 'Manage units' });
+    const title = page.locator('h1:focus');
+    await link.press('Enter');
+    await title.filter({ hasText: 'Manage units' }).waitFor();
+    expect(await link.getAttribute('aria-current')).toBe('page');
+    await button(page, /^Move to Completed ABC1001/).click();
+    await page.getByRole('link', { name: 'Deadlines' }).press('Enter');
+    await title.filter({ hasText: 'Wednesday 14 October' }).waitFor();
+    expect(await page.locator('main').innerText()).not.toContain('Weekly quiz');
+  });
+
+  test('a unit that could not be moved stays, and it is said', async ({
+    open,
+  }) => {
+    const page = await open('fault', { units: true });
+    await button(page, /^Move to Completed ABC1001/).click();
+    await page.getByText('ABC1001 could not be moved').waitFor();
+    expect(await codes(page, 'Completed')).toEqual([]);
+  });
+
+  test('nothing of it is shown to another account', async ({ open }) => {
+    const page = await open('otherAccount', { units: true });
+    expect(await page.locator('main li').count()).toBe(0);
+    expect(await page.locator('main h2').innerText()).toContain(
+      'different account',
+    );
+  });
 });

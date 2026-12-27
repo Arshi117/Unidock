@@ -1,6 +1,6 @@
 # Development plan 2: announcements, and only this semester's units
 
-- State: approved by the owner 2026-12-27 ("批准计划", UD-15). Building has not started.
+- State: approved by the owner 2026-12-27 ("批准计划", UD-15). Building: .1 is built.
 - Goal: the owner reads all staff announcements of this semester's units from Ed and Moodle on one page, sees which are unread, and finished units no longer fill Deadlines.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-14 row 2, P-03, P-06, P-12, P-17, P-18, P-21), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-05, S-11, G-02 to G-05, G-09), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-08, D-10, D-13, D-17), the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), probe [E7](../architecture/prototype/2026-12-17-lms-access.md).
 - Follows [plan 1](2026-12-25-deadlines-first.md) and takes over two rows of its "Not in this plan": sorting units, and Ed with its announcements. It overturns nothing there.
@@ -25,7 +25,7 @@
 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
-| .1 | Sort units | P0 | finished units moved to Completed are gone from Deadlines and from the number on the icon | nothing | not started |
+| .1 | Sort units | P0 | finished units moved to Completed are gone from Deadlines and from the number on the icon | nothing | built, not yet tried by the owner |
 | .2 | Connect Ed | P0 | Ed stands beside Moodle with its state; Manage units shows which units are on Ed too | .1 | not started |
 | .3 | Ed's announcements | P1 | a page with the staff announcements from Ed, to read in full | .2 | not started |
 | .4 | Moodle's announcements | P1 | the same page holds those from Moodle too, by date | .3 | not started |
@@ -52,7 +52,9 @@
 
 ## .1 · Sort units
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-27, waiting for the owner's try by hand.
+   - Checked with made-up data: all of 6 except the last sentence. Also: a unit moved during a sync, a move after the browser was closed (in the tests' stand-in database), and that a sync overwrites nothing of a completed unit.
+   - Not checked: the loaded extension in a browser, and the owner's own units.
 2. **Waits for**: nothing.
 3. **Files**: new `src/core/units.ts`, `src/store/units.ts`, `src/pages/Units.tsx`, with tests. Changed: `src/core/commands.ts`, `src/core/deadlines.ts`, `src/core/jobs.ts`, `src/core/schedule.ts`, `src/store/database.ts`, `src/store/moodle.ts`, `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/pages/` (`App`, `SidePanel`, `Deadlines`, texts, styles), `tests/screens/`.
 4. **Change**:
@@ -165,4 +167,6 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 ## Found on the way
 
-Nothing yet.
+- .1: Overdue work on a Moodle page without a unit code cannot be moved away, as P-03 says. Only units stand on Manage units.
+- .1: when every unit left in "This semester" disappears from Moodle at once, a sync says for one day that Moodle can't be read, then believes it (P-21). This can happen when the last such unit is dropped and there is no Moodle page without a unit code.
+- .1: the version in `package.json` stays 0.5.0, and [current status](../progress/current-status.md) still says that no task is started: neither file is named by the task.

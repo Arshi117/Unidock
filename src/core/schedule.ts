@@ -21,6 +21,8 @@ export type SyncState = Readonly<{
   running?: PointInTime;
   lastTry?: Readonly<{ at: PointInTime; outcome: SyncOutcome }>;
   lastRead?: LastRead;
+  /** A unit was moved back, and no sync has read it since (P-18). */
+  waiting?: boolean;
 }>;
 
 export const isRunning = ({ running }: SyncState, now: PointInTime) =>
@@ -28,8 +30,8 @@ export const isRunning = ({ running }: SyncState, now: PointInTime) =>
 
 /** Whether to sync without a press: on opening, by the alarm, at the start. */
 export function isDue(state: SyncState, now: PointInTime): boolean {
-  const { lastTry, lastRead } = state;
-  if (isRunning(state, now)) return true;
+  const { lastTry, lastRead, waiting } = state;
+  if (waiting || isRunning(state, now)) return true;
   if (!lastRead || lastTry?.outcome !== 'done') return true;
   // A clock that was set back must not stop Unidock from reading.
   return now - lastRead.at >= FRESH || now < lastRead.at;

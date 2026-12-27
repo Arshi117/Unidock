@@ -555,6 +555,37 @@ h1 {
   margin: 4px 0 0 10px;
 }
 
+/* Manage units */
+.units {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.units > .panel {
+  min-width: 0;
+  padding: 18px 16px 14px;
+}
+.units li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  padding: 7px 10px;
+}
+.units li > span {
+  overflow-wrap: anywhere;
+}
+.units b {
+  margin-right: 6px;
+  font-weight: 800;
+}
+.units small {
+  display: block;
+  color: var(--mute);
+}
+
 /* Rows */
 .row {
   position: relative;
@@ -996,7 +1027,8 @@ details[open]::details-content {
 }
 /* A narrow window, or a page zoomed to 200%: one column. */
 @media (width < 1000px) {
-  .boxes {
+  .boxes,
+  .units {
     grid-template-columns: minmax(0, 1fr);
   }
 }

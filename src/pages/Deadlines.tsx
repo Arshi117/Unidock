@@ -111,7 +111,7 @@ export function Deadlines({ lists, timeZone, unitId }: Props) {
   );
 }
 
-function Heading({
+export function Heading({
   n,
   late = false,
   children,
@@ -485,16 +485,25 @@ export function UnitFilter({
 }
 
 /** The boxes before the first read: it never looks like nothing is due. */
-export function Loading() {
+export function Loading({ page }: { page: 'deadlines' | 'units' }) {
   const { t } = useLook();
-  const boxes = [
-    [t.next, 3, 'hero-space'],
-    [t.thisWeek, 6, 'week'],
-    [t.nextWeek, 6, ''],
-    [t.later, 6, ''],
-  ] as const;
+  const boxes =
+    page === 'units'
+      ? ([
+          [t.semester, 6, ''],
+          [t.completed, 0, ''],
+        ] as const)
+      : ([
+          [t.next, 3, 'hero-space'],
+          [t.thisWeek, 6, 'week'],
+          [t.nextWeek, 6, ''],
+          [t.later, 6, ''],
+        ] as const);
   return (
-    <div className="boxes no-trouble" aria-busy="true">
+    <div
+      className={page === 'units' ? 'units' : 'boxes no-trouble'}
+      aria-busy="true"
+    >
       {boxes.map(([title, bars, className]) => (
         <Panel key={title} className={className}>
           <Heading n={0}>{title}</Heading>

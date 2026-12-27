@@ -82,7 +82,9 @@ export const inCalendar = (date: FoundDate) =>
 
 /** What the last complete sync found, for noticing what is suddenly missing. */
 export type Before = Readonly<{
-  /** Units that had assignments or quizzes. */
+  /** How many units were asked for. */
+  asked: number;
+  /** Units that had assignments or quizzes when they were last asked for. */
   units: ReadonlySet<number>;
   /** How many deadlines the calendar had in the months that are read now. */
   inCalendar: number;
@@ -91,15 +93,30 @@ export type Before = Readonly<{
 export const unitsWithWork = (items: readonly Item[]) =>
   new Set(items.filter((item) => item.list).map((item) => item.unitId));
 
+/** `saved` is without completed units: they are not asked for (P-18). */
 export function whatWasThere(
-  items: readonly SavedItem[],
-  dates: readonly SavedDate[],
+  {
+    units,
+    items,
+    dates,
+  }: Readonly<{
+    units: readonly SavedUnit[];
+    items: readonly SavedItem[];
+    dates: readonly SavedDate[];
+  }>,
   last: LastRead | undefined,
   now: Readonly<{ from: PointInTime; until: PointInTime }>,
 ): Before {
-  if (!last) return { units: new Set(), inCalendar: 0 };
+  if (!last) return { asked: 0, units: new Set(), inCalendar: 0 };
+  // A unit that comes back after a while was not in the last sync.
+  const askedAt = new Map(units.map(({ id, lists }) => [id, lists?.at]));
   return {
-    units: unitsWithWork(items.filter((item) => item.seenAt >= last.at)),
+    asked: units.filter(({ lists }) => lists && lists.at >= last.at).length,
+    units: unitsWithWork(
+      items.filter(
+        (item) => item.seenAt >= (askedAt.get(item.unitId) ?? last.at),
+      ),
+    ),
     inCalendar: dates.filter(
       (date) =>
         inCalendar(date) &&

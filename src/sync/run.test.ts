@@ -16,8 +16,12 @@ import {
   quiz,
   quizWork,
 } from '../connectors/moodle.fixture';
+import { dueSoon } from '../core/schedule';
+import { pointInTime } from '../core/time';
+import type { Group } from '../core/units';
 import { type Database, openDatabase } from '../store/database';
 import { readOverview } from '../store/moodle';
+import { moveUnit } from '../store/units';
 import { sync as runSync } from './run';
 
 let database: Database;
@@ -591,5 +595,157 @@ describe('a deadline that is moved', () => {
       check: ['ABC1234 Essay (two dates)'],
     });
     expect(await changes()).toEqual({});
+  });
+});
+
+describe('a completed unit', () => {
+  beforeEach(() => {
+    clock = Date.UTC(2026, 10, 15);
+  });
+  const move = (unitId: number, to: Group) =>
+    moveUnit(database, `moodle:${unitId}`, to, pointInTime(clock));
+  const asksFor = (requests: MoodleRequest[], unitId: number) =>
+    requests.some(
+      (r) =>
+        ('list' in r && r.unitId === unitId) ||
+        ('call' in r && r.args.courseid === unitId),
+    );
+  const number = async () =>
+    dueSoon(await readOverview(database), pointInTime(clock));
+  const saved = async () => ({
+    unit: await database.units.get(101),
+    item: await database.items.get('moodle:1011'),
+    dates: await database.dates.where({ id: 'list:1011' }).toArray(),
+  });
+
+  test('is not asked for, leaves every list, and keeps what is saved', async () => {
+    await sync(signedIn);
+    const before = await saved();
+    await move(101, 'completed');
+    expect(await shown()).toEqual({ dated: ['XYZ2001/XYZ5001 Quiz 1'] });
+
+    const { outcome, requests } = await sync(signedIn);
+    expect(outcome).toBe('done');
+    expect(asksFor(requests, 101)).toBe(false);
+    expect(asksFor(requests, 102)).toBe(true);
+    expect(await shown()).toEqual({ dated: ['XYZ2001/XYZ5001 Quiz 1'] });
+    expect((await readOverview(database)).unread).toEqual([]);
+    expect(await saved()).toEqual(before);
+    expect((await readOverview(database)).units?.completed).toMatchObject([
+      { code: 'ABC1234', updated: before.unit?.lists?.at },
+    ]);
+  });
+
+  test('is not "suddenly empty", neither its lists nor its calendar', async () => {
+    const onlyBoats = {
+      ...signedIn,
+      courses: [COURSES.boats],
+      events: [essay],
+      activities: [essayWork],
+    };
+    await sync(onlyBoats);
+    await move(101, 'completed');
+    // The last unit is completed and its deadline is gone from the calendar.
+    expect((await sync({ ...onlyBoats, events: [] })).outcome).toBe('done');
+    expect(await shown()).toEqual({});
+    expect(await number()).toBe(0);
+  });
+
+  test('does not hide that the other units are suddenly missing', async () => {
+    await sync(signedIn);
+    await move(101, 'completed');
+    await sync(signedIn);
+    const { outcome } = await sync({ ...signedIn, courses: [] });
+    expect(outcome).toBe('changed');
+    expect(await shown()).toEqual({ dated: ['XYZ2001/XYZ5001 Quiz 1'] });
+  });
+
+  test('moved back, is not known until it is read, then all is there again', async () => {
+    await sync(signedIn);
+    await move(101, 'completed');
+    await sync(signedIn);
+    expect(await number()).toBe(1);
+
+    clock += 1000;
+    await move(101, 'semester');
+    expect(await number()).toBeUndefined();
+    expect(await shown()).toMatchObject({ check: ['ABC1234 Essay'] });
+    // Without an answer it stays so.
+    await sync({ ...signedIn, instead: () => ({ kind: 'none' }) });
+    expect(await number()).toBeUndefined();
+
+    const { requests } = await sync(signedIn);
+    expect(asksFor(requests, 101)).toBe(true);
+    expect(await shown()).toEqual(BOTH);
+    expect((await readOverview(database)).unread).toEqual([]);
+  });
+
+  test('moved back and suddenly without work, is doubted like any other', async () => {
+    await sync(signedIn);
+    await move(101, 'completed');
+    await sync(signedIn);
+    clock += 1000;
+    await move(101, 'semester');
+    await sync({ ...signedIn, events: [quiz], activities: [quizWork] });
+    expect(await shown()).toMatchObject({ check: ['ABC1234 Essay'] });
+  });
+
+  /** A sync during which the student moves a unit, at the picked request. */
+  async function syncMoving(
+    to: Group,
+    pick: (request: MoodleRequest) => boolean,
+  ) {
+    clock += 60_000;
+    const { gate, requests } = madeUpGate(signedIn);
+    let left = 1;
+    const outcome = await runSync({
+      moodle: createMoodle(async (request) => {
+        if (left > 0 && pick(request)) {
+          left -= 1;
+          clock += 1000;
+          await move(101, to);
+        }
+        return gate(request);
+      }),
+      database,
+      now: () => new Date(clock),
+      online: () => true,
+    });
+    return { outcome, requests };
+  }
+
+  test('moved back during a sync, is read by a second one at once', async () => {
+    const activities = [
+      { ...essayWork, state: 'Submitted for grading' },
+      quizWork,
+    ];
+    await sync({ ...signedIn, activities });
+    await move(101, 'completed');
+    await sync(signedIn);
+    const inLastUnit = (r: MoodleRequest) =>
+      'call' in r && r.args.courseid === 103;
+    const { outcome, requests } = await syncMoving('semester', inLastUnit);
+    expect(outcome).toBe('done');
+    expect(requests.filter((r) => 'page' in r)).toHaveLength(2);
+    expect(asksFor(requests, 101)).toBe(true);
+    expect(await shown()).toEqual(BOTH);
+  });
+
+  test('completed during a sync, is not asked for any more', async () => {
+    await sync(signedIn);
+    const firstMonth = (r: MoodleRequest) => 'call' in r && 'year' in r.args;
+    const { outcome, requests } = await syncMoving('completed', firstMonth);
+    expect(outcome).toBe('done');
+    expect(asksFor(requests, 101)).toBe(false);
+    expect(await shown()).toEqual({ dated: ['XYZ2001/XYZ5001 Quiz 1'] });
+  });
+
+  test('stays completed for the same account after another one was seen', async () => {
+    await sync(signedIn);
+    await move(101, 'completed');
+    await sync({ ...signedIn, userId: 8 });
+    expect((await readOverview(database)).units).toBeUndefined();
+    await sync(signedIn);
+    expect(await shown()).toEqual({ dated: ['XYZ2001/XYZ5001 Quiz 1'] });
   });
 });

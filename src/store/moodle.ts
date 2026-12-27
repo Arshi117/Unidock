@@ -6,6 +6,7 @@ import {
   type Item,
   type LastRead,
   type Saved,
+  type SavedDate,
   type SavedItem,
   type SavedUnit,
   suddenlyEmpty,
@@ -23,6 +24,17 @@ import {
 import type { SyncOutcome } from '../core/reading';
 import { isRunning, type SyncState } from '../core/schedule';
 import type { PointInTime } from '../core/time';
+import {
+  byUnit,
+  type Group,
+  isWaiting,
+  type Moves,
+  type SortedUnit,
+  sortedUnits,
+  thisSemester,
+  toSave,
+  withoutCompleted,
+} from '../core/units';
 import type { Database, SiteState } from './database';
 
 const UNKNOWN: SiteState = { site: 'moodle', otherAccount: false };
@@ -61,12 +73,12 @@ const NOT_RUNNING = { running: undefined };
  */
 export function saveRead(
   database: Database,
-  { accountId, timeZone, units, items, dates, read }: CompleteRead,
+  { accountId, timeZone, read, ...found }: CompleteRead,
 ): Promise<SyncOutcome> {
-  const { sites, jobs } = database;
+  const { sites, jobs, moves } = database;
   return database.transaction(
     'rw',
-    [database.units, database.items, database.dates, sites, jobs],
+    [database.units, database.items, database.dates, sites, jobs, moves],
     async (): Promise<SyncOutcome> => {
       const state = await siteState(database);
       await jobs.clear();
@@ -81,26 +93,35 @@ export function saveRead(
         );
         return 'otherAccount';
       }
-      const saved = await database.items.toArray();
+      const sorted = await readMoves(database);
+      const saved = await allRecords(database);
       const before = whatWasThere(
-        saved,
-        await database.dates.toArray(),
+        withoutCompleted(saved, sorted),
         state.lastRead,
         read,
       );
+      // Counted with what completed units have there: a calendar that names
+      // only those was read, and is not empty.
       const isEmpty =
-        suddenlyEmpty(before.inCalendar, dates.filter(inCalendar).length) ||
-        suddenlyEmpty(await database.units.count(), units.length);
+        suddenlyEmpty(
+          before.inCalendar,
+          found.dates.filter(inCalendar).length,
+        ) ||
+        suddenlyEmpty(
+          before.asked,
+          found.units.filter((unit) => unit.lists).length,
+        );
       const emptySince = isEmpty ? (state.emptySince ?? read.at) : undefined;
       const cutOff =
         emptySince !== undefined && read.at - emptySince < BELIEVE_EMPTY;
       const outcome = cutOff ? 'changed' : 'done';
       if (!cutOff) {
+        const { units, items, dates } = toSave(found, sorted, read.at);
         const old = await allSaved(database, state);
         const checked = doubtEmptyUnits(units, items, before.units);
         await database.units.bulkPut(checked);
         await database.items.bulkPut(
-          keepWhatIsKnown(checked, items, saved).map((item) => ({
+          keepWhatIsKnown(checked, items, saved.items).map((item) => ({
             ...item,
             seenAt: read.at,
           })),
@@ -243,23 +264,52 @@ export const readJobs = (database: Database): Promise<Job[]> =>
 export const saveJobs = (database: Database, jobs: readonly Job[]) =>
   database.jobs.bulkPut([...jobs]);
 
-export const readSyncState = (database: Database): Promise<SyncState> =>
-  siteState(database);
+export async function readSyncState(database: Database): Promise<SyncState> {
+  const [state, units, moves] = await Promise.all([
+    siteState(database),
+    database.units.toArray(),
+    readMoves(database),
+  ]);
+  const { lastRead } = state;
+  if (!lastRead) return state;
+  const waiting = units.some((unit) => isWaiting(unit, moves, lastRead));
+  return { ...state, waiting };
+}
+
+/** What the student sorted (P-18). */
+export const readMoves = async (database: Database): Promise<Moves> =>
+  byUnit(await database.moves.toArray());
+
+async function allRecords(database: Database): Promise<{
+  units: SavedUnit[];
+  items: SavedItem[];
+  dates: SavedDate[];
+}> {
+  const [units, items, dates] = await Promise.all([
+    database.units.toArray(),
+    database.items.toArray(),
+    database.dates.toArray(),
+  ]);
+  return { units, items, dates };
+}
 
 /** What the last complete sync had found, for the check after this one. */
 export async function readBefore(
   database: Database,
   window: Pick<LastRead, 'from' | 'until'>,
 ): Promise<Before> {
-  const [state, items, dates] = await Promise.all([
+  const [{ lastRead }, saved, moves] = await Promise.all([
     siteState(database),
-    database.items.toArray(),
-    database.dates.toArray(),
+    allRecords(database),
+    readMoves(database),
   ]);
-  return whatWasThere(items, dates, state.lastRead, window);
+  return whatWasThere(withoutCompleted(saved, moves), lastRead, window);
 }
 
-/** All that the rules for deadlines need. Nothing before the first read. */
+/**
+ * All that the rules for deadlines need, without completed units. Nothing
+ * before the first read.
+ */
 async function allSaved(
   database: Database,
   {
@@ -270,15 +320,17 @@ async function allSaved(
   },
 ): Promise<Saved | undefined> {
   if (!lastRead) return undefined;
-  const [units, items, dates] = await Promise.all([
-    database.units.toArray(),
-    database.items.toArray(),
-    database.dates.toArray(),
+  const [records, moves] = await Promise.all([
+    allRecords(database),
+    readMoves(database),
   ]);
-  return { units, items, dates, last: lastRead, timeZone: timeZone ?? 'UTC' };
+  return thisSemester(
+    { ...records, last: lastRead, timeZone: timeZone ?? 'UTC' },
+    moves,
+  );
 }
 
-/** What the deadlines page shows. */
+/** What the pages show. */
 export type Overview = SyncState &
   Readonly<{
     /** Missing before the first read, and while the data is hidden. */
@@ -289,6 +341,8 @@ export type Overview = SyncState &
     timeZone?: string;
     /** What the last sync could not read, by unit (G-09). */
     unread: readonly UnreadUnit[];
+    /** Every unit in its group (S-11). Missing whenever `lists` is. */
+    units?: Readonly<Record<Group, readonly SortedUnit[]>>;
   }>;
 
 export async function readOverview(database: Database): Promise<Overview> {
@@ -306,6 +360,10 @@ export async function readOverview(database: Database): Promise<Overview> {
     lastRead,
     ...(timeZone ? { timeZone } : {}),
     unread: unreadUnits(saved),
+    units: sortedUnits(
+      await database.units.toArray(),
+      await readMoves(database),
+    ),
   };
 }
 
@@ -318,7 +376,13 @@ export function watchOverview(
   const watching = liveQuery(() =>
     database.transaction(
       'r',
-      [database.units, database.items, database.dates, database.sites],
+      [
+        database.units,
+        database.items,
+        database.dates,
+        database.sites,
+        database.moves,
+      ],
       () => readOverview(database),
     ),
   ).subscribe(show, fail);
