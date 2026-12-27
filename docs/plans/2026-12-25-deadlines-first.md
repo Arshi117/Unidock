@@ -14,8 +14,8 @@ In this order, one after another. After each, something new works in the owner's
 | .1 | Scaffold the extension | the Unidock icon opens a page in Chrome and Edge; one check command is green | approval of this plan | done; owner 2026-12-26: ".1 通过，开始" |
 | .2 | Read Moodle's calendar | "Sync now" fills a plain list with the owner's own real dates | .1 | done; owner 2026-12-26: "都对，开始 .3" |
 | .3 | Nothing missing, nothing wrong | every assignment and quiz is there; handed-in work is under done; a doubtful date says "Check the date on Moodle" | .2 | done; owner 2026-12-26: ".3 通过，开始 .4" |
-| .4 | Sync by itself, checked | the list is current without a press, and says so when Moodle could not be read | .3 | built 2026-12-26; waits for the owner's look |
-| .5 | The Deadlines page as designed | the page matches the mock, light and dark, and works by keyboard | .4 | not started |
+| .4 | Sync by itself, checked | the list is current without a press, and says so when Moodle could not be read | .3 | done; owner 2026-12-27: "通过倒是通过", to the question whether .4 and .5 pass |
+| .5 | The Deadlines page as designed | the page matches the mock, light and dark, and works by keyboard | .4 | done; owner 2026-12-27: "通过倒是通过", to the question whether .4 and .5 pass |
 
 **Why this order**: the riskiest first. Whether Unidock reads the owner's Moodle completely and correctly decides whether it is worth anything, so real dates come right after the scaffold. How the page looks comes last, because the design is settled and nothing waits for it. Until .5 the page is plain.
 
@@ -91,7 +91,7 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 
 ## .4 · Sync by itself, checked
 
-1. **Now**: built (UD-14.4). By the test program, in Chrome and Edge against a made-up Moodle: an alarm syncs with no Unidock page open; a background program that is stopped in the middle goes on by itself within about a minute and repeats only the requests that were under way; signed out, the icon shows "?" and the saved deadlines stay; coming back to the page after signing in syncs without a press; offline, the page says so and its links and button are off. The half hour itself was not waited for: the test rang the alarm early. Open: half a day in the owner's Chrome, and one read of the real Moodle in Edge.
+1. **Now**: done (UD-14.4), passed by the owner on 2026-12-27; what they tried by hand they did not say. By the test program, in Chrome and Edge against a made-up Moodle: an alarm syncs with no Unidock page open; a background program that is stopped in the middle goes on by itself within about a minute and repeats only the requests that were under way; signed out, the icon shows "?" and the saved deadlines stay; coming back to the page after signing in syncs without a press; offline, the page says so and its links and button are off. The half hour itself was not waited for: the test rang the alarm early.
 2. **Waits for**: .3.
 3. **Files**: `src/sync/` (job list, alarm, check), `src/core/` (the check's rules), `src/store/` (jobs, a result per item), `src/pages/` (messages), the icon's badge, the permission list (`alarms`).
 4. **Change**:
@@ -105,7 +105,7 @@ Known until .3: handed-in work stands in the list like the rest, because the cal
 
 ## .5 · The Deadlines page as designed
 
-1. **Now**: built (UD-14.5). The owner asked for it before trying .4 (2026-12-26: "这个等下再来试，你先继续往下做"). The screen tests pass in Edge, and by the test program the built extension works in Chrome and Edge against a made-up Moodle. Open: the owner's look beside the mock, by day and by night, with their own data.
+1. **Now**: done (UD-14.5), passed by the owner on 2026-12-27. The owner asked for it before trying .4 (2026-12-26: "这个等下再来试，你先继续往下做"). The screen tests pass in Edge, and by the test program the built extension works in Chrome and Edge against a made-up Moodle.
 2. **Waits for**: .4.
 3. **Files**: `src/pages/` (side panel, Deadlines, styles, fonts, text tables), `src/core/` (sorting into boxes), made-up units, screen tests, `scripts/check.py`, `docs/agents/validation.md`.
 4. **Change**:

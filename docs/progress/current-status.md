@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-26 (UD-14.5 built)
+Updated: 2026-12-27 (UD-14 built, all five parts passed)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -11,20 +11,20 @@ This records only the present, not history: at the end of a task, rewrite the af
 - UD-07 adds P-16 to P-22 ([product v4](../product/2026-12-25-product-v4.md)): time zones, account change, units the student sorts into "This semester" and "Completed", storage, unread dates, a check after every sync that fetches missing items again, and a problem report the student copies or opens on GitHub. Probe E8 checked Moodle's dates on the real site. Test data rules are in [validation](../agents/validation.md).
 - Since UD-09 every product decision needs a record against the hard gates, and a finished document is never edited, only replaced by a new version; the check command enforces both. In force: [intent v4](../intent/2026-12-25-intent-v4.md) (R-01 to R-19, confirmed), [product v4](../product/2026-12-25-product-v4.md) (P-01 to P-24, H-01 to H-08) and [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md), both approved.
 - Unidock becomes a browser extension only, with no website and no server (owner, 2026-12-25, UD-12). [Architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-01 to D-18) is accepted. Two experiments support the form in Chrome: videos (E9) and background reading (E10).
-- Active plan: [Development plan 1: deadlines first](../plans/2026-12-25-deadlines-first.md), approved 2026-12-25 (UD-13). Five tasks, one after another, built as UD-14 on `claude/ud-14-build-deadlines-first`. Tasks .1 to .3 are done: a sync reads the calendar and every unit's assignment and quiz lists, compares their dates, and sorts them into doubtful, coming, past, without a date and done. Task .4 is built: Unidock syncs every 30 minutes and on opening, goes on after an interruption, reads again what failed, and shows on its icon what is due in the next 7 days, or "?". Task .5 is built too: the Deadlines page as in the mock, by day and by night (version 0.5.0). `python3 scripts/check.py` also checks the code, the screens in Edge, the build and the permissions.
+- Active plan: [Development plan 1: deadlines first](../plans/2026-12-25-deadlines-first.md), approved 2026-12-25 (UD-13). Five tasks, one after another, built as UD-14 on `claude/ud-14-build-deadlines-first`. All five are built and passed by the owner: a sync reads the calendar and every unit's assignment and quiz lists, compares their dates, and sorts them into doubtful, coming, past, without a date and done. Unidock syncs every 30 minutes and on opening, goes on after an interruption, reads again what failed, and shows on its icon what is due in the next 7 days, or "?". The Deadlines page is as in the mock, by day and by night (version 0.5.0). `python3 scripts/check.py` also checks the code, the screens in Edge, the build and the permissions.
 - Every screen is drawn in its states in the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), called final by the owner, in [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11), now with Unidock's own icon. The interface in Chinese is not drawn.
 
 ## Waiting on you
 
-- Try task .4 for half a day in Chrome: the "Last updated" time moves on without a press, and after signing out of Moodle the icon shows "?" at the next sync. Then sync once in Edge.
-- Look at task .5: put the Deadlines page beside the mock, by day and after 19:00, with your own data.
+- Is UD-14 done? Then it is merged into `main` and pushed.
+- Both READMEs say "There is no app code yet". May that line change?
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed it may not be reversible.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
 
 ## Next steps
 
-1. After the owner's look at .4 and .5: the progress record of UD-14, then the next plan (Today, Ed announcements, sorting units, Settings).
+1. After UD-14 is done: the next development plan (Today, Ed announcements, sorting units, Settings), in a new session.
 2. Rerun probe E6 (exam timetable) once exams are published.
 3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 
@@ -32,8 +32,8 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-14 Build plan 1: deadlines first](2026-12-27-ud14-build-deadlines-first.md)
 - [UD-13 Development plan 1: deadlines first](2026-12-25-ud13-deadlines-first-plan.md)
 - [UD-12 Architecture v1](2026-12-25-ud12-architecture.md)
 - [UD-11 Mocks of the remaining screens](2026-12-24-ud11-remaining-screen-mocks.md)
 - [UD-10 Today layouts](2026-12-23-ud10-today-layouts.md)
-- [UD-09 Hard-gate records](2026-12-22-ud09-hard-gate-records.md)
