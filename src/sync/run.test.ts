@@ -708,6 +708,24 @@ describe('a group selection, which Moodle does not track', () => {
   });
 });
 
+test('a quiz that Moodle does not track stays done after the next sync, until its deadline is moved', async () => {
+  const { completion: _none, ...untracked } = quizWork;
+  const past = 'Friday, 2 October 2026, 11:55 PM';
+  const withQuiz = (written: string): MadeUpMoodle => ({
+    ...signedIn,
+    events: [outage],
+    activities: [{ ...untracked, written }],
+  });
+  clock = Date.parse('2026-10-05T00:00:00Z');
+  await sync(withQuiz(past));
+  await markDone(database, 'moodle:1021', true, pointInTime(clock));
+  clock += 60_000;
+  expect((await sync(withQuiz(past))).outcome).toBe('done');
+  expect(await shown()).toEqual({ done: ['XYZ2001/XYZ5001 Quiz 1'] });
+  await sync(withQuiz('Friday, 9 October 2026, 11:55 PM'));
+  expect(await shown()).toEqual({ dated: ['XYZ2001/XYZ5001 Quiz 1'] });
+});
+
 describe('a deadline that is moved', () => {
   const HOUR = 60 * 60_000;
   const WAS = Date.parse('2026-11-06T12:55:00Z');

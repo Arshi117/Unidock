@@ -412,6 +412,20 @@ export const SCREENS = {
       ed: { lastTry: { at: READ, outcome: 'otherAccount' } },
     }),
   completedUnit: () => overview({ moves: inCompleted(1, 2) }),
+  /** Moodle tracks neither quiz, and only the first one is overdue. */
+  untrackedQuiz: (_: readonly Move[] = [], ticks: readonly Tick[] = []) =>
+    overview({
+      ticks,
+      made: [
+        quiz(3, 'Reflection quiz', '2026-10-08T23:55', {
+          more: { tracked: false },
+        }),
+        quiz(3, 'Reflection quiz to come', '2026-10-30T23:55', {
+          more: { tracked: false },
+        }),
+        ...USUAL,
+      ],
+    }),
   /** The first one was marked done by the student. */
   ticked: () =>
     overview({

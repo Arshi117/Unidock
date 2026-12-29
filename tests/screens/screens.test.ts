@@ -595,13 +595,16 @@ describe.concurrent('by keyboard', () => {
     );
   });
 
-  test('"Mark done" leads to "Undo" in the done list, and that back', async ({
-    open,
-  }) => {
-    const page = await open('untracked');
-    const overdue = page.locator('.trouble');
-    for (const name of ['Choose a field group', 'Field trip survey']) {
-      await button(page, new RegExp(name)).press('Enter');
+  test.for([
+    ['untracked', 'Choose a field group'],
+    ['untracked', 'Field trip survey'],
+    ['untrackedQuiz', 'Reflection quiz'],
+  ] as const)(
+    '"Mark done" leads to "Undo" in the done list, and that back: %s, %s',
+    async ([state, name], { open }) => {
+      const page = await open(state);
+      const overdue = page.locator('.trouble');
+      await overdue.locator('button', { hasText: name }).first().press('Enter');
       await page.keyboard.press('Tab');
       await page.keyboard.press('Tab');
       expect(await focused(page)).toBe('Mark done');
@@ -616,18 +619,23 @@ describe.concurrent('by keyboard', () => {
       await overdue.locator('b', { hasText: name }).waitFor();
       expect(await focused(page)).toContain(name);
       expect(await row.count()).toBe(0);
-    }
-  });
+    },
+  );
 
-  test('what Moodle can tick has no "Mark done"', async ({ open }) => {
-    const page = await open('untracked');
-    for (const name of [/Lab notebook 3/, /Weekly quiz 10/, /Rivers package/]) {
+  test.for([
+    ['untracked', /Lab notebook 3/],
+    ['untracked', /Weekly quiz 10/],
+    ['untracked', /Rivers package/],
+    ['untrackedQuiz', /Reflection quiz to come/],
+  ] as const)(
+    'no "Mark done" where Moodle can say it, or before the deadline: %s, %s',
+    async ([state, name], { open }) => {
+      const page = await open(state);
       await button(page, name).click();
       expect(await card(page).innerText()).toContain('Close');
       expect(await card(page).innerText()).not.toContain('Mark done');
-      await page.keyboard.press('Escape');
-    }
-  });
+    },
+  );
 
   test('a press that could not be saved leaves it open, and it is said', async ({
     open,

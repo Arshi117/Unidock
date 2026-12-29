@@ -119,8 +119,11 @@ export type Row = Readonly<{
   progress?: Progress;
   /** It has a mark, which counts once the deadline has passed (P-26). */
   marked?: true;
-  /** The student may mark it done, because Moodle does not say so (P-26). */
-  canTick?: true;
+  /**
+   * The student may mark it done, because Moodle does not say so: `mayTick`
+   * tells whether that is now (P-26, P-27).
+   */
+  canTick?: 'always' | 'afterDeadline';
   suggested?: PointInTime;
   /** The deadline until a few days ago (S-04). */
   changedFrom?: PointInTime;
@@ -285,23 +288,44 @@ function calendarOnly(
 /** The item of a row: one with several dates has a row for each. */
 export const itemOf = ({ id }: Row) => id.split('#', 1)[0] ?? id;
 
-/** Of these only the student can say that they are done (P-26). */
-const isUntracked = (item: Item | undefined) =>
-  item?.tracked === false && !isListed(item.module);
+/** Of two dates the later one must have passed, and without one none has. */
+const isPast = (dates: readonly PointInTime[], now: PointInTime) =>
+  dates.length > 0 && dates.every((at) => at < now);
+
+/** Whether the student may mark this done at this moment (P-26, P-27). */
+export const mayTick = ({ canTick, dates }: Row, now: PointInTime) =>
+  canTick === 'always' || (canTick === 'afterDeadline' && isPast(dates, now));
 
 /**
- * What had left Moodle when it was ticked, and is listed there again, is open
- * again: then Moodle can say itself whether it is done.
+ * When the student can say that this is done. Of all else Moodle says it: what
+ * it tracks, and an assignment or quiz that can still be handed in.
+ */
+function tickable(
+  item: Item | undefined,
+  isGone: boolean | undefined,
+): Row['canTick'] {
+  if (isGone) return 'always';
+  if (item?.tracked !== false) return undefined;
+  return isListed(item.module) ? 'afterDeadline' : 'always';
+}
+
+/**
+ * Whether what the student said still holds. An assignment or quiz whose
+ * deadline was moved to after the press is open again. So is what had left
+ * Moodle and is listed there again, where Moodle can say itself that it is done.
  */
 function isTicked(
   tick: Tick | undefined,
   item: SavedItem | undefined,
   dates: readonly SavedDate[],
+  deadlines: readonly PointInTime[],
 ): boolean {
   if (!tick) return false;
+  const can = tickable(item, false);
+  if (can === 'always' || (can && isPast(deadlines, tick.at))) return true;
   const seen = dates.map((date) => date.seenAt);
   if (item?.list) seen.push(item.seenAt);
-  return isUntracked(item) || seen.every((at) => at <= tick.at);
+  return seen.every((at) => at <= tick.at);
 }
 
 /** For so long a new date says which one it replaced (S-04). */
@@ -344,34 +368,37 @@ export function deadlineLists(saved: Saved): DeadlineLists {
     const suggested = found.find(
       (date) => date.kind === 'suggested' && date.seenAt >= last.at,
     );
-    // What Moodle says is done needs no word of the student.
-    const progress =
-      !isDone(item?.progress) && isTicked(tickOf.get(itemId), item, real)
-        ? 'ticked'
-        : item?.progress;
-    const done = isDone(progress);
-    const row = (outcome: Outcome, id = itemId): Row => ({
-      id,
-      unitId: item?.unitId ?? 0,
-      unit: unit?.code ?? unit?.name ?? '',
-      ...(unit?.code ? { unitName: withoutCode(unit.name, unit.code) } : {}),
-      name: item?.name ?? '',
-      ...(item?.module ? { module: item.module } : {}),
-      ...(item?.path ? { path: item.path } : {}),
-      dates: outcome.dates,
-      doubtful: outcome.doubtful ?? false,
-      gone: outcome.gone ?? false,
-      closed: item?.list === 'closed',
-      ...(progress ? { progress } : {}),
-      ...(!done && (outcome.gone || isUntracked(item))
-        ? { canTick: true }
-        : {}),
-      ...(item?.marked ? { marked: true } : {}),
-      ...(suggested ? { suggested: suggested.at } : {}),
-      ...(item?.changed && last.at - item.changed.at < NEWS
-        ? { changedFrom: item.changed.from }
-        : {}),
-    });
+    const tick = tickOf.get(itemId);
+    const row = (outcome: Outcome, id = itemId): Row => {
+      // What Moodle says is done needs no word of the student.
+      const progress =
+        !isDone(item?.progress) && isTicked(tick, item, real, outcome.dates)
+          ? 'ticked'
+          : item?.progress;
+      const canTick = isDone(progress)
+        ? undefined
+        : tickable(item, outcome.gone);
+      return {
+        id,
+        unitId: item?.unitId ?? 0,
+        unit: unit?.code ?? unit?.name ?? '',
+        ...(unit?.code ? { unitName: withoutCode(unit.name, unit.code) } : {}),
+        name: item?.name ?? '',
+        ...(item?.module ? { module: item.module } : {}),
+        ...(item?.path ? { path: item.path } : {}),
+        dates: outcome.dates,
+        doubtful: outcome.doubtful ?? false,
+        gone: outcome.gone ?? false,
+        closed: item?.list === 'closed',
+        ...(progress ? { progress } : {}),
+        ...(canTick ? { canTick } : {}),
+        ...(item?.marked ? { marked: true } : {}),
+        ...(suggested ? { suggested: suggested.at } : {}),
+        ...(item?.changed && last.at - item.changed.at < NEWS
+          ? { changedFrom: item.changed.from }
+          : {}),
+      };
+    };
 
     const rows =
       item && isListed(item.module)
@@ -386,13 +413,14 @@ export function deadlineLists(saved: Saved): DeadlineLists {
             row(outcome, i === 0 ? itemId : `${itemId}#${i}`),
           );
     for (const one of rows) {
-      if (done) lists.done.push(one);
+      if (isDone(one.progress)) lists.done.push(one);
       else if (one.doubtful) lists.check.push(one);
       else if (one.dates.length > 0) lists.dated.push(one);
       // Without a date and gone from Moodle, there is nothing to miss.
       else if (!one.gone) lists.noDate.push(one);
     }
-    if (suggested && !done) lists.suggested.push(rows[0] ?? row({ dates: [] }));
+    const first = rows[0] ?? row({ dates: [] });
+    if (suggested && !isDone(first.progress)) lists.suggested.push(first);
   }
   for (const list of [lists.check, lists.dated, lists.noDate])
     list.sort(bySoonest);
@@ -409,7 +437,7 @@ export function deadlineLists(saved: Saved): DeadlineLists {
  */
 export function asOf(lists: DeadlineLists, now: PointInTime): DeadlineLists {
   const counts = ({ marked, dates }: Row) =>
-    marked === true && dates.length > 0 && dates.every((at) => at < now);
+    marked === true && isPast(dates, now);
   const over = [...lists.check, ...lists.dated].filter(counts);
   if (over.length === 0) return lists;
   const ids = new Set(over.map(({ id }) => id));

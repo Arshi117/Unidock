@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   deadlineLists,
   type ListSays,
+  mayTick,
   type SavedDate,
   type SavedItem,
   type SavedUnit,
@@ -401,7 +402,7 @@ describe('what the student marks done', () => {
     );
   };
   const ticked = [{ id: group.id, at: at(-10) }];
-  const OPEN = ['dated', undefined, true];
+  const OPEN = ['dated', undefined, 'always'];
   const DONE = ['done', 'ticked', undefined];
 
   test('one press is for all dates of the item', () => {
@@ -428,6 +429,68 @@ describe('what the student marks done', () => {
     const old = { ...date('a', at(-20)), at: pointInTime(last.from - 1) };
     expect(rows({ module: 'assign' }, [old], ticked)).toEqual([DONE]);
     expect(rows({ tracked: true }, [old], ticked)).toEqual([DONE]);
+  });
+
+  describe.each(['quiz', 'assign'])('an untracked %s', (module) => {
+    const work = { module, list: 'dated' } as const;
+    const due = (n: number): SavedDate => ({
+      ...date('a', last.at),
+      source: 'list',
+      at: at(n),
+    });
+    const only = (item: Partial<SavedItem>, found: SavedDate[]) => {
+      const { dated, check, noDate } = deadlineLists({
+        units: [boats],
+        items: [{ ...group, ...work, ...item }],
+        dates: found,
+        last,
+        timeZone: 'UTC',
+      });
+      const [row] = [...dated, ...check, ...noDate];
+      if (!row) throw new Error('it is in no list');
+      return row;
+    };
+    const MINUTE = 60_000;
+
+    test('can be marked a minute after its deadline, not a minute before', () => {
+      const row = only({}, [due(0)]);
+      expect(mayTick(row, at(-MINUTE))).toBe(false);
+      expect(mayTick(row, at(MINUTE))).toBe(true);
+    });
+
+    test('of two dates that disagree, the later one must have passed', () => {
+      const two = [due(0), date('b', last.at)].map((one, n) => ({
+        ...one,
+        at: at(n * 60 * MINUTE),
+      }));
+      const row = only({}, two);
+      expect(row.dates).toHaveLength(2);
+      expect(mayTick(row, at(30 * MINUTE))).toBe(false);
+      expect(mayTick(row, at(61 * MINUTE))).toBe(true);
+    });
+
+    test('cannot without a date, or when Moodle tracks it or may do so', () => {
+      const late = at(MINUTE);
+      expect(mayTick(only({ list: 'noDate' }, []), late)).toBe(false);
+      expect(mayTick(only({ tracked: true }, [due(0)]), late)).toBe(false);
+      const { tracked: _known, ...unknown } = group;
+      const { dated } = deadlineLists({
+        units: [boats],
+        items: [{ ...unknown, ...work }],
+        dates: [due(0)],
+        last,
+        timeZone: 'UTC',
+      });
+      expect(dated.map((row) => mayTick(row, late))).toEqual([false]);
+    });
+
+    test('stays done, and is open again when its deadline is moved to later', () => {
+      const pressed = [{ id: group.id, at: at(-10) }];
+      expect(rows(work, [due(-20)], pressed)).toEqual([DONE]);
+      expect(rows(work, [due(20)], pressed)).toEqual([
+        ['dated', undefined, 'afterDeadline'],
+      ]);
+    });
   });
 
   test('what Moodle says is done keeps Moodle’s word', () => {

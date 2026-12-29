@@ -9,7 +9,12 @@ import {
 } from 'react';
 import { inBoxes, isHandedIn, unitChoices } from '../core/boxes';
 import type { Command } from '../core/commands';
-import { type DeadlineLists, itemOf, type Row } from '../core/deadlines';
+import {
+  type DeadlineLists,
+  itemOf,
+  mayTick,
+  type Row,
+} from '../core/deadlines';
 import type { PointInTime } from '../core/time';
 import { Ink, KindIcon, kindName } from './ink';
 import { useLook } from './look';
@@ -297,7 +302,7 @@ function Card({ row }: { row: Row }) {
         <MoodleLink path={row.path} className="button">
           {t.openOnMoodle}
         </MoodleLink>
-        {row.canTick && (
+        {mayTick(row, now) && (
           <button
             type="button"
             className="button"

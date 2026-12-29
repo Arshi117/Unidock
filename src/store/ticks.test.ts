@@ -65,8 +65,14 @@ test('a second press changes nothing, also not the time', async () => {
 });
 
 test.each<[string, Partial<Item>]>([
-  ['an assignment', { module: 'assign', list: 'dated', tracked: false }],
-  ['a quiz', { module: 'quiz', list: 'dated', tracked: false }],
+  [
+    'an assignment that Moodle tracks',
+    { module: 'assign', list: 'dated', tracked: true },
+  ],
+  [
+    'a quiz that Moodle tracks',
+    { module: 'quiz', list: 'dated', tracked: true },
+  ],
   ['what Moodle tracks', { tracked: true }],
   ['what Moodle may track', {}],
 ])('%s cannot be marked done here', async (_, change) => {
@@ -80,6 +86,16 @@ test('an assignment that Moodle no longer lists can', async () => {
   await save({ id: group.id, module: 'assign', list: 'dated' }, at(-100));
   await markDone(database, group.id, true, at(1));
   expect(await done()).toEqual(['ticked']);
+});
+
+test('a quiz that Moodle does not track can, once its deadline has passed', async () => {
+  await save({ ...group, module: 'quiz', list: 'dated' });
+  const early = pointInTime(499);
+  await expect(markDone(database, group.id, true, early)).rejects.toThrow();
+  await markDone(database, group.id, true, at(1));
+  expect(await done()).toEqual(['ticked']);
+  await markDone(database, group.id, false, at(2));
+  expect(await done()).toEqual([]);
 });
 
 test('an open page sees the press at once', async () => {
