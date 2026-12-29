@@ -1,12 +1,15 @@
 import {
+  createContext,
   type ReactNode,
   type RefObject,
+  useContext,
   useEffect,
   useRef,
   useState,
 } from 'react';
 import { inBoxes, isHandedIn, unitChoices } from '../core/boxes';
-import type { DeadlineLists, Row } from '../core/deadlines';
+import type { Command } from '../core/commands';
+import { type DeadlineLists, itemOf, type Row } from '../core/deadlines';
 import type { PointInTime } from '../core/time';
 import { Ink, KindIcon, kindName } from './ink';
 import { useLook } from './look';
@@ -24,11 +27,19 @@ type Props = {
   timeZone: string;
   /** Only this unit's. */
   unitId: number | undefined;
+  send: (command: Command) => Promise<void>;
+  /** Takes the focus when what was pressed is gone, and its row not in sight. */
+  title: RefObject<HTMLElement | null>;
 };
 
+/** Marks the item of a row done, or takes that back. */
+const Marking = createContext<(row: Row, done: boolean) => void>(() => {});
+const undoId = (row: Row) => `undo-${itemOf(row)}`;
+
 /** The Deadlines page (S-04): boxes, with this week as a timeline. */
-export function Deadlines({ lists, timeZone, unitId }: Props) {
+export function Deadlines({ lists, timeZone, unitId, send, title }: Props) {
   const { t, now, write } = useLook();
+  const { mark, news } = useMarking(lists, send, title);
   const boxes = inBoxes(lists, now, timeZone, unitId);
   const { next, overdue, check, thisWeek } = boxes;
   const alone = next !== undefined && thisWeek.length === 0;
@@ -40,7 +51,8 @@ export function Deadlines({ lists, timeZone, unitId }: Props) {
     </Panel>
   );
   return (
-    <>
+    <Marking value={mark}>
+      <div role="status">{news}</div>
       <div
         className={[
           'boxes',
@@ -105,10 +117,84 @@ export function Deadlines({ lists, timeZone, unitId }: Props) {
                 ? t[row.progress]
                 : undefined
             }
-          />
+          >
+            {row.progress === 'ticked' && <Undo row={row} />}
+          </Line>
         )}
       </Fold>
-    </>
+    </Marking>
+  );
+}
+
+/**
+ * What the student marks: sends it, then leads the keyboard on, because the
+ * button that was pressed is gone. "Mark done" leads to its "Undo", and that
+ * one back to the deadline.
+ */
+function useMarking(
+  lists: DeadlineLists,
+  send: Props['send'],
+  title: Props['title'],
+) {
+  const { t } = useLook();
+  const [marked, setMarked] = useState<{ row: Row; done: boolean }>();
+  const [failed, setFailed] = useState<Row>();
+  const arrived =
+    marked &&
+    marked.done ===
+      lists.done.some((row) => itemOf(row) === itemOf(marked.row));
+
+  useEffect(() => {
+    if (!marked || !arrived) return;
+    const { row, done } = marked;
+    const next = document.getElementById(done ? undoId(row) : itemOf(row));
+    const fold = next?.closest('details');
+    if (fold) fold.open = true;
+    if (document.activeElement === document.body)
+      (next ?? title.current)?.focus();
+  }, [marked, arrived, title]);
+
+  const mark = async (row: Row, done: boolean) => {
+    setFailed(undefined);
+    setMarked({ row, done });
+    try {
+      await send({ type: 'markDone', item: itemOf(row), done });
+    } catch {
+      setMarked(undefined);
+      setFailed(row);
+    }
+  };
+  const news = failed ? (
+    <p className="banner">{fill(t.markFailed, { name: nameOf(failed, t) })}</p>
+  ) : (
+    marked &&
+    arrived && (
+      <span className="unseen">
+        {fill(marked.done ? t.isNowDone : t.isNotDone, {
+          name: nameOf(marked.row, t),
+        })}
+      </span>
+    )
+  );
+  return { mark, news };
+}
+
+function Undo({ row }: { row: Row }) {
+  const { t } = useLook();
+  const mark = useContext(Marking);
+  return (
+    <small className="ticked">
+      {t.ticked}
+      <button
+        type="button"
+        id={undoId(row)}
+        className="button"
+        onClick={() => mark(row, false)}
+      >
+        {t.undo}
+        <span className="unseen"> {nameOf(row, t)}</span>
+      </button>
+    </small>
   );
 }
 
@@ -157,7 +243,7 @@ function Deadline({
       label={nameOf(row, t)}
       className={className === 'hero' ? 'next glass' : ''}
       button={children}
-      buttonProps={{ className, 'data-due': true }}
+      buttonProps={{ id: row.id, className, 'data-due': true }}
     >
       <Card row={row} />
     </WithCard>
@@ -167,6 +253,7 @@ function Deadline({
 /** All that Unidock knows about one deadline. */
 function Card({ row }: { row: Row }) {
   const { t, now, write, computer, online } = useLook();
+  const mark = useContext(Marking);
   const { dates, doubtful, changedFrom, gone, progress, suggested } = row;
   const [first] = dates;
   const done = progress !== undefined && progress !== 'draft';
@@ -210,6 +297,18 @@ function Card({ row }: { row: Row }) {
         <MoodleLink path={row.path} className="button">
           {t.openOnMoodle}
         </MoodleLink>
+        {row.canTick && (
+          <button
+            type="button"
+            className="button"
+            onClick={(event) => {
+              closeCard(event);
+              mark(row, true);
+            }}
+          >
+            {t.markDone}
+          </button>
+        )}
         <button type="button" className="button" onClick={closeCard}>
           {t.close}
         </button>
@@ -416,10 +515,12 @@ function Line({
   row,
   date,
   note,
+  children,
 }: {
   row: Row;
   date?: string | 0 | undefined;
   note?: string | undefined;
+  children?: ReactNode;
 }) {
   const { t } = useLook();
   return (
@@ -428,6 +529,7 @@ function Line({
       <span>
         <MoodleLink path={row.path}>{nameOf(row, t)}</MoodleLink>
         {note && <small>{note}</small>}
+        {children}
       </span>
       <span>{row.unit}</span>
     </>

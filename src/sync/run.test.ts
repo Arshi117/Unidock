@@ -23,6 +23,7 @@ import { pointInTime } from '../core/time';
 import type { Group } from '../core/units';
 import { type Database, openDatabase } from '../store/database';
 import { readOverview } from '../store/moodle';
+import { markDone } from '../store/ticks';
 import { moveUnit } from '../store/units';
 import { sync as runSync } from './run';
 
@@ -87,9 +88,9 @@ test('a sync reads account, units, twelve months and the lists that have somethi
     'core_course_get_enrolled_courses_by_timeline_classification',
     ...Array(12).fill('core_calendar_get_calendar_monthly_view'),
   ]);
-  // Three units with their marks, two of them with one kind of work, then the two with a unit
-  // code for their announcements. Which of two requests at the same time comes
-  // first does not matter.
+  // Three units with their marks, two of them with one kind of work, then the
+  // two with a unit code for their announcements. Which of two requests at the
+  // same time comes first does not matter.
   expect(asked.slice(14).sort()).toEqual([
     'assign 101',
     ...Array(5).fill('core_courseformat_get_state'),
@@ -642,6 +643,68 @@ describe('work with a mark', () => {
     await sync(withMark('87.65'));
     await sync(withMark());
     expect(await box(DUE + MINUTE)).toBe('overdue');
+  });
+});
+
+describe('a group selection, which Moodle does not track', () => {
+  const event: MadeUpEvent = {
+    ...essay,
+    id: 5,
+    activityname: 'Group',
+    modulename: 'choicegroup',
+    url: 'https://learning.monash.edu/mod/choicegroup/view.php?id=1041',
+    eventtype: 'close',
+  };
+  const work: MadeUpActivity = {
+    unitId: 101,
+    cmid: 1041,
+    module: 'choicegroup',
+    name: 'Group',
+  };
+  const usual: MadeUpMoodle = {
+    ...signedIn,
+    events: [event],
+    activities: [work],
+  };
+  const press = (done: boolean) =>
+    markDone(database, 'moodle:1041', done, pointInTime(clock));
+
+  test('marked done it stays so after the next sync, until that is undone', async () => {
+    await sync(usual);
+    expect(await shown()).toEqual({ dated: ['ABC1234 Group'] });
+    await press(true);
+    expect(await shown()).toEqual({ done: ['ABC1234 Group'] });
+    clock += 60_000;
+    const { outcome } = await sync(usual);
+    expect(outcome).toBe('done');
+    expect(await shown()).toEqual({ done: ['ABC1234 Group'] });
+    await press(false);
+    expect(await shown()).toEqual({ dated: ['ABC1234 Group'] });
+  });
+
+  test('stays so when the unit’s contents cannot be read', async () => {
+    await sync(usual);
+    await press(true);
+    clock += 60_000;
+    const { outcome } = await sync({
+      ...usual,
+      instead: (request) =>
+        'call' in request &&
+        request.call === 'core_courseformat_get_state' &&
+        request.args.courseid === 101
+          ? { kind: 'text', status: 200, text: '[{}]' }
+          : undefined,
+    });
+    expect(outcome).toBe('done');
+    expect(await shown()).toEqual({ done: ['ABC1234 Group'] });
+  });
+
+  test('when Moodle begins to track it, Moodle’s word counts', async () => {
+    await sync(usual);
+    await press(true);
+    clock += 60_000;
+    await sync({ ...usual, activities: [{ ...work, completion: 0 }] });
+    expect(await shown()).toEqual({ dated: ['ABC1234 Group'] });
   });
 });
 

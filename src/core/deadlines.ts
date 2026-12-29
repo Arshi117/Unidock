@@ -40,6 +40,8 @@ export type Progress =
   | 'attempted'
   /** It has a mark, and its deadline has passed. Never saved: see `asOf`. */
   | 'marked'
+  /** The student marked it done in Unidock. Never saved here: see `Tick`. */
+  | 'ticked'
   /** Begun and not handed in. */
   | 'draft';
 
@@ -57,7 +59,12 @@ export type Item = Readonly<{
   progress?: Progress;
   /** Its mark on Moodle is above 0. The mark itself is not kept (P-26). */
   marked?: true;
+  /** Whether Moodle keeps a completion for it. Missing when that is unknown. */
+  tracked?: boolean;
 }>;
+
+/** The student marked an item done in Unidock, and when (P-26). */
+export type Tick = Readonly<{ id: string; at: PointInTime }>;
 
 export type SavedItem = Item &
   Readonly<{
@@ -112,6 +119,8 @@ export type Row = Readonly<{
   progress?: Progress;
   /** It has a mark, which counts once the deadline has passed (P-26). */
   marked?: true;
+  /** The student may mark it done, because Moodle does not say so (P-26). */
+  canTick?: true;
   suggested?: PointInTime;
   /** The deadline until a few days ago (S-04). */
   changedFrom?: PointInTime;
@@ -139,6 +148,7 @@ export type Saved = Readonly<{
    * them is old, so it is doubted, and its absence proves nothing.
    */
   waiting?: ReadonlySet<number>;
+  ticks?: readonly Tick[];
 }>;
 
 /** What of a unit could not be read in the last sync, for the student (G-09). */
@@ -272,6 +282,28 @@ function calendarOnly(
     .filter(({ gone }) => !(gone && listed));
 }
 
+/** The item of a row: one with several dates has a row for each. */
+export const itemOf = ({ id }: Row) => id.split('#', 1)[0] ?? id;
+
+/** Of these only the student can say that they are done (P-26). */
+const isUntracked = (item: Item | undefined) =>
+  item?.tracked === false && !isListed(item.module);
+
+/**
+ * What had left Moodle when it was ticked, and is listed there again, is open
+ * again: then Moodle can say itself whether it is done.
+ */
+function isTicked(
+  tick: Tick | undefined,
+  item: SavedItem | undefined,
+  dates: readonly SavedDate[],
+): boolean {
+  if (!tick) return false;
+  const seen = dates.map((date) => date.seenAt);
+  if (item?.list) seen.push(item.seenAt);
+  return isUntracked(item) || seen.every((at) => at <= tick.at);
+}
+
 /** For so long a new date says which one it replaced (S-04). */
 const NEWS = 7 * 24 * 60 * 60 * 1000;
 
@@ -293,6 +325,7 @@ export function deadlineLists(saved: Saved): DeadlineLists {
   const unitById = new Map(units.map((unit) => [unit.id, unit]));
   const itemById = new Map(items.map((item) => [item.id, item]));
   const datesOf = Map.groupBy(dates, (date) => date.itemId);
+  const tickOf = new Map(saved.ticks?.map((tick) => [tick.id, tick]));
 
   const lists = {
     check: [] as Row[],
@@ -311,6 +344,12 @@ export function deadlineLists(saved: Saved): DeadlineLists {
     const suggested = found.find(
       (date) => date.kind === 'suggested' && date.seenAt >= last.at,
     );
+    // What Moodle says is done needs no word of the student.
+    const progress =
+      !isDone(item?.progress) && isTicked(tickOf.get(itemId), item, real)
+        ? 'ticked'
+        : item?.progress;
+    const done = isDone(progress);
     const row = (outcome: Outcome, id = itemId): Row => ({
       id,
       unitId: item?.unitId ?? 0,
@@ -323,7 +362,10 @@ export function deadlineLists(saved: Saved): DeadlineLists {
       doubtful: outcome.doubtful ?? false,
       gone: outcome.gone ?? false,
       closed: item?.list === 'closed',
-      ...(item?.progress ? { progress: item.progress } : {}),
+      ...(progress ? { progress } : {}),
+      ...(!done && (outcome.gone || isUntracked(item))
+        ? { canTick: true }
+        : {}),
       ...(item?.marked ? { marked: true } : {}),
       ...(suggested ? { suggested: suggested.at } : {}),
       ...(item?.changed && last.at - item.changed.at < NEWS
@@ -343,7 +385,6 @@ export function deadlineLists(saved: Saved): DeadlineLists {
           ).map((outcome, i) =>
             row(outcome, i === 0 ? itemId : `${itemId}#${i}`),
           );
-    const done = isDone(item?.progress);
     for (const one of rows) {
       if (done) lists.done.push(one);
       else if (one.doubtful) lists.check.push(one);

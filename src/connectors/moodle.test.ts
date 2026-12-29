@@ -342,7 +342,7 @@ describe('the assignments and quizzes of a unit', () => {
     });
     const result = await createMoodle(gate).unitWork(who, 101);
     if (!result.ok) return { reason: result.reason, requests };
-    const { complete, items, dates, done, marked } = result.value;
+    const { complete, items, dates, done, marked, tracked } = result.value;
     return {
       complete,
       says: items.map((item) => [item.name, item.list, item.progress]),
@@ -350,6 +350,7 @@ describe('the assignments and quizzes of a unit', () => {
       items,
       done,
       marked,
+      tracked,
       requests,
     };
   };
@@ -550,6 +551,26 @@ describe('the assignments and quizzes of a unit', () => {
     expect(JSON.stringify([found.items, ...(found.marked ?? [])])).not.toMatch(
       /63|87/,
     );
+  });
+
+  test('whether Moodle keeps a completion is known for every kind', async () => {
+    const group = { unitId: 101, module: 'choicegroup', name: 'Group' };
+    const found = await ask([
+      { ...group, cmid: 5 },
+      { ...group, cmid: 6, completion: 0 },
+      { ...group, cmid: 7, completion: 1 },
+    ]);
+    expect(found.tracked).toEqual(
+      new Map([
+        ['moodle:5', false],
+        ['moodle:6', true],
+        ['moodle:7', true],
+      ]),
+    );
+    const without = await ask([{ ...group, cmid: 5 }], (request) =>
+      'call' in request ? callAnswer('{"cm":[{}]}') : undefined,
+    );
+    expect(without.tracked).toBeUndefined();
   });
 
   test.each<[string, Answer]>([

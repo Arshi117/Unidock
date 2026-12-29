@@ -9,6 +9,7 @@ import type {
   SavedDate,
   SavedItem,
   SavedUnit,
+  Tick,
 } from '../core/deadlines';
 import type { Job } from '../core/jobs';
 import type { SyncOutcome } from '../core/reading';
@@ -82,6 +83,8 @@ export type Database = Dexie & {
   jobs: EntityTable<Job, 'id'>;
   /** What the student sorted. Written only by a press (`moveAnyUnit`). */
   moves: EntityTable<Move, 'id'>;
+  /** What the student marked done. Written only by a press (`markDone`). */
+  ticks: EntityTable<Tick, 'id'>;
   /** The student's courses on Ed. */
   courses: EntityTable<SavedCourse, 'id'>;
   announcements: EntityTable<SavedAnnouncement, 'id'>;
@@ -116,6 +119,7 @@ export async function openDatabase(): Promise<Database> {
   database.version(5).stores({ moves: 'id' });
   database.version(6).stores({ courses: 'id' });
   database.version(7).stores({ announcements: 'id, unit', feeds: 'id' });
+  database.version(8).stores({ ticks: 'id' });
   await database.open();
   return database;
 }

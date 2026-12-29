@@ -15,7 +15,7 @@ Nothing is missing. Approving the plan also decided that it comes before Today, 
 | | Task | Priority | What can be seen | Waits for | Status |
 |---|---|---|---|---|---|
 | .1 | Read the marks | P0 | past work with a mark stands under done instead of Overdue | nothing | built, waits for the owner's look |
-| .2 | "Mark done" | P1 | a group selection or forum can be ticked off, and that undone | .1 | not started |
+| .2 | "Mark done" | P1 | a group selection or forum can be ticked off, and that undone | .1 | built, waits for the owner's look |
 
 .1 comes first because it is the riskier: it reads a page Unidock has never read in use. .2 changes the same rule.
 
@@ -35,7 +35,9 @@ Nothing is missing. Approving the plan also decided that it comes before Today, 
 
 ## .2 · "Mark done"
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-29.
+   - Checked with made-up data: all of 6 except the last sentence. The tests were also run against rules broken on purpose, and failed.
+   - Not checked: a press in the owner's own browser.
 2. **Waits for**: .1.
 3. **Files**: `src/core/commands.ts`, `deadlines.ts`; `src/connectors/moodle.ts` (whether Moodle keeps completion); `src/core/jobs.ts`; `src/store/database.ts` (a new table), a new file in `src/store/`; `src/entrypoints/background.ts`; `src/pages/Deadlines.tsx`, `texts.ts`, styles; their tests; `tests/screens/`.
 4. **Change**: the button on an opened deadline and the undo in the done list, for the two cases of P-26 rule 5. The press is saved on the device.
@@ -58,3 +60,6 @@ Nothing is missing. Approving the plan also decided that it comes before Today, 
 
 - .1: the icon needed no change: it counts only what is still to come, and a mark counts only after the deadline.
 - .1: when Moodle answers the grade page with an error of its own, the unit still counts as read. Only "signed out" and "too many requests" stop the sync there.
+- .2: work that had left Moodle, was marked done and is listed there again is open again, because Moodle can then say itself whether it is done.
+- .2: until a sync has read a unit's contents after the update, nothing in it has the button: Unidock does not know yet what Moodle tracks.
+- Not from this plan: the title in a card opened from Overdue is small, grey and set in, because a rule for a heading of that box reaches it. Left as it is.

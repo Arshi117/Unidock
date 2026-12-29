@@ -33,6 +33,11 @@ export type UnitWork = Readonly<{
    * grade page could not be read.
    */
   marked?: ReadonlySet<string>;
+  /**
+   * Whether Moodle keeps a completion, by the ID of the item, of any kind.
+   * Missing when the unit's contents could not be read.
+   */
+  tracked?: ReadonlyMap<string, boolean>;
 }>;
 
 type Tried = Readonly<{
@@ -244,6 +249,9 @@ export function gather(
   const marked = new Set(
     units.flatMap((job) => [...(job.found?.marked ?? [])]),
   );
+  const tracked = new Map(
+    units.flatMap((job) => [...(job.found?.tracked ?? [])]),
+  );
   for (const { found } of months) {
     for (const unit of found?.units ?? []) unitById.set(unit.id, unit);
     for (const item of found?.items ?? [])
@@ -268,9 +276,14 @@ export function gather(
   }
   return {
     units: [...unitById.values()],
-    items: [...itemById.values()].map((item) =>
-      marked.has(item.id) ? { ...item, marked: true } : item,
-    ),
+    items: [...itemById.values()].map((item) => {
+      const isTracked = tracked.get(item.id);
+      return {
+        ...item,
+        ...(marked.has(item.id) ? { marked: true } : {}),
+        ...(isTracked === undefined ? {} : { tracked: isTracked }),
+      };
+    }),
     dates: [...dateById.values()],
     read: { at, ...covered(months.map((job) => job.month)) },
   };

@@ -432,6 +432,13 @@ function joinWork(
     done: new Set(
       contents?.filter((entry) => entry.done).map(({ cmid }) => itemId(cmid)),
     ),
+    ...(contents
+      ? {
+          tracked: new Map(
+            contents.map(({ cmid, isTracked }) => [itemId(cmid), isTracked]),
+          ),
+        }
+      : {}),
   };
 }
 

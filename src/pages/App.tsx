@@ -230,6 +230,8 @@ export function App({
             lists={lists}
             timeZone={moodleZone ?? timeZone}
             unitId={chosen}
+            send={send}
+            title={title}
           />
         ) : saved && (updating || !saved.lastTry) && online ? (
           <Loading page={page} />

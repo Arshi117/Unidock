@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import type { Announcements } from '../../src/core/announcements';
+import type { Tick } from '../../src/core/deadlines';
 import { pointInTime } from '../../src/core/time';
 import type { Move } from '../../src/core/units';
 import { App } from '../../src/pages/App';
@@ -26,8 +27,9 @@ const sent: string[] = [];
 Object.assign(window, { sent });
 
 const moves: Move[] = [];
+let ticks: Tick[] = [];
 const overview = () =>
-  ({ ...SCREENS, ...UNIT_SCREENS, ...NEWS_SCREENS })[screen](moves);
+  ({ ...SCREENS, ...UNIT_SCREENS, ...NEWS_SCREENS })[screen](moves, ticks);
 let showAgain = (_: Overview) => {};
 
 const root = document.getElementById('root');
@@ -55,8 +57,11 @@ createRoot(root).render(
       sent.push(command.type);
       if (screen === 'fault' && command.type !== 'opened')
         throw new Error('made up');
-      if (command.type !== 'moveUnit') return;
-      moves.push({ id: command.unit, to: command.to, at: NOW });
+      if (command.type === 'moveUnit')
+        moves.push({ id: command.unit, to: command.to, at: NOW });
+      else if (command.type === 'markDone')
+        ticks = command.done ? [...ticks, { id: command.item, at: NOW }] : [];
+      else return;
       const saved = overview();
       if (saved) showAgain(saved);
     }}
