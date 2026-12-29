@@ -488,8 +488,7 @@ h1.date {
 .banner > span {
   flex: 1 1 340px;
 }
-/* Nothing is underlined. What can be pressed is bold, as the titles of the
-   rows are; small grey words cannot be pressed. */
+/* Nothing is underlined, so links in a sentence are bold. */
 :is(.banner, .text) a:not(.button) {
   border-radius: 6px;
   font-weight: 700;

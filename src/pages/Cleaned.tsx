@@ -57,7 +57,6 @@ const address = (written: string | null, base: string) => {
 /** The line in place of something that is not shown: its name and the way. */
 function line(name: string, href: string, words: string) {
   const place = document.createElement('p');
-  // Small and grey: only the way can be pressed.
   const what = document.createElement('small');
   const way = document.createElement('a');
   what.textContent = name;

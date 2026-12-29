@@ -190,8 +190,7 @@ const LOOKS = [
 
 /**
  * What axe finds, on solid panes: it cannot judge text on glass. And every
- * underline: what can be pressed is bold, and nothing is underlined (owner,
- * 2026-12-29).
+ * underline: nothing is underlined (owner, 2026-12-29).
  */
 async function findings(page: Page) {
   const underlined = await page.evaluate(() =>

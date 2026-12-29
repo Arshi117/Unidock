@@ -15,7 +15,7 @@ topics: [extension, announcements, moodle, pictures, security]
 - A picture that does not come is replaced by its name and "Opens on Moodle" (or Ed). When the network is back, it is tried again.
 - `permissions.json` lists every address pictures may come from, and the permissions check compares it with the built extension. Both READMEs name the new address.
 - The made-up Moodle in the screen tests sends the browser on, as the real one does. The browser of these tests can no longer reach any real site.
-- Nothing is underlined any more (owner, 2026-12-29: "全都不要下划线"). What can be pressed is bold like the titles under Overdue, and small grey words cannot be pressed (owner, 2026-12-29). In the closed lists the whole row is the link and brightens under the mouse. A word that a teacher underlined is in italics. The screen tests refuse an underline in any state.
+- Nothing is underlined any more (owner, 2026-12-29: "全都不要下划线"). The titles in the closed lists are bold like those under Overdue (owner, 2026-12-29). Links in a sentence are bold too, and the name of a part that is not shown is small and grey; the owner keeps both, but as no rule. In the closed lists the whole row is the link and brightens under the mouse. A word that a teacher underlined is in italics. The screen tests refuse an underline in any state.
 
 ## Problems met
 
@@ -35,8 +35,6 @@ topics: [extension, announcements, moodle, pictures, security]
 ## Still open
 
 - The owner's look at the pages without underlines.
-- In an announcement, a link looks like a word that the teacher made bold; only under the mouse does it differ.
-- On the timeline, work that is handed in is grey and can still be pressed; the filter "Moodle" / "Ed" as well.
 - How small changes to finished documents are made: the owner wants them in the document itself, with what replaced what (2026-12-29). The rule is to be agreed; the visual style and D-13 wait for it.
 - Architecture v2, which writes the new address into D-13 and D-06: drafted in the session, not in `docs/` before the owner's word.
 
