@@ -188,8 +188,25 @@ const LOOKS = [
   { now: NIGHT, language: 'zh-CN' },
 ] as const;
 
-/** What axe finds, on solid panes: it cannot judge text on glass. */
+/**
+ * What axe finds, on solid panes: it cannot judge text on glass. And every
+ * underline: what can be pressed is bold, and nothing is underlined (owner,
+ * 2026-12-29).
+ */
 async function findings(page: Page) {
+  const underlined = await page.evaluate(() =>
+    [...document.querySelectorAll('body *')]
+      .filter(
+        (e) =>
+          e.textContent.trim() &&
+          getComputedStyle(e).textDecorationLine.includes('underline'),
+      )
+      .map(
+        (e) =>
+          `<${e.localName} class="${e.getAttribute('class') ?? ''}"> in <${e.parentElement?.localName}> ${e.textContent}`,
+      ),
+  );
+  expect(underlined).toEqual([]);
   const session = await page.context().newCDPSession(page);
   const calm = { name: 'prefers-reduced-motion', value: 'reduce' };
   const solid = { name: 'prefers-reduced-transparency', value: 'reduce' };
@@ -1015,7 +1032,7 @@ describe.concurrent('Announcements', () => {
     expect(new Set(left)).toEqual(
       new Set([
         'p',
-        'b',
+        'small',
         'a',
         'span',
         'href=https',

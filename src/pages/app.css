@@ -384,8 +384,6 @@ small {
 }
 .source > button b {
   display: block;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 .sync {
   color: var(--mute);
@@ -486,14 +484,18 @@ h1.date {
   background: var(--warn);
   border: 1px solid var(--warn-edge);
   border-radius: 14px;
-  font-weight: 600;
 }
 .banner > span {
   flex: 1 1 340px;
 }
-.banner a:not(.button) {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* Nothing is underlined. What can be pressed is bold, as the titles of the
+   rows are; small grey words cannot be pressed. */
+:is(.banner, .text) a:not(.button) {
+  border-radius: 6px;
+  font-weight: 700;
+}
+:is(.banner, .text) a:not(.button):hover {
+  background: var(--raised);
 }
 .banner .button {
   background: none;
@@ -780,9 +782,17 @@ h1.date {
 .text li > :last-child {
   margin-bottom: 4px;
 }
+/* The name of a part that is not shown here, before the way to it. */
+.text small {
+  color: var(--mute);
+}
 .text a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--ink);
+}
+/* The writer's own underline marks a word, not a link. */
+.text u {
+  font-style: italic;
+  text-decoration: none;
 }
 .text img {
   max-width: 100%;
@@ -1193,16 +1203,26 @@ details[open]::details-content {
 .fold li {
   display: grid;
   grid-template-columns: 84px minmax(0, 1fr) auto;
+  position: relative;
   gap: 12px;
   align-items: baseline;
-  padding: 5px 0;
+  margin: 0 -10px;
+  padding: 5px 10px;
+  border-radius: 12px;
   color: var(--mute);
+}
+.fold li:has(a):hover {
+  background: var(--raised);
 }
 .fold a {
   color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--edge);
-  text-underline-offset: 3px;
+  font-weight: 600;
+}
+/* The whole row is the link. */
+.fold a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 .fold small {
   display: block;
