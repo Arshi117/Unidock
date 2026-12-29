@@ -19,4 +19,4 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 | UD-13 | Development plan 1: deadlines first | `claude/ud-13-deadlines-first-plan` | 2026-12-25 | done |
 | UD-14 | Build plan 1: deadlines first | `claude/ud-14-build-deadlines-first` | 2026-12-26 | done |
 | UD-15 | Plan 2: announcements and this semester's units | `claude/ud-15-announcements` | 2026-12-27 | done |
-| UD-16 | Show Moodle's pictures that lie on its file store | `claude/ud-16-moodle-pictures` | 2026-12-28 | in progress |
+| UD-16 | Show Moodle's pictures that lie on its file store | `claude/ud-16-moodle-pictures` | 2026-12-28 | done |

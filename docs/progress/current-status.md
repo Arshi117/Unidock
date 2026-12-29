@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-27 (UD-15 done)
+Updated: 2026-12-29 (UD-16 done)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -9,8 +9,8 @@ This records only the present, not history: at the end of a task, rewrite the af
 - Project home set up (UD-01): agent rules, docs folders, task IDs. Public-repo basics (UD-02): product invariants in AGENTS.md, document index `docs/README.md`, MIT license, README (en, zh-CN), SECURITY.md; `scripts/check.py` runs document-authority and repo-hygiene. Decision documents and progress records now start with frontmatter, checked by document-authority; documents written before UD-05 stay as they are (UD-05). Remote: public GitHub repo https://github.com/Arshi117/Unidock.
 - UD-04 committed the intent, product, probe-conclusion and design-reference docs, with the owner's study data taken out, and stopped `.gitignore` from hiding `docs/architecture/prototype/`. It also split the product doc (visual style and experience spec have their own files), gave architecture decisions D- IDs, and added the [terms and privacy check](../research/2026-12-19-terms-and-privacy.md): no rule read bans v1 by name, none clearly allows it. P-10's keep-alive stays (owner: no bypass); Monash is to be asked about it before a public release. On 2026-12-22 the owner confirmed changed scope: Ed staff announcements are in, and the student's own done and read marks sync with Moodle and Ed (R-09, P-14, P-15), based on probe E7.
 - UD-07 adds P-16 to P-22 ([product v4](../product/2026-12-25-product-v4.md)): time zones, account change, units the student sorts into "This semester" and "Completed", storage, unread dates, a check after every sync that fetches missing items again, and a problem report the student copies or opens on GitHub. Probe E8 checked Moodle's dates on the real site. Test data rules are in [validation](../agents/validation.md).
-- Since UD-09 every product decision needs a record against the hard gates, and a finished document is never edited, only replaced by a new version; the check command enforces both. In force: [intent v4](../intent/2026-12-25-intent-v4.md) (R-01 to R-19, confirmed), [product v4](../product/2026-12-25-product-v4.md) (P-01 to P-24, H-01 to H-08) and [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md), both approved.
-- Unidock becomes a browser extension only, with no website and no server (owner, 2026-12-25, UD-12). [Architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-01 to D-18) is accepted. Two experiments support the form in Chrome: videos (E9) and background reading (E10).
+- Since UD-09 every product decision needs a record against the hard gates, and the words of a finished document never change: since UD-16 a small change is a new decision in it, a large one a new version; the check command enforces both. In force: [intent v4](../intent/2026-12-25-intent-v4.md) (R-01 to R-19, confirmed), [product v4](../product/2026-12-25-product-v4.md) (P-01 to P-24, H-01 to H-08) and [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md), both approved.
+- Unidock becomes a browser extension only, with no website and no server (owner, 2026-12-25, UD-12). [Architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-01 to D-19) is accepted. Two experiments support the form in Chrome: videos (E9) and background reading (E10).
 - Finished plan: [Development plan 1: deadlines first](../plans/2026-12-25-deadlines-first.md), approved 2026-12-25 (UD-13). Five tasks, one after another, built as UD-14. All five are built and passed by the owner: a sync reads the calendar and every unit's assignment and quiz lists, compares their dates, and sorts them into doubtful, coming, past, without a date and done. Unidock syncs every 30 minutes and on opening, goes on after an interruption, reads again what failed, and shows on its icon what is due in the next 7 days, or "?". The Deadlines page is as in the mock, by day and by night (version 0.5.0). `python3 scripts/check.py` also checks the code, the screens in Edge, the build and the permissions.
 - Finished plan: [Development plan 2: announcements, and only this semester's units](../plans/2026-12-27-announcements.md), approved and built 2026-12-27 (UD-15). Units are sorted into "This semester" and "Completed"; Ed is connected; one page shows the staff announcements of Moodle and Ed, with filters; the icon adds unread ones to what is due. No plan is active.
 - Every screen is drawn in its states in the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), called final by the owner, in [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11), now with Unidock's own icon. The interface in Chinese is not drawn.
@@ -32,8 +32,8 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-16 Show Moodle's pictures that lie on its file store](2026-12-29-ud16-moodle-pictures.md)
 - [UD-15 Plan 2: announcements and this semester's units](2026-12-27-ud15-announcements.md)
 - [UD-14 Build plan 1: deadlines first](2026-12-27-ud14-build-deadlines-first.md)
 - [UD-13 Development plan 1: deadlines first](2026-12-25-ud13-deadlines-first-plan.md)
 - [UD-12 Architecture v1](2026-12-25-ud12-architecture.md)
-- [UD-11 Mocks of the remaining screens](2026-12-24-ud11-remaining-screen-mocks.md)
