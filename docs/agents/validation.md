@@ -79,10 +79,11 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### screens
 
 - Command: `npm run screens` (exit 0 = pass; two to four minutes, longer on a busy computer; needs Microsoft Edge on this computer, and downloads no browser)
-- Proves: Deadlines, Announcements, Manage units and Settings in the installed Edge, on the made-up data in `tests/screens/made-up.ts`, in every state this version can be in, by day and by night, in both languages:
+- Proves: Today, Deadlines, Announcements, Manage units and Settings in the installed Edge, on the made-up data in `tests/screens/made-up.ts`, in every state this version can be in, by day and by night, in both languages:
   - axe finds no fault, and no text on glass is fainter than AA against the least favourable point behind it;
   - every control is reached by keyboard and shows a ring, a card gives the focus back, and nothing is wider than the window from 1440 down to 320 px;
-  - what each state says and what it must not say; the page keeps to the extension's own content rules and reaches no address outside.
+  - what each state says and what it must not say; the page keeps to the extension's own content rules and reaches no address outside;
+  - Today shows of the next 7 days what Deadlines shows, and no state of it says a word on grades or materials, which Unidock does not read yet.
 - The page is shown by a test page (`tests/screens/main.tsx`), not by the loaded extension, because the state, the clock and the language cannot be set there. So loading, the icon, updating and real syncs are still tried by hand, and likeness to the mock is judged by the owner.
 
 ### build

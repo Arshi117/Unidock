@@ -16,7 +16,7 @@ import { useLook } from './look';
 import { closeCard, MoodleLink, Panel, WithCard } from './parts';
 import { fill } from './texts';
 
-const NAMES: Record<Site, string> = { moodle: 'Moodle', ed: 'Ed' };
+export const NAMES: Record<Site, string> = { moodle: 'Moodle', ed: 'Ed' };
 /** So many stand there before "Show more", and so many more with each press. */
 const SHOWN = 25;
 
@@ -70,12 +70,12 @@ export function Announcements({
   const rows = filtered(saved.rows, filter, openId);
   const open = rows.find((row) => row.id === openId) ?? rows[0];
   const unread = rows.filter((row) => !row.read).length;
-  const moodleLoading = updating && saved.noneOnMoodle;
+  const loading = loadingSite(saved, updating, edLoading);
   const missing = (
     <Missing
       saved={saved}
       failedSince={failedSince}
-      loading={edLoading ? 'ed' : moodleLoading ? 'moodle' : undefined}
+      loading={loading}
       updating={updating}
       syncNow={syncNow}
     />
@@ -84,9 +84,7 @@ export function Announcements({
     const { rows: all, notRead, failed, elsewhere } = saved;
     // What was not read is never shown as nothing there.
     const isKnown =
-      notRead.length + failed.length + elsewhere.length === 0 &&
-      !edLoading &&
-      !moodleLoading;
+      notRead.length + failed.length + elsewhere.length === 0 && !loading;
     return (
       <>
         {missing}
@@ -212,7 +210,7 @@ function Day({
 }
 
 /** What is not in the list, and why, with the way to it. */
-function Missing({
+export function Missing({
   saved: { notRead, failed, elsewhere },
   failedSince,
   loading,
@@ -270,22 +268,38 @@ function Missing({
       {/* Unidock does not open these, so that it changes nothing there. */}
       {elsewhere.length > 0 && (
         <div className="banner quiet">
-          <span>
-            {t.onlyOnMoodle}{' '}
-            {elsewhere.map(({ unit, name, path }, n) => (
-              <span key={path}>
-                {n > 0 && t.comma}
-                <MoodleLink path={path}>
-                  {unit} {name ?? t.forums}
-                </MoodleLink>
-              </span>
-            ))}
-          </span>
+          <Elsewhere forums={elsewhere} />
         </div>
       )}
     </div>
   );
 }
+
+/** The forums that only Moodle shows, each a link. */
+export function Elsewhere({ forums }: { forums: Saved['elsewhere'] }) {
+  const { t } = useLook();
+  return (
+    <span>
+      {t.onlyOnMoodle}{' '}
+      {forums.map(({ unit, name, path }, n) => (
+        <span key={path}>
+          {n > 0 && t.comma}
+          <MoodleLink path={path}>
+            {unit} {name ?? t.forums}
+          </MoodleLink>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Whose announcements are on their way for the first time. */
+export const loadingSite = (
+  saved: Saved,
+  updating: boolean,
+  edLoading: boolean,
+): Site | undefined =>
+  edLoading ? 'ed' : updating && saved.noneOnMoodle ? 'moodle' : undefined;
 
 const SITES = [undefined, 'moodle', 'ed'] as const;
 

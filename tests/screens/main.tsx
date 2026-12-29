@@ -14,6 +14,7 @@ import {
   SCREENS,
   type ScreenName,
   SETTINGS_SCREENS,
+  TODAY_SCREENS,
   UNIT_SCREENS,
 } from './made-up';
 
@@ -31,9 +32,13 @@ Object.assign(window, { sent });
 const moves: Move[] = [];
 let ticks: Tick[] = [];
 const overview = () =>
-  ({ ...SCREENS, ...UNIT_SCREENS, ...NEWS_SCREENS, ...SETTINGS_SCREENS })[
-    screen
-  ](moves, ticks);
+  ({
+    ...SCREENS,
+    ...UNIT_SCREENS,
+    ...NEWS_SCREENS,
+    ...TODAY_SCREENS,
+    ...SETTINGS_SCREENS,
+  })[screen](moves, ticks);
 let showAgain = (_: Overview) => {};
 
 const root = document.getElementById('root');

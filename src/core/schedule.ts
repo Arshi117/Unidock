@@ -14,8 +14,10 @@ const RUN_LASTS = 30 * MINUTE;
 const FRESH = 5 * MINUTE;
 /** After this time without a complete sync the badge knows nothing (D-08). */
 const STALE = 2 * 60 * MINUTE;
-/** "Due soon", as on Today: the next seven days (S-03). */
+/** "Due soon", on the icon and on Today: the next seven days (S-03). */
 const SOON = 7 * 24 * 60 * MINUTE;
+export const isSoon = (at: PointInTime, now: PointInTime) =>
+  at >= now && at - now <= SOON;
 
 export type SyncState = Readonly<{
   /** When the sync that is under way began. */
@@ -93,6 +95,6 @@ export function dueSoon(
   if (unread.some((unit) => !unit.complete)) return undefined;
   if (lists.check.some((row) => row.dates.length === 0)) return undefined;
   return [...lists.check, ...lists.dated].filter(({ dates: [first] }) => {
-    return first !== undefined && first >= now && first - now <= SOON;
+    return first !== undefined && isSoon(first, now);
   }).length;
 }

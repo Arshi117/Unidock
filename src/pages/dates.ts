@@ -101,6 +101,16 @@ export function dateWriter(
   const nearWord = (at: PointInTime) =>
     ({ '-1': t.yesterday, 0: t.today, 1: t.tomorrow })[days(at)];
 
+  const shortDay = (at: PointInTime) => {
+    const away = days(at);
+    if (Math.abs(away) >= 7) return withYear(at, form.day(words(at)));
+    return away < 0
+      ? words(at).weekday
+      : away === 0
+        ? t.today
+        : form.weekday(words(at));
+  };
+
   return {
     /** The name of the zone. */
     zone,
@@ -120,18 +130,10 @@ export function dateWriter(
         ? form.weekday(words(at))
         : withYear(at, form.day(words(at)));
     },
+    /** The date of `dayAndTime` alone: "Tue", "26 Sept" */
+    shortDay,
     /** "Tue 23:55" for the days around now, then "26 Sept 23:55" */
-    dayAndTime: (at: PointInTime) => {
-      const near = Math.abs(days(at)) < 7;
-      const date = near
-        ? days(at) < 0
-          ? words(at).weekday
-          : days(at) === 0
-            ? t.today
-            : form.weekday(words(at))
-        : withYear(at, form.day(words(at)));
-      return `${date} ${clock(at)}${tail}`;
-    },
+    dayAndTime: (at: PointInTime) => `${shortDay(at)} ${clock(at)}${tail}`,
     /** "Fri 23 Oct" */
     date: (at: PointInTime) => withYear(at, form.both(words(at))),
     /** "Wed 14 Oct, 23:55", for a clock beside the one shown */

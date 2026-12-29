@@ -1,6 +1,14 @@
-import { type FocusEvent, type ReactNode, useId } from 'react';
+import {
+  type FocusEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { MOODLE_ORIGIN } from '../university/monash';
 import { useLook } from './look';
+import { fill } from './texts';
 
 /** A pane of frosted glass that holds text. */
 export function Panel({
@@ -65,6 +73,7 @@ export function WithCard({
   cardClass = 'card',
   button,
   buttonProps,
+  lazy = false,
   children,
 }: {
   /** What the card is about. */
@@ -78,9 +87,12 @@ export function WithCard({
     title?: string;
     'data-due'?: true;
   };
+  /** Fill the card only while it is open: its text may fetch pictures. */
+  lazy?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
+  const [isOpen, setIsOpen] = useState(false);
   const close = (event: FocusEvent<HTMLElement>) => {
     const to = event.relatedTarget;
     if (to && !event.currentTarget.contains(to))
@@ -99,10 +111,63 @@ export function WithCard({
         className={cardClass}
         role="group"
         aria-label={label}
+        // Emptied only once it is closed: the focus goes back to the button
+        // from inside the card, and is lost with what held it.
+        onBeforeToggle={(event) => {
+          if (event.newState === 'open') setIsOpen(true);
+        }}
+        onToggle={(event) => {
+          if (event.newState === 'closed') setIsOpen(false);
+        }}
       >
-        {children}
+        {(!lazy || isOpen) && children}
       </div>
     </div>
+  );
+}
+
+/** A list that starts short, with a button for the rest. */
+export function Short<Item extends { id: string }>({
+  rows,
+  cap,
+  className = '',
+  due = false,
+  children,
+}: {
+  rows: readonly Item[];
+  cap: number;
+  className?: string;
+  /** They are deadlines, which are counted at the lower edge of the page. */
+  due?: boolean;
+  children: (row: Item, n: number) => ReactNode;
+}) {
+  const { t } = useLook();
+  const [all, setAll] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  // The button that was pressed is gone: go on with the first new row.
+  useEffect(() => {
+    if (all) list.current?.children[cap]?.querySelector('button')?.focus();
+  }, [all, cap]);
+  if (rows.length === 0) return null;
+  const more = rows.length - cap;
+  return (
+    <>
+      <ul ref={list} className={className}>
+        {(all ? rows : rows.slice(0, cap)).map((row, n) => (
+          <li key={row.id}>{children(row, n)}</li>
+        ))}
+      </ul>
+      {!all && more > 0 && (
+        <button
+          type="button"
+          className="button more"
+          data-more={due ? more : undefined}
+          onClick={() => setAll(true)}
+        >
+          {fill(t.showMore, { n: more })}
+        </button>
+      )}
+    </>
   );
 }
 

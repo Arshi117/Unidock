@@ -10,6 +10,7 @@ import { fill } from './texts';
 
 /** The pages in the menu, by the end of their address: `app.html#units`. */
 export const PAGES = [
+  'today',
   'deadlines',
   'announcements',
   'units',
@@ -63,6 +64,9 @@ export function SidePanel({ page, overview, updating, syncNow }: Props) {
       </div>
       <nav aria-label={t.mainMenu}>
         <h2>{t.allUnits}</h2>
+        <a href="#today" aria-current={here('today')}>
+          {t.today}
+        </a>
         <a href="#deadlines" aria-current={here('deadlines')}>
           {t.deadlines}
         </a>

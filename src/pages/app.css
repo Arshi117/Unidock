@@ -496,11 +496,11 @@ h1.date {
   flex: 1 1 340px;
 }
 /* Nothing is underlined, so links in a sentence are bold. */
-:is(.banner, .text) a:not(.button) {
+:is(.banner, .text, .note) a:not(.button) {
   border-radius: 6px;
   font-weight: 700;
 }
-:is(.banner, .text) a:not(.button):hover {
+:is(.banner, .text, .note) a:not(.button):hover {
   background: var(--raised);
 }
 .banner .button {
@@ -695,6 +695,88 @@ h1.date {
   max-width: 62ch;
   padding: 2px 10px 8px;
   line-height: 1.55;
+}
+
+/* Today: what is due, and beside it what is new. */
+.today {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.today > .panel {
+  min-width: 0;
+  padding: 18px 16px 14px;
+}
+.today .heading {
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.today .due h2 {
+  font-size: 26px;
+  line-height: 31px;
+  letter-spacing: -0.035em;
+}
+.today .due .heading span {
+  color: var(--ink);
+}
+.today .heading em {
+  font-style: normal;
+  font-weight: 700;
+}
+.today .timeline {
+  --columns: 72px 84px 30px;
+  --line: 202px;
+}
+.today .timeline.zones {
+  --columns: 72px 104px 30px;
+  --line: 222px;
+}
+.today .now {
+  margin: 12px 0;
+}
+.today .now:first-child {
+  margin-top: 0;
+}
+.today .timeline .clock {
+  color: var(--ink);
+  font-weight: 600;
+}
+.today .timeline .more {
+  margin: 4px 0 4px calc(var(--line) + 27px);
+}
+.moment .clock > span {
+  white-space: nowrap;
+}
+.moment .doubt {
+  flex-basis: 100%;
+  font-size: 13px;
+  font-weight: 600;
+}
+.today .notice {
+  min-height: 38px;
+}
+.today .notice:not(.unread) > .icon {
+  color: inherit;
+}
+.piece:has(> :popover-open) > .notice {
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.note {
+  padding: 8px 10px 4px;
+  color: var(--mute);
+  font-size: 13px;
+}
+.card.letter {
+  width: 400px;
+}
+.letter .words {
+  max-height: min(42vh, 380px);
+  margin: 0 -8px 14px;
+  padding: 0 8px;
+  overflow: auto;
+  border-radius: 10px;
 }
 
 /* Announcements */
@@ -1375,6 +1457,12 @@ details[open]::details-content {
     height: 70px;
   }
 }
+/* The timeline needs its width. */
+@media (width < 1200px) {
+  .today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 /* A narrow window, or a page zoomed to 200%: one column. */
 @media (width < 1000px) {
   .boxes,
@@ -1426,6 +1514,9 @@ details[open]::details-content {
   }
   .settings .part {
     gap: 4px;
+  }
+  .today .timeline .more {
+    margin-left: 10px;
   }
   .now,
   .row.moment,

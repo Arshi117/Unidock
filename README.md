@@ -20,11 +20,12 @@ Unidock puts them on one page, so that within a minute you know what is due, wha
 teachers announced and what to study next.
 
 > [!NOTE]
-> **Unidock is being built, and there is nothing to install yet.** Three pages work so far, in
-> English: your assignment and quiz deadlines from Moodle, your teachers' announcements from
-> Moodle and Ed, and the page where you sort your units. Unidock reads both sites again by
-> itself. The rest of this page describes the plan. The pictures show the design, with made-up
-> units and marks.
+> **Unidock is being built, and there is nothing to install yet.** Five pages work so far, in
+> English and 简体中文: Today, with what is due in the next 7 days and the unread announcements;
+> your assignment and quiz deadlines from Moodle; your teachers' announcements from Moodle and
+> Ed; the page where you sort your units; and Settings, with the language and the time zone.
+> Unidock reads both sites again by itself. The rest of this page describes the plan. The
+> pictures show the design, with made-up units and marks.
 
 ## What you can do
 

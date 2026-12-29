@@ -1,6 +1,6 @@
 # Development plan 4: Today, two settings, and signing in again by itself
 
-- State: approved by the owner 2026-12-29 ("批准计划", UD-18). Being built since the same day: .3 is built. The owner does E11 later ("我晚点试，需要时间"), so .3 and .4 come before .1 and .2.
+- State: approved by the owner 2026-12-29 ("批准计划", UD-18). Being built since the same day: .3, .4 and .5 are built. The owner does E11 later ("我晚点试，需要时间"), so .3 and .4 come before .1 and .2.
 - The owner approved it under the name "plan 3". UD-17, planned in another session the same day, took that number first ("Plan 3: work with a mark leaves Overdue"). Only the number and what UD-17 settled were changed after the approval: the rows and lines that name UD-17.
 - Goal: the owner opens Unidock on Today, reads it in the language and time zone they chose, and is asked to sign in to Moodle or Ed only when Monash or Ed really asks.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-06, P-07, P-10, P-13, P-16, P-17, P-18, P-20; H-02, H-03, H-05, H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-03, S-09, A-18, F-02, F-03, G-02 to G-05, G-09), [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11, P-25), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-04, D-05, D-08, D-09, D-10, D-11, D-17, D-18), the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html).
@@ -53,8 +53,8 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 | .1 | Moodle signs in again by itself | P0 | after a night, the deadlines update without a sign-in | UD-17; E11 | not started |
 | .2 | Ed connects and renews by itself | P0 | Ed is connected although its page was not opened | .1, or its being dropped | not started |
 | .3 | Settings, with the language | P1 | one press turns all of Unidock into 简体中文 and back | UD-17 | built |
-| .4 | The time zone | P1 | every time follows the chosen place; the notice switches with one press | .3 | not started |
-| .5 | Today is the first page | P1 | the icon opens Today: what is due, and what is unread | UD-17; .4 | not started |
+| .4 | The time zone | P1 | every time follows the chosen place; the notice switches with one press | .3 | built |
+| .5 | Today is the first page | P1 | the icon opens Today: what is due, and what is unread | UD-17; .4 | built |
 
 **Why this order**: .1 is the riskiest, because nobody has seen Monash let it through, and a failure removes work and an approved rule. Nothing else rests on it, so a failure stops nothing. .3 comes before .4, which needs the page and the place where settings are saved. Today comes last, so that it is built once with the right zone.
 
@@ -140,9 +140,12 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 
 ## .5 · Today is the first page
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-29.
+   - Checked with made-up data: all of 6 except its last sentence. The tests were also run against faults made on purpose, and failed for each.
+   - Checked in the built extension, in a separate Edge without any way to a real site: a press on the icon opens Today; "Mark done" there takes the row away and still holds after a restart; its "Undo" is in Deadlines.
+   - Not checked: the owner's look beside the mock, half a day of normal use, Chrome, and Today after a real sync.
 2. **Waits for**: UD-17 merged into `main`, and .4.
-3. **Files**: new `src/pages/Today.tsx`. Changed: `src/core/boxes.ts` with its test, `src/pages/` (`App`, `SidePanel`, `Deadlines`, `Announcements`, `Banners`, texts, styles), `tests/screens/`, `docs/agents/validation.md`, `README.md`, `README.zh-CN.md`.
+3. **Files**: new `src/pages/Today.tsx`. Changed: `src/core/boxes.ts` with its test, `src/core/schedule.ts`, `src/pages/` (`App`, `SidePanel`, `Deadlines`, `Announcements`, `parts`, `dates`, texts, styles), `tests/screens/`, `docs/agents/validation.md`, `README.md`, `README.zh-CN.md`.
 4. **Change** (S-03, F-02, P-03, P-18, P-20):
    - Today stands first in the menu, and the icon opens it.
    - "Due in the next 7 days" on a timeline: doubtful dates and overdue work on top, each in words, then the rest, soonest first, with the "Now" mark. Deadlines of pages that are no unit stand under the page's name; completed units are absent. Work handed in keeps its tick until its date, as on Deadlines.
@@ -196,5 +199,8 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 - .4: "Keep" ends as soon as the computer or the choice is in another zone, so it is asked again on the next journey, not only on the first (plan decision 5).
 - .4: when Moodle, the computer and the choice are in three zones, an opened deadline shows all three clocks. The mock draws two at most.
 - .4: Chrome and Edge have no Chinese names for cities ("Melbourne时间"). Six cities have one in `src/pages/dates.ts`; others stay in English. Node has the names, so only a screen test sees this.
-- For .5, to ask the owner: "Undo" stands only in the done list of Deadlines. Should Today offer it after "Mark done"?
+- .5: "Undo" stands only in the done list of Deadlines, also for what was marked done on Today (owner, 2026-12-29: "只在“截止日期”里撤销").
+- .5: overdue work stands latest first, as on Deadlines, because only four show at first (plan decision 7). The mock draws the oldest first.
+- .5: units whose announcements were not read yet, and forums that are only on Moodle, are named inside the panel "Unread announcements", so that a short list never looks complete when it is not. The mock does not draw this.
+- .5: the two panels stand one above the other below a width of 1200 px, because the timeline needs the room. The mock is drawn at 1440 px.
 - Not from this plan: `npm audit` names known faults in packages, `cheerio` among them, which is part of the extension. They concern slowness or a stop on pages built for that. Nothing was changed.

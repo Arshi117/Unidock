@@ -4,7 +4,6 @@ import {
   type RefObject,
   useContext,
   useEffect,
-  useRef,
   useState,
 } from 'react';
 import { inBoxes, isHandedIn, unitChoices } from '../core/boxes';
@@ -18,13 +17,13 @@ import {
 import type { PointInTime } from '../core/time';
 import { Ink, KindIcon, kindName } from './ink';
 import { useLook } from './look';
-import { closeCard, MoodleLink, Panel, WithCard } from './parts';
+import { closeCard, MoodleLink, Panel, Short, WithCard } from './parts';
 import { fill, type Texts } from './texts';
 
 /** A box shows this many before "Show more". */
 const SHORT = 7;
-/** Overdue and doubtful ones stand in two columns. */
-const WIDE = 4;
+/** Overdue and doubtful ones stand in two columns. Today shows as many. */
+export const WIDE = 4;
 
 type Props = {
   lists: DeadlineLists;
@@ -38,7 +37,9 @@ type Props = {
 };
 
 /** Marks the item of a row done, or takes that back. */
-const Marking = createContext<(row: Row, done: boolean) => void>(() => {});
+export const Marking = createContext<(row: Row, done: boolean) => void>(
+  () => {},
+);
 const undoId = (row: Row) => `undo-${itemOf(row)}`;
 
 /** The Deadlines page (S-04): boxes, with this week as a timeline. */
@@ -136,7 +137,7 @@ export function Deadlines({ lists, timeZone, unitId, send, title }: Props) {
  * button that was pressed is gone. "Mark done" leads to its "Undo", and that
  * one back to the deadline.
  */
-function useMarking(
+export function useMarking(
   lists: DeadlineLists,
   send: Props['send'],
   title: Props['title'],
@@ -232,6 +233,16 @@ function useWord(row: Row): string {
 
 const nameOf = (row: Row, t: Texts) => row.name || t.noName;
 
+/** What to look up on Moodle: both dates, or the one that is missing. */
+const doubtOf = (
+  { dates }: Row,
+  t: Texts,
+  written: (at: PointInTime) => string,
+) =>
+  dates.length > 0
+    ? fill(t.checkThese, { dates: dates.map(written).join(` ${t.or} `) })
+    : `${t.check}. ${t.dateUnread}.`;
+
 /** A deadline that opens its card beside it. */
 function Deadline({
   row,
@@ -265,9 +276,7 @@ function Card({ row }: { row: Row }) {
   const both = (written: (at: PointInTime) => string) =>
     dates.map(written).join(` ${t.or} `);
   const when = doubtful
-    ? dates.length > 0
-      ? fill(t.checkThese, { dates: both(write.full) })
-      : `${t.check}. ${t.dateUnread}.`
+    ? doubtOf(row, t, write.full)
     : first === undefined
       ? row.closed
         ? t.closed
@@ -348,20 +357,31 @@ function Next({ row }: { row: Row }) {
   );
 }
 
-function Timeline({ rows }: { rows: readonly Row[] }) {
+/** From now on, day by day. */
+export function Timeline({
+  rows,
+  children,
+}: {
+  rows: readonly Row[];
+  /** What stands above "Now". */
+  children?: ReactNode;
+}) {
   const { t, now, write, night } = useLook();
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && !children) return null;
   const days = Map.groupBy(rows, (row) => write.near(row.dates[0] ?? now));
   return (
     <div className={write.named ? 'timeline zones' : 'timeline'}>
-      <div className="now">
-        <b>{t.now}</b>
-        <Clock at={now} />
-        <i>
-          <Ink name={night ? 'star' : 'sun'} />
-        </i>
-        <u />
-      </div>
+      {children}
+      {rows.length > 0 && (
+        <div className="now">
+          <b>{t.now}</b>
+          <Clock at={now} />
+          <i>
+            <Ink name={night ? 'star' : 'sun'} />
+          </i>
+          <u />
+        </div>
+      )}
       {[...days].map(([day, inDay]) => (
         <ul key={day}>
           {inDay.map((row, i) => (
@@ -375,10 +395,15 @@ function Timeline({ rows }: { rows: readonly Row[] }) {
   );
 }
 
-function Clock({ at }: { at: Row['dates'][number] }) {
+function Clock({ at, day }: { at: PointInTime; day?: string | undefined }) {
   const { write } = useLook();
   return (
     <span className="clock">
+      {day && (
+        <>
+          <span>{day}</span>{' '}
+        </>
+      )}
       {write.clock(at)}
       {write.named && <small>{write.zone}</small>}
     </span>
@@ -386,33 +411,50 @@ function Clock({ at }: { at: Row['dates'][number] }) {
 }
 
 /** One deadline on the timeline. */
-function Moment({
+export function Moment({
   row,
   day,
   first,
+  state,
 }: {
   row: Row;
+  /** The word on the left, which only the first of its kind shows. */
   day: string;
   first: boolean;
+  /** Past, or with a date that Unidock is not sure of. */
+  state?: 'late' | 'check';
 }) {
-  const { t, now } = useLook();
+  const { t, write } = useLook();
   const word = useWord(row);
   const handedIn = isHandedIn(row);
   const [at] = row.dates;
-  const soon = day === t.today && !handedIn;
+  const late = state === 'late';
+  const soon = (late || day === t.today) && !handedIn;
   return (
     <Deadline
       row={row}
       className={`row moment ${soon ? 'soon' : ''} ${handedIn ? 'off' : ''}`}
     >
-      <span className={first ? 'day' : 'day unseen'}>{day}</span>
+      <span className={`day ${first ? '' : 'unseen'} ${late ? 'late' : ''}`}>
+        {day}
+      </span>
       {!first && <span />}
-      <Clock at={at ?? now} />
-      <KindIcon module={row.module} state={handedIn ? 'handedIn' : undefined} />
+      {state === 'check' || at === undefined ? (
+        <span />
+      ) : (
+        <Clock at={at} day={late ? write.shortDay(at) : undefined} />
+      )}
+      <KindIcon
+        module={row.module}
+        state={handedIn ? 'handedIn' : late ? 'late' : undefined}
+      />
       <span className="name">
         <b>{nameOf(row, t)}</b>
         <span className="unseen"> {kindName(row.module, t)} </span>
         {word && <span className="word">{word}</span>}
+        {state === 'check' && (
+          <span className="doubt">{doubtOf(row, t, write.dayAndTime)}</span>
+        )}
       </span>
       <span className="unit">{row.unit}</span>
     </Deadline>
@@ -429,35 +471,10 @@ function Rows({
   cap: number;
   late?: boolean;
 }) {
-  const { t } = useLook();
-  const [all, setAll] = useState(false);
-  const list = useRef<HTMLUListElement>(null);
-  // The button that was pressed is gone: go on with the first new row.
-  useEffect(() => {
-    if (all) list.current?.children[cap]?.querySelector('button')?.focus();
-  }, [all, cap]);
-  if (rows.length === 0) return null;
-  const more = rows.length - cap;
   return (
-    <>
-      <ul ref={list} className="rows">
-        {(all ? rows : rows.slice(0, cap)).map((row) => (
-          <li key={row.id}>
-            <ListRow row={row} late={late} />
-          </li>
-        ))}
-      </ul>
-      {!all && more > 0 && (
-        <button
-          type="button"
-          className="button more"
-          data-more={more}
-          onClick={() => setAll(true)}
-        >
-          {fill(t.showMore, { n: more })}
-        </button>
-      )}
-    </>
+    <Short rows={rows} cap={cap} className="rows" due>
+      {(row) => <ListRow row={row} late={late} />}
+    </Short>
   );
 }
 

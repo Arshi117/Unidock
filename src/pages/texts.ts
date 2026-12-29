@@ -3,6 +3,13 @@ import type { Language } from '../core/settings';
 /** Every text of Unidock's own, in English and in 简体中文 (P-07, D-04). */
 
 const en = {
+  dueSoon: 'Due in the next 7 days',
+  overdueCount: '{n} overdue',
+  comingCount: '{n} coming',
+  checkCount: '{n} to check',
+  withoutDate: 'No date',
+  unreadNews: 'Unread announcements',
+  announcement: 'Announcement',
   deadlines: 'Deadlines',
   announcements: 'Announcements',
   allUnits: 'All units',
@@ -193,6 +200,13 @@ const en = {
 export type Texts = Readonly<Record<keyof typeof en, string>>;
 
 const zh: Texts = {
+  dueSoon: '未来 7 天截止',
+  overdueCount: '{n} 项逾期',
+  comingCount: '{n} 项即将截止',
+  checkCount: '{n} 项要核对',
+  withoutDate: '日期未定',
+  unreadNews: '未读公告',
+  announcement: '公告',
   deadlines: '截止日期',
   announcements: '公告',
   allUnits: '所有单元',

@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-29 (UD-18.4 built)
+Updated: 2026-12-29 (UD-18.5 built)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -14,7 +14,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 - Finished plan: [Development plan 1: deadlines first](../plans/2026-12-25-deadlines-first.md), approved 2026-12-25 (UD-13). Five tasks, one after another, built as UD-14. All five are built and passed by the owner: a sync reads the calendar and every unit's assignment and quiz lists, compares their dates, and sorts them into doubtful, coming, past, without a date and done. Unidock syncs every 30 minutes and on opening, goes on after an interruption, reads again what failed, and shows on its icon what is due in the next 7 days, or "?". The Deadlines page is as in the mock, by day and by night (version 0.5.0). `python3 scripts/check.py` also checks the code, the screens in Edge, the build and the permissions.
 - Finished plan: [Development plan 2: announcements, and only this semester's units](../plans/2026-12-27-announcements.md), approved and built 2026-12-27 (UD-15). Units are sorted into "This semester" and "Completed"; Ed is connected; one page shows the staff announcements of Moodle and Ed, with filters; the icon adds unread ones to what is due.
 - Finished plan: [Development plan 3: work with a mark leaves Overdue](../plans/2026-12-29-marks-and-done.md), approved and built 2026-12-29 (UD-17). After a deadline, a mark above 0 on Moodle's grade page counts as done, and the student can mark done what Moodle does not track, overdue quizzes and assignments included (P-26, P-27, D-20).
-- Active plan: UD-18, [Development plan 4: Today, two settings, and signing in again by itself](../plans/2026-12-29-today-settings-sign-in.md), approved 2026-12-29. Five tasks: .3 and .4 are built (Settings with the language, English or 简体中文, and with the time zone), .5 is next (Today). The screens are filled in step by step until they equal the mock.
+- Active plan: UD-18, [Development plan 4: Today, two settings, and signing in again by itself](../plans/2026-12-29-today-settings-sign-in.md), approved 2026-12-29. Five tasks: .3, .4 and .5 are built (Settings with the language, English or 简体中文, and with the time zone; Today as the first page). .1 and .2 (signing in again by itself) wait for experiment E11. The screens are filled in step by step until they equal the mock.
 - Every screen is drawn in its states in the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), called final by the owner, in [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11), now with Unidock's own icon. The interface in Chinese is not drawn.
 
 ## Waiting on you
@@ -26,7 +26,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Next steps
 
-1. Build UD-18 (plan 4) in its own worktree.
+1. Finish UD-18 (plan 4) in its own worktree: .1 and .2, after E11.
 2. Rerun probe E6 (exam timetable) once exams are published.
 3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 

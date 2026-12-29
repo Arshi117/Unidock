@@ -14,6 +14,7 @@ import {
   SCREENS,
   type ScreenName,
   SETTINGS_SCREENS,
+  TODAY_SCREENS,
   UNIT_SCREENS,
 } from './made-up';
 
@@ -69,7 +70,7 @@ type Way = Readonly<{
   height?: number;
   calm?: boolean;
   /** The page, when it is not the one that belongs to the state. */
-  at?: 'deadlines' | 'announcements' | 'units' | 'settings';
+  at?: 'today' | 'deadlines' | 'announcements' | 'units' | 'settings';
 }>;
 
 async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
@@ -105,7 +106,9 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
         ? 'announcements'
         : screen in SETTINGS_SCREENS
           ? 'settings'
-          : 'deadlines');
+          : screen in TODAY_SCREENS
+            ? 'today'
+            : 'deadlines');
   await page.goto(`${address}?${asked}#${at}`);
   await page.locator('h1').waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -179,15 +182,34 @@ const test = anyTest.extend<{ open: typeof openPage }>({
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name });
 const card = (page: Page) => page.locator('[popover]:popover-open');
+// Waited for by the page: `expect.poll` fails at random in concurrent tests.
+const updated = (page: Page) =>
+  page.getByRole('status').filter({ hasText: /^\s*Updated 09:38\s*$/ });
+/** The words of what has the focus; without one it is the body, with all. */
 const focused = (page: Page) =>
-  page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+  page.evaluate(() => {
+    const { activeElement, body } = document;
+    if (!activeElement || activeElement === body) return '(nothing)';
+    return activeElement.textContent.trim();
+  });
 
 const NAMES = Object.keys({
   ...SCREENS,
   ...UNIT_SCREENS,
   ...NEWS_SCREENS,
+  ...TODAY_SCREENS,
   ...SETTINGS_SCREENS,
 }) as ScreenName[];
+/** States that Today shares with Deadlines, and shows in its own way. */
+const ON_TODAY = [
+  'updating',
+  'loading',
+  'signInFirst',
+  'signedOut',
+  'cannotRead',
+  'otherAccount',
+  'untracked',
+] as const;
 const LOOKS = [
   { now: DAY, language: 'en' },
   { now: NIGHT, language: 'en' },
@@ -241,6 +263,9 @@ async function faintOnGlass(page: Page) {
       const box = range.getBoundingClientRect();
       if (!element || !node.textContent?.trim() || box.width < 2) continue;
       if (element.closest('.unseen')) continue;
+      // Cut off by the lower edge of the page, where a bar can stand.
+      const edge = element.closest('main')?.getBoundingClientRect().bottom;
+      if (edge !== undefined && box.bottom > edge) continue;
       const { color, fontSize, fontWeight } = getComputedStyle(element);
       const size = Number.parseFloat(fontSize);
       const large = size >= 24 || (size >= 18.66 && Number(fontWeight) >= 700);
@@ -313,13 +338,19 @@ const wide = (page: Page) =>
 
 describe.concurrent('every state', () => {
   // One test for each look, so that a busy computer has time for all of them.
-  for (const name of NAMES)
+  const states: [ScreenName, Way][] = [
+    ...NAMES.map((name): [ScreenName, Way] => [name, {}]),
+    ...ON_TODAY.map((name): [ScreenName, Way] => [name, { at: 'today' }]),
+    ['todayFull', { chosen: 'Europe/London' }],
+  ];
+  for (const [name, way] of states)
     for (const look of LOOKS) {
       const night = look.now === NIGHT;
-      test(`${name}: readable by ${night ? 'night' : 'day'}, in ${look.language}`, async ({
+      const where = Object.values(way).join();
+      test(`${name} ${where}: readable by ${night ? 'night' : 'day'}, in ${look.language}`, async ({
         open,
       }) => {
-        const page = await open(name, look);
+        const page = await open(name, { ...look, ...way });
         expect((await page.locator('html').getAttribute('class')) ?? '').toBe(
           night ? 'dark' : '',
         );
@@ -350,7 +381,14 @@ describe.concurrent('every state', () => {
 
   // As with a page zoomed to 200%.
   for (const width of [1280, 900, 640, 320])
-    for (const state of ['full', 'twentyUnits', 'news', 'settings'] as const)
+    for (const state of [
+      'full',
+      'twentyUnits',
+      'news',
+      'settings',
+      'todayFull',
+      'todayPartly',
+    ] as const)
       test(`${state}: fits into a window of ${width} px`, async ({ open }) => {
         const page = await open(state, { width, height: 720 });
         expect(await wide(page)).toBe(false);
@@ -375,9 +413,7 @@ describe.concurrent('what a state says', () => {
     expect(await page.locator('main').innerText()).toBe(
       'Wednesday 14 October\nThis week\nNext week\nLater',
     );
-    await expect
-      .poll(() => page.getByRole('status').first().innerText())
-      .toBe('Updated 09:38');
+    await updated(page).waitFor();
   });
 
   test('with everything handed in there is no next thing to do', async ({
@@ -761,7 +797,7 @@ describe.concurrent('by keyboard', () => {
   test('every control is reached, once, with a visible ring', async ({
     open,
   }) => {
-    for (const state of ['full', 'news'] as const) {
+    for (const state of ['full', 'news', 'todayFull'] as const) {
       const page = await open(state);
       const controls = await page.evaluate(
         () =>
@@ -901,19 +937,21 @@ describe.concurrent('by keyboard', () => {
 test.concurrent.for([0, 1, 2, 3])(
   'a card never leaves the window, rows %i of 4',
   async (part, { open }) => {
-    const page = await open('full', { width: 1280, height: 720 });
-    const rows = await page.locator('[data-due]').all();
-    expect(rows.length).toBeGreaterThan(3);
-    for (const row of rows.filter((_, n) => n % 4 === part)) {
-      await row.click();
-      const box = await card(page).boundingBox();
-      expect(box).not.toBeNull();
-      if (!box) continue;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(1280);
-      expect(box.y + box.height).toBeLessThanOrEqual(720);
-      await page.keyboard.press('Escape');
+    for (const state of ['full', 'todayFull'] as const) {
+      const page = await open(state, { width: 1280, height: 720 });
+      const rows = await page.locator('[data-due], .today .notice').all();
+      expect(rows.length).toBeGreaterThan(3);
+      for (const row of rows.filter((_, n) => n % 4 === part)) {
+        await row.click();
+        const box = await card(page).boundingBox();
+        expect(box).not.toBeNull();
+        if (!box) continue;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(1280);
+        expect(box.y + box.height).toBeLessThanOrEqual(720);
+        await page.keyboard.press('Escape');
+      }
     }
   },
 );
@@ -939,6 +977,314 @@ test.concurrent('the piece that is pressed shrinks, unless motion is reduced', a
     );
     await page.mouse.up();
   }
+});
+
+describe.concurrent('Today', () => {
+  const due = (page: Page) => page.locator('.due');
+  const rowsOf = (page: Page) => page.locator('.due .moment');
+  const names = async (page: Page) =>
+    (await rowsOf(page).locator('b').allInnerTexts()).map((name) => name);
+
+  test('it is the first page, in the menu and when Unidock opens', async ({
+    open,
+  }) => {
+    const page = await open('today');
+    expect(await page.locator('nav a').first().innerText()).toBe('Today');
+    // As the icon opens it: without the name of a page.
+    await page.goto(page.url().replace(/#.*/, ''));
+    await due(page).waitFor();
+    expect(await page.title()).toBe('Today · Unidock');
+    expect(await page.locator('h1').innerText()).toBe('Wednesday 14 October');
+    expect(await page.locator('nav [aria-current]').innerText()).toBe('Today');
+    await page.getByRole('link', { name: 'Deadlines' }).press('Enter');
+    await page.getByText('Next week').waitFor();
+    await page.getByRole('link', { name: 'Today' }).press('Enter');
+    await due(page).waitFor();
+    expect(await focused(page)).toBe('Wednesday 14 October');
+  });
+
+  test('to check, then overdue, then "Now" and seven days, soonest first', async ({
+    open,
+  }) => {
+    const page = await open('todayFull');
+    expect(await due(page).locator('.heading').innerText()).toMatch(
+      /^Due in the next 7 days\s+9 overdue, 8 coming, 1 to check$/,
+    );
+    expect(await names(page)).toEqual([
+      'Map critique',
+      'Lab notebook 3',
+      'Checkpoint 4: rainfall model',
+      'Old checkpoint 7',
+      'Old checkpoint 6',
+      'Pre-lab quiz: soil texture',
+      'Weekly quiz 10',
+      'Draft: one chart, one paragraph',
+      'Group project part 2: method, data dictionary and a two-page reflection on how the team divided the work',
+      'Field report 2',
+      'Reading quiz 8',
+      'Problem set 5',
+      'Peer feedback on two drafts',
+    ]);
+    expect(await rowsOf(page).first().innerText()).toContain(
+      'Check the date on Moodle: Fri 16 23:55 or Mon 19 23:55',
+    );
+    const labels = due(page).locator('.day:not(.unseen), .now > b');
+    expect(await labels.allInnerTexts()).toEqual([
+      'No date',
+      'Overdue',
+      'Now',
+      'Today',
+      'Tomorrow',
+      'Fri 16',
+      'Sun 18',
+      'Mon 19',
+    ]);
+    const old = rowsOf(page).filter({ hasText: 'Old checkpoint 7' });
+    expect(await old.locator('.clock').innerText()).toMatch(/^20 Aug\s16:00$/);
+    // The rest of the overdue ones come on request, below the first four.
+    await due(page).getByRole('button', { name: 'Show 5 more' }).press('Enter');
+    expect(await focused(page)).toContain('Old checkpoint 5');
+    expect((await names(page)).slice(4, 11)).toEqual([
+      ...[6, 5, 4, 3, 2, 1].map((n) => `Old checkpoint ${n}`),
+      'Pre-lab quiz: soil texture',
+    ]);
+  });
+
+  test('it shows of these days what Deadlines shows', async ({ open }) => {
+    const ids = async (at: 'today' | 'deadlines') => {
+      const page = await open('full', { at });
+      const boxes =
+        at === 'today' ? '.today' : '.hero-row, .boxes > :not(:last-child)';
+      return page
+        .locator(boxes)
+        .locator('[data-due]')
+        .evaluateAll((rows) => rows.map(({ id }) => id));
+    };
+    const onDeadlines = await ids('deadlines');
+    const onToday = await ids('today');
+    expect(onToday.length).toBe(13);
+    for (const id of onToday) expect(onDeadlines).toContain(id);
+  });
+
+  test('handed-in work keeps its tick, a completed unit is gone', async ({
+    open,
+  }) => {
+    const page = await open('today');
+    const row = rowsOf(page).filter({ hasText: 'Problem set 5' });
+    expect(await row.innerText()).toContain('Submitted');
+    expect(await row.locator('.icon.handedIn').count()).toBe(1);
+    const other = await open('completedUnit', { at: 'today' });
+    expect(await names(other)).toEqual(['Draft: one chart, one paragraph']);
+  });
+
+  test('a page that is no unit, and a date that is missing, stand there', async ({
+    open,
+  }) => {
+    const page = await open('todayPartly');
+    const words = await due(page).innerText();
+    expect(words).toMatch(/Library skills quiz.*Library skills/s);
+    expect(words).toMatch(
+      /Field sketch upload\s+Assignment\s+Check the date on Moodle\. Date could not be read\./,
+    );
+  });
+
+  test('the unread ones of Announcements, and the rest on request', async ({
+    open,
+  }) => {
+    const page = await open('todayFull');
+    const news = page.locator('.today > section').last();
+    const titles = () => news.locator('.notice b').allInnerTexts();
+    expect(await news.locator('.heading').innerText()).toMatch(
+      /^Unread announcements\s+14$/,
+    );
+    expect((await titles()).slice(0, 2)).toEqual([
+      'Boats leave an hour early',
+      'Lab room changed',
+    ]);
+    expect((await titles()).length).toBe(9);
+    await news.getByRole('button', { name: 'Show 5 more' }).press('Enter');
+    expect((await titles()).length).toBe(14);
+    expect(await focused(page)).toContain('Week 10 note 8');
+    expect(await news.innerText()).not.toContain('Guest lecture');
+  });
+
+  test('an announcement opens beside its row, fetches only then, and stays unread', async ({
+    open,
+  }) => {
+    const page = await open('today');
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(request.url()));
+    expect(await page.locator('.text').count()).toBe(0);
+    await button(page, /Boats leave an hour early/).focus();
+    const picture = page.waitForRequest((request) =>
+      request.url().startsWith(ED_FILES),
+    );
+    await page.keyboard.press('Enter');
+    const words = await card(page).innerText();
+    expect(words).toContain('Announcement, ABC1001 Coastal Biology');
+    expect(words).toContain('Posted Today, Wed 14 Oct, 08:15. Unread');
+    expect(words).toContain('Bring boots, a hat and lunch.');
+    await picture;
+    for (const url of asked) expect(url).toMatch(ED_FILES);
+    expect(
+      await card(page)
+        .getByRole('link', { name: 'Open on Ed' })
+        .getAttribute('href'),
+    ).toBe('https://edstem.org/au/courses/901/discussion/1');
+    expect(await findings(page)).toEqual([]);
+    // The long text is reached and scrolled by keyboard.
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('End');
+    await page.waitForFunction(
+      () => document.querySelector('.words')?.scrollTop,
+    );
+    await page.keyboard.press('Escape');
+    expect(await focused(page)).toContain('Boats leave an hour early');
+    await page.locator('.text').waitFor({ state: 'detached' });
+    expect(await page.evaluate('window.sent')).toEqual(['opened']);
+    expect(await button(page, /Boats leave an hour early/).count()).toBe(1);
+  });
+
+  test('hostile text in a card runs nothing and covers nothing', async ({
+    open,
+  }) => {
+    const page = await open('newsHostile', { at: 'today' });
+    await button(page, /<img src=x>/).click();
+    expect(await card(page).innerText()).toContain('Last words');
+    await page.waitForTimeout(300);
+    expect(await page.evaluate('window.hacked')).toBeUndefined();
+    expect(
+      await card(page)
+        .locator('script, iframe, form, [style], [onclick]')
+        .count(),
+    ).toBe(0);
+  });
+
+  test('"Mark done" takes the row away, and "Undo" is in Deadlines', async ({
+    open,
+  }) => {
+    const page = await open('untracked', { at: 'today' });
+    await button(page, /Choose a field group/).press('Enter');
+    await button(page, 'Mark done').press('Enter');
+    await rowsOf(page)
+      .filter({ hasText: 'Choose a field group' })
+      .waitFor({ state: 'detached' });
+    expect(await page.getByText('is now done').count()).toBe(1);
+    expect(await focused(page)).toBe('Wednesday 14 October');
+    expect(await button(page, /^Undo/).count()).toBe(0);
+    await page.getByRole('link', { name: 'Deadlines' }).click();
+    await page.locator('summary', { hasText: 'done' }).click();
+    expect(await button(page, 'Undo Choose a field group').count()).toBe(1);
+  });
+
+  test('a mark that could not be saved leaves the row, and it is said', async ({
+    open,
+  }) => {
+    const page = await open('fault', { at: 'today' });
+    await button(page, /Choose a field group/).click();
+    await button(page, 'Mark done').click();
+    await page.getByText('Choose a field group could not be saved').waitFor();
+    expect(await names(page)).toContain('Choose a field group');
+  });
+
+  test('empty, it has its headings and the time, and no sentence', async ({
+    open,
+  }) => {
+    const page = await open('todayEmpty');
+    expect(await page.locator('main').innerText()).toBe(
+      'Wednesday 14 October\nDue in the next 7 days\nUnread announcements',
+    );
+    await updated(page).waitFor();
+  });
+
+  test('what was not read is never shown as nothing there', async ({
+    open,
+  }) => {
+    const words = async (name: ScreenName) =>
+      (await open(name, { at: 'today' })).locator('main').innerText();
+    for (const [state, busy] of [
+      ['loading', 2],
+      ['todayMoodleLoading', 1],
+    ] as const) {
+      const page = await open(state, { at: 'today' });
+      expect(await page.locator('main [aria-busy=true]').count()).toBe(busy);
+    }
+    for (const never of ['neverRead', 'signInFirst', 'storeFailed'] as const) {
+      const page = await open(never, { at: 'today' });
+      expect(await page.getByText('Due in the next 7 days').count()).toBe(0);
+      // Ed may still be on its way, and is shown as that.
+      const still = page.locator('.today > section:not([aria-busy=true])');
+      expect(await still.count()).toBe(0);
+    }
+    expect(await words('otherAccount')).not.toMatch(/Due in|Unread ann|quiz/);
+    expect(await words('todayNewsNotRead')).toMatch(
+      /Unread announcements\s+Not read yet/,
+    );
+    expect(await words('todayEdLoading')).toContain('Ed is still loading.');
+    expect(await words('todayMoodleLoading')).toContain(
+      'Moodle is still loading.',
+    );
+    const partly = await words('todayPartly');
+    expect(partly).toContain('1 item could not be read:');
+    expect(partly).toContain('The announcements of 1 unit could not be read:');
+    expect(partly).not.toContain('Moodle announcements can’t');
+    expect(partly).toContain('Not read yet: ABC1004');
+    expect(partly).toContain('Only on Moodle: ABC1005 Unit news');
+  });
+
+  test.for([
+    ['signedOut', 'Sign in to Moodle to update. Showing data from yesterday'],
+    ['cannotRead', 'Moodle can’t be read right now. Showing data from'],
+    ['edSignedOut', 'Sign in to Ed to update.'],
+  ] as const)(
+    '%s: the reason stands above what is saved',
+    async ([name, words], { open }) => {
+      const page = await open(name, { at: 'today' });
+      expect(await page.locator('.banner').innerText()).toContain(words);
+      expect(await names(page)).toContain('Weekly quiz 10');
+    },
+  );
+
+  test('offline: it is said, and only the links are gone', async ({ open }) => {
+    const page = await open('todayPartly');
+    await page.context().setOffline(true);
+    await page.getByText('Offline — updated 09:38').waitFor();
+    expect(await page.locator('main a').count()).toBe(0);
+    await button(page, /Lab room changed/).click();
+    expect(await card(page).innerText()).toContain('Room 5, not 4.');
+    expect(await card(page).innerText()).toContain('Needs a connection');
+  });
+
+  test('in another zone every time says its own, and one press follows it', async ({
+    open,
+  }) => {
+    const page = await open('today', { zone: 'Asia/Kuala_Lumpur' });
+    const clocks = () => due(page).locator('.clock').allInnerTexts();
+    for (const time of await clocks()) expect(time).toContain('Melbourne time');
+    await button(page, 'Use Malaysia time').click();
+    await page.waitForFunction(() => !document.querySelector('.banner'));
+    for (const time of await clocks()) expect(time).toContain('Malaysia time');
+    await button(page, /Draft: one chart/).click();
+    expect(await card(page).innerText()).toContain(
+      'Melbourne time: Thu 15 Oct, 17:00',
+    );
+  });
+
+  const EVERY = [...Object.keys(TODAY_SCREENS), ...ON_TODAY, 'neverRead'];
+  test.for(
+    EVERY.flatMap((state) => [
+      [state as ScreenName, 'en'] as const,
+      [state as ScreenName, 'zh-CN'] as const,
+    ]),
+  )(
+    'not a word on grades, materials or marking read: %s, %s',
+    async ([state, language], { open }) => {
+      const page = await open(state, { at: 'today', language });
+      expect(await page.locator('body').innerText()).not.toMatch(
+        /grades?\b|materials?\b|mark (all )?read|成绩|材料|资料|标为已读/i,
+      );
+    },
+  );
 });
 
 describe.concurrent('Manage units', () => {

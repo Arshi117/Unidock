@@ -21,6 +21,7 @@ import { MoodleLink, Panel } from './parts';
 import { feelPresses } from './press';
 import { Settings } from './Settings';
 import { isEdLoading, PAGES, type PageName, SidePanel } from './SidePanel';
+import { Today } from './Today';
 import { fill, type Texts, texts } from './texts';
 import { isNight, turnTo } from './theme';
 import { Units } from './Units';
@@ -87,6 +88,7 @@ export function App({
   useEffect(() => turnTo(night), [night]);
   useEffect(feelPresses, []);
   const name = {
+    today: t.today,
     deadlines: t.deadlines,
     announcements: t.announcements,
     units: t.manageUnits,
@@ -172,6 +174,7 @@ export function App({
     : { ...filter, unit: undefined };
   const signInFirst = !lists && saved?.lastTry?.outcome === 'signedOut';
   const edLoading = isEdLoading(saved, online);
+  const hasDate = page === 'today' || page === 'deadlines';
 
   return (
     <LookProvider value={look}>
@@ -184,12 +187,8 @@ export function App({
       />
       <main ref={main}>
         <div className="top">
-          <h1
-            ref={title}
-            className={page === 'deadlines' ? 'date' : ''}
-            tabIndex={-1}
-          >
-            {page === 'deadlines' ? look.write.title(now) : name}
+          <h1 ref={title} className={hasDate ? 'date' : ''} tabIndex={-1}>
+            {hasDate ? look.write.title(now) : name}
           </h1>
           {page === 'deadlines' && lists && (
             <UnitFilter lists={lists} unitId={chosen} choose={setUnitId} />
@@ -202,7 +201,8 @@ export function App({
           overview={overview}
           fault={faultAfter === lastTry}
           newsNamed={
-            page === 'announcements' && (news?.saved?.failed.length ?? 0) > 0
+            (page === 'announcements' || page === 'today') &&
+            (news?.saved?.failed.length ?? 0) > 0
           }
           syncNow={syncNow}
           // Settings itself says which zone is shown.
@@ -218,6 +218,23 @@ export function App({
             t={t}
             site={saved.hiddenBy === 'ed' ? 'Ed' : 'Moodle'}
           />
+        ) : page === 'today' ? (
+          saved &&
+          news && (
+            <>
+              {signInFirst && <FirstSignIn t={t} syncNow={syncNow} />}
+              <Today
+                lists={lists}
+                saved={news.saved}
+                failedSince={saved.newsFailed?.since}
+                updating={(updating || !saved.lastTry) && online}
+                edLoading={edLoading}
+                syncNow={syncNow}
+                send={send}
+                title={title}
+              />
+            </>
+          )
         ) : page === 'announcements' ? (
           saved &&
           news && (
