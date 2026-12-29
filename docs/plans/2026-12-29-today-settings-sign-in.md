@@ -149,7 +149,8 @@ The second row holds: .1 is dropped. The owner replaced the rule on 2026-12-30: 
 1. **Status**: built 2026-12-29.
    - Checked with made-up data: all of 6 except its last sentence. The tests were also run against faults made on purpose, and failed for each.
    - Checked in the built extension, in a separate Edge without any way to a real site: a press on the icon opens Today; "Mark done" there takes the row away and still holds after a restart; its "Undo" is in Deadlines.
-   - Not checked: the owner's look beside the mock, half a day of normal use, Chrome, and Today after a real sync.
+   - Seen by the owner in their own browser with data of a real sync, 2026-12-30.
+   - Not checked: the owner's look beside the mock, half a day of normal use, and Chrome.
 2. **Waits for**: UD-17 merged into `main`, and .4.
 3. **Files**: new `src/pages/Today.tsx`. Changed: `src/core/boxes.ts` with its test, `src/core/schedule.ts`, `src/pages/` (`App`, `SidePanel`, `Deadlines`, `Announcements`, `parts`, `dates`, texts, styles), `tests/screens/`, `docs/agents/validation.md`, `README.md`, `README.zh-CN.md`.
 4. **Change** (S-03, F-02, P-03, P-18, P-20):

@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-30 (UD-18.2 built)
+Updated: 2026-12-30 (UD-18 built)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -20,13 +20,13 @@ This records only the present, not history: at the end of a task, rewrite the af
 ## Waiting on you
 
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed a done mark cannot be undone, on Moodle a read mark cannot. The "Mark read" button waits for it.
-- Is UD-18 (plan 4) done? Try it in your own browser first; what was not checked stands in the plan.
+- Is UD-18 (plan 4) done? What was not checked stands in its [progress record](2026-12-30-ud18-today-settings-sign-in.md).
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
 
 ## Next steps
 
-1. Finish UD-18 (plan 4) in its own worktree: take `main` in, go through every "Done when", then your sign-off.
+1. After your sign-off on UD-18: write development plan 5, the page of a unit with its material by week and Ed lessons, and "New materials" on Today.
 2. Rerun probe E6 (exam timetable) once exams are published.
 3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 
@@ -34,8 +34,8 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-18 Plan 4: Today, language and time zone, signing in again by itself](2026-12-30-ud18-today-settings-sign-in.md)
 - [UD-17 Plan 3: work with a mark leaves Overdue](2026-12-29-ud17-marks-and-done.md)
 - [UD-16 Show Moodle's pictures that lie on its file store](2026-12-29-ud16-moodle-pictures.md)
 - [UD-15 Plan 2: announcements and this semester's units](2026-12-27-ud15-announcements.md)
 - [UD-14 Build plan 1: deadlines first](2026-12-27-ud14-build-deadlines-first.md)
-- [UD-13 Development plan 1: deadlines first](2026-12-25-ud13-deadlines-first-plan.md)
