@@ -23,6 +23,7 @@ Status: *canonical* is current and authoritative; *historical* is kept as a reco
 | Which time zone Moodle's dates use, and whether the calendar and the unit lists agree (probe E8) | [architecture/prototype/2026-12-22-moodle-dates.md](architecture/prototype/2026-12-22-moodle-dates.md) | canonical |
 | Do the video players work inside an extension page (E9) | [architecture/prototype/2026-12-24-video-in-extension-page.md](architecture/prototype/2026-12-24-video-in-extension-page.md) | canonical |
 | Can a real extension read in the background, keep data and open quickly (E10) | [architecture/prototype/2026-12-25-extension-background.md](architecture/prototype/2026-12-25-extension-background.md) | canonical |
+| Does Moodle come back without input once it has signed the student out (E11) | [architecture/prototype/2026-12-30-moodle-sign-in-again.md](architecture/prototype/2026-12-30-moodle-sign-in-again.md) | canonical |
 | Form, stack, storage, sync, sign-in and release (D-items) | [architecture/2026-12-25-architecture-v1.md](architecture/2026-12-25-architecture-v1.md) | canonical |
 | Rules for agents | [AGENTS.md](../AGENTS.md) and [agents/](agents/) | canonical |
 | Where things stand now and what is next | [progress/current-status.md](progress/current-status.md) | canonical |

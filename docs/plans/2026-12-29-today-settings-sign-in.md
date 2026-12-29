@@ -1,6 +1,6 @@
 # Development plan 4: Today, two settings, and signing in again by itself
 
-- State: approved by the owner 2026-12-29 ("批准计划", UD-18). Being built since the same day: .3, .4 and .5 are built. The owner does E11 later ("我晚点试，需要时间"), so .3 and .4 come before .1 and .2.
+- State: approved by the owner 2026-12-29 ("批准计划", UD-18). Being built since the same day: .3, .4 and .5 are built. .1 was dropped on 2026-12-30 after E11; .2 is still to be built.
 - The owner approved it under the name "plan 3". UD-17, planned in another session the same day, took that number first ("Plan 3: work with a mark leaves Overdue"). Only the number and what UD-17 settled were changed after the approval: the rows and lines that name UD-17.
 - Goal: the owner opens Unidock on Today, reads it in the language and time zone they chose, and is asked to sign in to Moodle or Ed only when Monash or Ed really asks.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-06, P-07, P-10, P-13, P-16, P-17, P-18, P-20; H-02, H-03, H-05, H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-03, S-09, A-18, F-02, F-03, G-02 to G-05, G-09), [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11, P-25), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-04, D-05, D-08, D-09, D-10, D-11, D-17, D-18), the [mock of all screens](../product/design-explorations/2026-12-29-all-screens-mock.html).
@@ -13,7 +13,7 @@
 
 | What | Who decides | What waits for it |
 |---|---|---|
-| Whether Monash lets Moodle sign in again without input (P-10, "not proven yet") | experiment E11, below | .1 |
+| What replaces rule 2 of P-10 and the Moodle part of D-09, now that .1 is dropped | the owner | the end of this plan. Nothing in .2 |
 | May one read mark be tried on the owner's account (D-10)? Open since plan 2 | the owner | "Mark read" and "Mark all read" on Today. Nothing in this plan |
 
 **Decided by the owner on 2026-12-29**
@@ -38,8 +38,8 @@ It comes before .1, needs no code, and is done by the owner by hand. No agent lo
 - **Why first**: every result so far speaks against it. In E4 no live Monash sign-in was found while Moodle was still signed in; in E6 Monash asked for the email again on the same day. If Monash always asks, .1 would only make a tab flash up for nothing.
 - **How**: after at least 4 hours with the browser closed or the computer asleep, open Unidock. If it says "Sign in to Moodle", press its button and look: does Moodle appear by itself, or does Monash ask for email, password or code? Three times: after two nights and after one break by day. Report only which of the two happened.
 - **Does not count**: Unidock does not ask to sign in. Then Moodle was never signed out.
-- **Tries that count so far**: one of three.
-  1. 2026-12-30, after midnight and before 01:20: Monash asked (owner: "B：Monash 要登录"). The last good read was on 2026-12-29 at 19:10, and the browser was closed from about 19:11, so the break was between four and a half and just over six hours, in the evening. It stands for the one shorter break; the two nights are still to come.
+- **Stopped by the owner after one try of three**, on 2026-12-30: "不测三次了，就这一次就够了". Conclusion: [E11](../architecture/prototype/2026-12-30-moodle-sign-in-again.md).
+  1. 2026-12-30, after midnight and before 01:20: Monash asked (owner: "B：Monash 要登录"). The last good read was on 2026-12-29 at 19:10, and the browser was closed from about 19:11, so the break was between four and a half and just over six hours, in the evening.
 - **Beside the three**: on 2026-12-29 about 19:00 Monash asked for a sign-in (owner: "目前是B"). It does not count, because the last good read was at 18:08, about one hour before and not four.
 
 | Result | Then |
@@ -47,14 +47,14 @@ It comes before .1, needs no code, and is done by the owner by hand. No agent lo
 | Moodle appears by itself at least once | .1 is built as D-09 says. Still open is only whether an *inactive* tab does the same; .1 shows it |
 | Monash asks every time | .1 is dropped and keeps its number. The banner stays, as D-09 foresees. The owner decides on a new decision that replaces rule 2 of P-10 and the Moodle part of D-09. .2 to .5 stay as they are |
 
-The conclusion is written to `docs/architecture/prototype/` before .1 starts.
+The second row holds: .1 is dropped.
 
 ## The five tasks
 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
-| .1 | Moodle signs in again by itself | P0 | after a night, the deadlines update without a sign-in | UD-17; E11 | not started |
-| .2 | Ed connects and renews by itself | P0 | Ed is connected although its page was not opened | .1, or its being dropped | not started |
+| .1 | Moodle signs in again by itself | P0 | after a night, the deadlines update without a sign-in | UD-17; E11 | dropped 2026-12-30 |
+| .2 | Ed connects and renews by itself | P0 | Ed is connected although its page was not opened | nothing any more: .1 is dropped | not started |
 | .3 | Settings, with the language | P1 | one press turns all of Unidock into 简体中文 and back | UD-17 | built |
 | .4 | The time zone | P1 | every time follows the chosen place; the notice switches with one press | .3 | built |
 | .5 | Today is the first page | P1 | the icon opens Today: what is due, and what is unread | UD-17; .4 | built |
@@ -82,7 +82,7 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 
 ## .1 · Moodle signs in again by itself
 
-1. **Status**: not started.
+1. **Status**: dropped on 2026-12-30, because Monash asked in E11. The rest stands as it was planned; nothing of it was built.
 2. **Waits for**: UD-17 merged into `main`, and E11 with "appears by itself".
 3. **Files**: new `src/sync/renew.ts` with tests. Changed: `src/sync/run.ts` (it notes "signed out" during the sync), `src/core/schedule.ts`, `src/core/commands.ts`, both with tests, `src/store/database.ts`, `src/store/moodle.ts`, `src/entrypoints/background.ts`, `src/pages/App.tsx`, `permissions.json` (its reasons only), `tests/screens/`.
 4. **Change** (P-10 rule 2, D-09, F-03):
@@ -180,13 +180,13 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 | Grades with the course total (P-23); "New grades" joins Today | the unit page; a read-only look at percentages in more units |
 | Done and read marks go to Moodle and Ed | the test of the marks |
 | Videos, search, Student support | the unit page |
-| Ready for others: first pages, the other parts of Settings, account change, dropped units, full disk, problem report | the plans above; a release also needs the written answers from Monash and Ed, which must name .1 (P-10) |
+| Ready for others: first pages, the other parts of Settings, account change, dropped units, full disk, problem report | the plans above; a release also needs the written answers from Monash and Ed, which must name P-10 |
 
 ## What could go wrong
 
 | Risk | Seen in | Then |
 |---|---|---|
-| Monash asks for input every time | E11 | .1 is dropped, as above |
+| Monash asks for input every time | E11 | happened: .1 is dropped, as above |
 | By hand it works, in an inactive tab it does not | .1, the owner's night | Moodle's part is switched off in a further commit, .2 keeps the tab function; the owner decides on P-10 rule 2 |
 | Opening Ed does not renew its sign-in | .2, first step | only connecting is built; the banner asks after 14 days at the latest |
 | UD-17 changes the lists that Today uses in another way than planned | before .1 | the file lists are corrected here first |
