@@ -1,3 +1,4 @@
+import type { Language } from '../core/settings';
 import {
   clocksDiffer,
   clockTime,
@@ -5,7 +6,7 @@ import {
   type PointInTime,
   weeksFrom,
 } from '../core/time';
-import { fill, type Language, type Texts, texts } from './texts';
+import { fill, type Texts, texts } from './texts';
 
 /** Day before month, as students in Australia and Malaysia write. */
 const LOCALE: Record<Language, string> = { en: 'en-AU', 'zh-CN': 'zh-CN' };

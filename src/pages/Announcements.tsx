@@ -305,7 +305,7 @@ export function NewsFilters({
   return (
     <div className="filters">
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms */}
-      <div role="group" className="sites" aria-label={t.source}>
+      <div role="group" className="choice" aria-label={t.source}>
         {SITES.map((site) => (
           <button
             key={site ?? 'both'}

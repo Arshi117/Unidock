@@ -8,6 +8,7 @@ import {
 import type { NewsFilter, Announcements as Saved } from '../core/announcements';
 import type { Command } from '../core/commands';
 import { isRunning } from '../core/schedule';
+import type { Language } from '../core/settings';
 import { watchAnnouncements } from '../store/announcements';
 import type { Overview } from '../store/moodle';
 import { MOODLE_START } from '../university/monash';
@@ -18,8 +19,9 @@ import { dateWriter, zoneShown } from './dates';
 import { type Look, LookProvider, useNow, useOnline } from './look';
 import { MoodleLink, Panel } from './parts';
 import { feelPresses } from './press';
+import { Settings } from './Settings';
 import { isEdLoading, PAGES, type PageName, SidePanel } from './SidePanel';
-import { fill, type Language, type Texts, texts } from './texts';
+import { fill, type Texts, texts } from './texts';
 import { isNight, turnTo } from './theme';
 import { Units } from './Units';
 
@@ -87,6 +89,7 @@ export function App({
     deadlines: t.deadlines,
     announcements: t.announcements,
     units: t.manageUnits,
+    settings: t.settings,
   }[page];
   useEffect(() => {
     document.documentElement.lang = language;
@@ -191,7 +194,10 @@ export function App({
           }
           syncNow={syncNow}
         />
-        {saved?.hidden ? (
+        {page === 'settings' ? (
+          // The student's own, whoever is signed in and whatever was read.
+          <Settings language={language} send={send} />
+        ) : saved?.hidden ? (
           <OtherAccount
             t={t}
             site={saved.hiddenBy === 'ed' ? 'Ed' : 'Moodle'}

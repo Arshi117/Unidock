@@ -1,18 +1,19 @@
 import { createRoot } from 'react-dom/client';
 import type { Announcements } from '../../src/core/announcements';
 import type { Tick } from '../../src/core/deadlines';
+import type { Language } from '../../src/core/settings';
 import { pointInTime } from '../../src/core/time';
 import type { Move } from '../../src/core/units';
 import { App } from '../../src/pages/App';
 import type { Overview } from '../../src/store/moodle';
 import '../../src/pages/app.css';
-import type { Language } from '../../src/pages/texts';
 import { isNight, setNight } from '../../src/pages/theme';
 import {
   NEWS_SCREENS,
   NOW,
   SCREENS,
   type ScreenName,
+  SETTINGS_SCREENS,
   UNIT_SCREENS,
 } from './made-up';
 
@@ -29,41 +30,47 @@ Object.assign(window, { sent });
 const moves: Move[] = [];
 let ticks: Tick[] = [];
 const overview = () =>
-  ({ ...SCREENS, ...UNIT_SCREENS, ...NEWS_SCREENS })[screen](moves, ticks);
+  ({ ...SCREENS, ...UNIT_SCREENS, ...NEWS_SCREENS, ...SETTINGS_SCREENS })[
+    screen
+  ](moves, ticks);
 let showAgain = (_: Overview) => {};
 
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
 setNight(isNight(pointInTime(Date.now())));
-createRoot(root).render(
-  <App
-    language={(asked.get('language') ?? 'en') as Language}
-    timeZone={asked.get('zone') ?? 'Australia/Melbourne'}
-    watch={(show, fail) => {
-      showAgain = show;
-      const saved = overview();
-      if (saved) show(saved);
-      else fail();
-      return () => {};
-    }}
-    watchNews={(show) => {
-      const saved = overview();
-      show(
-        saved && 'news' in saved ? (saved.news as Announcements) : undefined,
-      );
-      return () => {};
-    }}
-    send={async (command) => {
-      sent.push(command.type);
-      if (screen === 'fault' && command.type !== 'opened')
-        throw new Error('made up');
-      if (command.type === 'moveUnit')
-        moves.push({ id: command.unit, to: command.to, at: NOW });
-      else if (command.type === 'markDone')
-        ticks = command.done ? [...ticks, { id: command.item, at: NOW }] : [];
-      else return;
-      const saved = overview();
-      if (saved) showAgain(saved);
-    }}
-  />,
-);
+const page = createRoot(root);
+const show = (language: Language) =>
+  page.render(
+    <App
+      language={language}
+      timeZone={asked.get('zone') ?? 'Australia/Melbourne'}
+      watch={(show, fail) => {
+        showAgain = show;
+        const saved = overview();
+        if (saved) show(saved);
+        else fail();
+        return () => {};
+      }}
+      watchNews={(show) => {
+        const saved = overview();
+        show(
+          saved && 'news' in saved ? (saved.news as Announcements) : undefined,
+        );
+        return () => {};
+      }}
+      send={async (command) => {
+        sent.push(command.type);
+        if (screen === 'fault' && command.type !== 'opened')
+          throw new Error('made up');
+        if (command.type === 'moveUnit')
+          moves.push({ id: command.unit, to: command.to, at: NOW });
+        else if (command.type === 'markDone')
+          ticks = command.done ? [...ticks, { id: command.item, at: NOW }] : [];
+        else if (command.type === 'changeSetting') return show(command.value);
+        else return;
+        const saved = overview();
+        if (saved) showAgain(saved);
+      }}
+    />,
+  );
+show((asked.get('language') ?? 'en') as Language);

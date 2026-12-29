@@ -22,6 +22,7 @@ import { readAnnouncements } from '../store/announcements';
 import { openDatabase } from '../store/database';
 import { moveAnyUnit, readEdSyncState } from '../store/ed';
 import { dropRun, readOverview, readSyncState } from '../store/moodle';
+import { changeSetting, readSavedSettings } from '../store/settings';
 import { markDone } from '../store/ticks';
 import { type EdSignInKeeper, sync, syncEd } from '../sync/run';
 import { ED_ORIGIN } from '../university/monash';
@@ -86,8 +87,11 @@ export default defineBackground(() => {
           : count > 99
             ? '99+'
             : String(count);
+    const { language } = await readSavedSettings(saved);
     await browser.action.setBadgeText({ text });
-    await browser.action.setTitle({ title: badgeTitle(texts.en, known) });
+    await browser.action.setTitle({
+      title: badgeTitle(texts[language], known),
+    });
   };
 
   const run = async (): Promise<SyncOutcome | 'paused'> => {
@@ -188,6 +192,10 @@ export default defineBackground(() => {
     else if (command.type === 'opened') await syncBothIfDue();
     else if (command.type === 'markDone') {
       await markDone(await database, command.item, command.done, now());
+      await showBadge();
+    } else if (command.type === 'changeSetting') {
+      await changeSetting(await database, command);
+      // Its words follow the language.
       await showBadge();
     } else {
       const { unit, to } = command;

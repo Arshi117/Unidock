@@ -574,5 +574,11 @@ export const NEWS_SCREENS = {
   }),
 };
 
+/** The states of Settings (S-09). It does not depend on what was read. */
+export const SETTINGS_SCREENS = { settings: () => overview() };
+
 export type ScreenName =
-  keyof typeof SCREENS | keyof typeof UNIT_SCREENS | keyof typeof NEWS_SCREENS;
+  | keyof typeof SCREENS
+  | keyof typeof UNIT_SCREENS
+  | keyof typeof NEWS_SCREENS
+  | keyof typeof SETTINGS_SCREENS;

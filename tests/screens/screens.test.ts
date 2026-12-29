@@ -13,6 +13,7 @@ import {
   NOW,
   SCREENS,
   type ScreenName,
+  SETTINGS_SCREENS,
   UNIT_SCREENS,
 } from './made-up';
 
@@ -66,7 +67,7 @@ type Way = Readonly<{
   height?: number;
   calm?: boolean;
   /** The page, when it is not the one that belongs to the state. */
-  at?: 'deadlines' | 'announcements' | 'units';
+  at?: 'deadlines' | 'announcements' | 'units' | 'settings';
 }>;
 
 async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
@@ -99,7 +100,9 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
       ? 'units'
       : screen in NEWS_SCREENS
         ? 'announcements'
-        : 'deadlines');
+        : screen in SETTINGS_SCREENS
+          ? 'settings'
+          : 'deadlines');
   await page.goto(`${address}?${asked}#${at}`);
   await page.locator('h1').waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -180,6 +183,7 @@ const NAMES = Object.keys({
   ...SCREENS,
   ...UNIT_SCREENS,
   ...NEWS_SCREENS,
+  ...SETTINGS_SCREENS,
 }) as ScreenName[];
 const LOOKS = [
   { now: DAY, language: 'en' },
@@ -341,7 +345,7 @@ describe.concurrent('every state', () => {
 
   // As with a page zoomed to 200%.
   for (const width of [1280, 900, 640, 320])
-    for (const state of ['full', 'twentyUnits', 'news'] as const)
+    for (const state of ['full', 'twentyUnits', 'news', 'settings'] as const)
       test(`${state}: fits into a window of ${width} px`, async ({ open }) => {
         const page = await open(state, { width, height: 720 });
         expect(await wide(page)).toBe(false);
@@ -804,6 +808,70 @@ describe.concurrent('Manage units', () => {
       'different account',
     );
   });
+});
+
+describe.concurrent('Settings', () => {
+  const chosen = (page: Page) =>
+    page.locator('.choice [aria-pressed=true]').allInnerTexts();
+
+  test('one press turns all of Unidock into 简体中文, and one back', async ({
+    open,
+  }) => {
+    const page = await open('settings');
+    expect(await chosen(page)).toEqual(['English']);
+    await button(page, '简体中文').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('h1', { hasText: '设置' }).waitFor();
+    expect(await page.title()).toBe('设置 · Unidock');
+    expect(await page.locator('html').getAttribute('lang')).toBe('zh-CN');
+    expect(await chosen(page)).toEqual(['简体中文']);
+    expect(await focused(page)).toBe('简体中文');
+    // Nothing of Unidock's own stays behind but the names, on any page.
+    for (const to of ['设置', '截止日期', '公告', '管理单元']) {
+      await page.getByRole('link', { name: to, exact: true }).click();
+      await page.waitForFunction(
+        (name) => document.title === `${name} · Unidock`,
+        to,
+      );
+      expect(await page.locator('.side').innerText()).not.toMatch(
+        /(?!Moodle|Ed)\b[A-Za-z]{2,}/,
+      );
+    }
+    // Titles from Moodle and Ed stay as they are.
+    await page.getByRole('link', { name: '截止日期', exact: true }).click();
+    await button(page, /Flood map report/).waitFor({ timeout: 5000 });
+
+    await page.getByRole('link', { name: '设置', exact: true }).click();
+    await button(page, 'English').click();
+    await page.locator('h1', { hasText: 'Settings' }).waitFor();
+    expect(await chosen(page)).toEqual(['English']);
+  });
+
+  test('each language is told as what it is', async ({ open }) => {
+    const page = await open('settings');
+    expect(await button(page, 'English').getAttribute('lang')).toBe('en');
+    expect(await button(page, '简体中文').getAttribute('lang')).toBe('zh-CN');
+  });
+
+  test('a choice that could not be saved changes nothing, and it is said', async ({
+    open,
+  }) => {
+    const page = await open('fault', { at: 'settings' });
+    await button(page, '简体中文').click();
+    expect(
+      await page.getByText('Your choice could not be saved.').isVisible(),
+    ).toBe(true);
+    expect(await chosen(page)).toEqual(['English']);
+  });
+
+  test.for(['otherAccount', 'signInFirst', 'neverRead', 'loading'] as const)(
+    '%s: the language can still be chosen',
+    async (name, { open }) => {
+      const page = await open(name, { at: 'settings' });
+      await button(page, '简体中文').click();
+      await page.locator('h1', { hasText: '设置' }).waitFor();
+    },
+  );
 });
 
 describe.concurrent('Announcements', () => {

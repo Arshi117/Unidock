@@ -63,3 +63,19 @@ test('only an item of Moodle is marked done, or not done', () => {
   ])
     expect(readCommand({ ...mark, ...wrong })).toBeUndefined();
 });
+
+test('a setting is changed only by its name and to a value it can have', () => {
+  const change = { type: 'changeSetting', name: 'language', value: 'zh-CN' };
+  expect(readCommand({ ...change, more: 1 })).toEqual(change);
+  expect(readCommand({ ...change, value: 'en' })).toBeDefined();
+  for (const wrong of [
+    { name: 'colour' },
+    { name: 'toString' },
+    { name: undefined },
+    { value: 'ms' },
+    { value: 'toString' },
+    { value: undefined },
+    { value: ['en'] },
+  ])
+    expect(readCommand({ ...change, ...wrong })).toBeUndefined();
+});

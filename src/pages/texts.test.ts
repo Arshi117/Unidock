@@ -25,3 +25,11 @@ test('the icon says what it counts, and never that nothing is due', () => {
   expect(title(0, 0)).toBe('Unidock');
   expect(badgeTitle(texts.en, undefined)).toContain('not known');
 });
+
+test('the icon speaks the chosen language', () => {
+  const t = texts['zh-CN'];
+  expect(badgeTitle(t, { due: 3, unread: 1 })).toBe(
+    'Unidock. 1 条未读公告，未来 7 天内有 3 项截止',
+  );
+  expect(badgeTitle(t, undefined)).toBe(`Unidock. ${t.badgeUnknown}`);
+});

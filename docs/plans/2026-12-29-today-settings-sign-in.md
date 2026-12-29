@@ -1,6 +1,6 @@
 # Development plan 4: Today, two settings, and signing in again by itself
 
-- State: approved by the owner 2026-12-29 ("批准计划", UD-18). Nothing is built yet.
+- State: approved by the owner 2026-12-29 ("批准计划", UD-18). Being built since the same day: .3 is built. The owner does E11 later ("我晚点试，需要时间"), so .3 and .4 come before .1 and .2.
 - The owner approved it under the name "plan 3". UD-17, planned in another session the same day, took that number first ("Plan 3: work with a mark leaves Overdue"). Only the number and what UD-17 settled were changed after the approval: the rows and lines that name UD-17.
 - Goal: the owner opens Unidock on Today, reads it in the language and time zone they chose, and is asked to sign in to Moodle or Ed only when Monash or Ed really asks.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-06, P-07, P-10, P-13, P-16, P-17, P-18, P-20; H-02, H-03, H-05, H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-03, S-09, A-18, F-02, F-03, G-02 to G-05, G-09), [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11, P-25), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-04, D-05, D-08, D-09, D-10, D-11, D-17, D-18), the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html).
@@ -18,7 +18,7 @@
 
 **Decided by the owner on 2026-12-29**
 
-1. **Graded work comes first** ("要"), as its own task, and is merged before this plan is built. It is UD-17, decided as P-26 and D-20 and planned on the branch `claude/ud-17-marks-and-done`; not built yet. Only .5 depends on it, because Today puts overdue work at the very top (S-03). But it changes files that .1 to .4 change too (`src/store/moodle.ts`, `src/store/database.ts`, `src/core/commands.ts`, `src/entrypoints/background.ts`, texts), so the two cannot run side by side.
+1. **Graded work comes first** ("要"), as its own task, and is merged before this plan is built. It is UD-17, decided as P-26 and D-20 and planned on the branch `claude/ud-17-marks-and-done`, and in `main` since 2026-12-29. Only .5 depends on it, because Today puts overdue work at the very top (S-03). But it changes files that .1 to .4 change too (`src/store/moodle.ts`, `src/store/database.ts`, `src/core/commands.ts`, `src/entrypoints/background.ts`, texts), so the two cannot run side by side.
 2. **The end is the mock, complete; it is filled in step by step** ("可以，分步补齐"). "Not in this plan" says for each missing part when it comes.
    - **Today shows two panels until grades and material are read**: what is due, and unread announcements. "New grades" and "New materials" are left out, not shown empty: by S-03 an empty panel means that there is nothing new, and Unidock has not looked. Each comes with the plan that reads it.
    - **Settings shows two of its five parts**: Time zone, and Appearance with the language only. Theme, Sources, Your data and Help appear when they work (see Not in this plan).
@@ -52,7 +52,7 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 |---|---|---|---|---|---|
 | .1 | Moodle signs in again by itself | P0 | after a night, the deadlines update without a sign-in | UD-17; E11 | not started |
 | .2 | Ed connects and renews by itself | P0 | Ed is connected although its page was not opened | .1, or its being dropped | not started |
-| .3 | Settings, with the language | P1 | one press turns all of Unidock into 简体中文 and back | UD-17 | not started |
+| .3 | Settings, with the language | P1 | one press turns all of Unidock into 简体中文 and back | UD-17 | built |
 | .4 | The time zone | P1 | every time follows the chosen place; the notice switches with one press | .3 | not started |
 | .5 | Today is the first page | P1 | the icon opens Today: what is due, and what is unread | UD-17; .4 | not started |
 
@@ -81,7 +81,7 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 
 1. **Status**: not started.
 2. **Waits for**: UD-17 merged into `main`, and E11 with "appears by itself".
-3. **Files**: new `src/sync/renew.ts` with tests. Changed: `src/core/schedule.ts`, `src/core/commands.ts`, both with tests, `src/store/database.ts`, `src/store/moodle.ts`, `src/entrypoints/background.ts`, `src/pages/App.tsx`, `permissions.json` (its reasons only), `tests/screens/`.
+3. **Files**: new `src/sync/renew.ts` with tests. Changed: `src/sync/run.ts` (it notes "signed out" during the sync), `src/core/schedule.ts`, `src/core/commands.ts`, both with tests, `src/store/database.ts`, `src/store/moodle.ts`, `src/entrypoints/background.ts`, `src/pages/App.tsx`, `permissions.json` (its reasons only), `tests/screens/`.
 4. **Change** (P-10 rule 2, D-09, F-03):
    - When a sync finds Moodle signed out, Moodle's address opens in an inactive tab, also with no Unidock page open. Only the next data call that returns the account counts as success; then the sync goes on.
    - Limits: at most once in 4 hours, only with a normal browser window open, never in front. After a failure not again until Moodle answers as signed in or the owner opens Unidock. The limits are saved, because the browser stops the background program.
@@ -96,7 +96,7 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 
 1. **Status**: not started.
 2. **Waits for**: .1. If .1 was dropped, .2 builds the tab function and its limits itself, with the files of .1.
-3. **Files**: `src/sync/renew.ts`, `src/connectors/ed.ts`, both with tests, `src/store/database.ts`, `src/store/ed.ts`, `src/entrypoints/background.ts`, `permissions.json` (its reasons only), `tests/screens/`.
+3. **Files**: `src/sync/renew.ts`, `src/connectors/ed.ts`, both with tests, `src/sync/run.ts`, `src/store/database.ts`, `src/store/ed.ts`, `src/entrypoints/background.ts`, `permissions.json` (its reasons only), `tests/screens/`.
 4. **Change** (P-10, D-09):
    - First of all, with the owner's yes: does opening Ed give its sign-in a later end? Only the two end times are compared; E4 only inferred it. If not, the renewal before the end is left out and the rest stays.
    - When Ed's sign-in is missing or has less than 2 days left, Ed opens once in an inactive tab, under the limits of .1. The small script on Ed's page hands over the sign-in, as today.
@@ -107,7 +107,10 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 
 ## .3 · Settings, with the language
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-29.
+   - Checked with made-up data: all of 6 except its last sentence. The tests were also run against ten faults made on purpose, and failed for each.
+   - Checked in the built extension, in a separate Edge without any way to a real site: one press changes the page, another open Unidock tab and the words on the icon; after a browser restart the first heading is Chinese already.
+   - Not checked: the owner's own browser, Chrome, and how the Chinese reads.
 2. **Waits for**: UD-17 merged into `main`. Nothing of .1 or .2.
 3. **Files**: new `src/core/settings.ts`, `src/store/settings.ts`, `src/pages/Settings.tsx`, with tests. Changed: `src/core/commands.ts` with its test, `src/store/database.ts` with its test, `src/entrypoints/background.ts`, `src/entrypoints/app/main.tsx`, `src/pages/` (`App`, `SidePanel`, texts, styles), `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (P-07, S-09 Appearance, D-04, D-05, D-17):
@@ -140,7 +143,7 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 4. **Change** (S-03, F-02, P-03, P-18, P-20):
    - Today stands first in the menu, and the icon opens it.
    - "Due in the next 7 days" on a timeline: doubtful dates and overdue work on top, each in words, then the rest, soonest first, with the "Now" mark. Deadlines of pages that are no unit stand under the page's name; completed units are absent. Work handed in keeps its tick until its date, as on Deadlines.
-   - "Unread announcements" beside it, with "Show more". A row of either panel opens its card beside it, with the way to Moodle or Ed. Opening marks nothing read (P-06), and there is no "Mark read" (D-10). The card of a deadline is the one of Deadlines, with "Mark done" where P-26 allows it.
+   - "Unread announcements" beside it, with "Show more". A row of either panel opens its card beside it, with the way to Moodle or Ed. Opening marks nothing read (P-06), and there is no "Mark read" (D-10). The card of a deadline is the one of Deadlines, with "Mark done" where P-26 and P-27 allow it.
    - The states of S-03 that can occur: fullest week, empty (headings and the last updated time, no sentence), loading, one site still loading, zones differ, signed out, can't be read, offline, updating, items not read, another account.
 5. **Done when**: the owner presses the icon and Today opens. It matches the mock by day and night, apart from the two missing panels and the read buttons. Its deadlines are the overdue, doubtful and next 7 days of the Deadlines page, and its unread ones are those of Announcements.
 6. **Checked by**: tests of the choice of rows: overdue, doubtful, handed in, exactly 7 days, a completed unit, a page without a unit code. Screen tests in Edge for each state above, light and dark, both languages, by keyboard, with axe; nothing in any state says or suggests that there are no new grades or materials. By hand: the owner's look beside the mock, and half a day of normal use.
@@ -183,4 +186,9 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 
 ## Found on the way
 
-Nothing yet.
+- Before .1, the file lists compared with the code after UD-17: `src/sync/run.ts` was missing in .1 and .2 and is added; UD-17 took version 8 of the database, so the settings are version 9; P-27 is added in .5.
+- .3: the command that saves a setting is a general one, so .4 needs no change in `src/entrypoints/background.ts`.
+- .3 also touched `src/pages/dates.ts` and `src/pages/Announcements.tsx`, without a change in what they do: the type of the languages moved to `core`, and a style that both pages use got a general name.
+- .3: Settings can be used while another account hides everything else, and before the first read: the language belongs to the student, not to an account.
+- For .5, to ask the owner: "Undo" stands only in the done list of Deadlines. Should Today offer it after "Mark done"?
+- Not from this plan: `npm audit` names known faults in packages, `cheerio` among them, which is part of the extension. They concern slowness or a stop on pages built for that. Nothing was changed.

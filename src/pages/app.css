@@ -441,6 +441,11 @@ small {
   box-shadow: var(--pressed-in);
 }
 
+/* Under the pages of the units, a little apart. */
+.side nav a.apart {
+  margin-top: 12px;
+}
+
 /* Page */
 main {
   position: fixed;
@@ -609,6 +614,36 @@ h1.date {
   color: var(--mute);
 }
 
+/* Settings: one sheet, each part with its name on the left. */
+.settings {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 18px 16px 14px;
+}
+.settings .part {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 20px;
+  padding: 16px 0;
+}
+.settings h2 {
+  padding: 8px 0 0 10px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+}
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+
 /* Announcements */
 .filters {
   display: flex;
@@ -622,14 +657,15 @@ h1.date {
   box-shadow: inset 0 0 0 1px var(--ink);
   font-weight: 800;
 }
-.sites {
+/* One of a few, side by side. */
+.choice {
   display: flex;
   padding: 2px;
   background: var(--clay);
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px var(--edge);
 }
-.sites button {
+.choice button {
   padding: 4px 11px;
   color: var(--mute);
   border-radius: 9px;
@@ -637,7 +673,7 @@ h1.date {
   font-weight: 600;
   white-space: nowrap;
 }
-.sites [aria-pressed="true"] {
+.choice [aria-pressed="true"] {
   color: var(--base);
   background: var(--ink);
 }
@@ -1331,8 +1367,12 @@ details[open]::details-content {
   .below {
     display: none;
   }
-  .trouble .rows {
+  .trouble .rows,
+  .settings .part {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .settings .part {
+    gap: 4px;
   }
   .now,
   .row.moment,

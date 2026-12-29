@@ -1,3 +1,5 @@
+import type { Language } from '../core/settings';
+
 /** Every text of Unidock's own, in English and in 简体中文 (P-07, D-04). */
 
 const en = {
@@ -5,6 +7,10 @@ const en = {
   announcements: 'Announcements',
   allUnits: 'All units',
   manageUnits: 'Manage units',
+  settings: 'Settings',
+  appearance: 'Appearance',
+  language: 'Language',
+  settingFailed: 'Your choice could not be saved. Please try again.',
   semester: 'This semester',
   completed: 'Completed',
   moveToCompleted: 'Move to Completed',
@@ -169,6 +175,10 @@ const zh: Texts = {
   announcements: '公告',
   allUnits: '所有单元',
   manageUnits: '管理单元',
+  settings: '设置',
+  appearance: '外观',
+  language: '语言',
+  settingFailed: '没能保存你的选择，请再试一次。',
   semester: '本学期',
   completed: '已结束',
   moveToCompleted: '移到已结束',
@@ -318,9 +328,13 @@ const zh: Texts = {
   storeFailed: '无法打开这台电脑上已保存的数据。请关闭并重新打开本页再试。',
 };
 
-export const texts = { en, 'zh-CN': zh } satisfies Record<string, Texts>;
+export const texts: Readonly<Record<Language, Texts>> = { en, 'zh-CN': zh };
 
-export type Language = keyof typeof texts;
+/** Each language by its own name, so that whoever reads it finds it. */
+export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = {
+  en: 'English',
+  'zh-CN': '简体中文',
+};
 
 /** Puts values in the places of a text that are marked with braces. */
 export const fill = (text: string, values: Record<string, string | number>) =>

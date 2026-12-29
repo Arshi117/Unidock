@@ -1,3 +1,4 @@
+import { readChange, type SettingChange } from './settings';
 import type { Group, UnitKey } from './units';
 
 /**
@@ -43,7 +44,9 @@ export type Command =
       readonly type: 'markDone';
       readonly item: string;
       readonly done: boolean;
-    };
+    }
+  /** The student chose something in Settings (S-09). */
+  | (Readonly<{ type: 'changeSetting' }> & SettingChange);
 
 const isUnitKey = (value: unknown): value is UnitKey =>
   typeof value === 'string' && /^(moodle|ed):[1-9]\d*$/.test(value);
@@ -64,6 +67,11 @@ export function readCommand(message: unknown): Command | undefined {
     return isItem(item) && typeof done === 'boolean'
       ? { type: 'markDone', item, done }
       : undefined;
+  }
+  if (message.type === 'changeSetting') {
+    if (!('name' in message) || !('value' in message)) return undefined;
+    const change = readChange(message.name, message.value);
+    return change && { type: 'changeSetting', ...change };
   }
   if (message.type !== 'moveUnit') return undefined;
   if (!('unit' in message) || !('to' in message)) return undefined;
