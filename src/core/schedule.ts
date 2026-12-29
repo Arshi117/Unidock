@@ -51,6 +51,33 @@ const isFresh = (
   now - readAt <= STALE &&
   now >= readAt;
 
+/** One try to renew a sign-in, by opening its site in a tab behind (D-09). */
+export type Renewal = Readonly<{
+  at: PointInTime;
+  /** Until the site shows a good sign-in again; so also while it is tried. */
+  failed: boolean;
+}>;
+/** Without the student, a tab opens at most this often. */
+const BETWEEN_RENEWALS = 4 * 60 * MINUTE;
+
+/** Whether a tab may open now. Opening Unidock lifts both limits (D-09). */
+export const mayRenew = (
+  last: Renewal | undefined,
+  now: PointInTime,
+  opened: boolean,
+) =>
+  opened ||
+  !last ||
+  // A clock that was set back must not hold it up for longer.
+  (!last.failed && (now - last.at >= BETWEEN_RENEWALS || now < last.at));
+
+/** A sign-in is renewed when less than this is left of it (D-09). */
+const RENEW_BEFORE = 2 * 24 * 60 * MINUTE;
+
+/** One whose end cannot be read is used until the site refuses it. */
+export const isRunningOut = (end: PointInTime | undefined, now: PointInTime) =>
+  end !== undefined && end - now < RENEW_BEFORE;
+
 export type OnIcon = Readonly<{ due: number; unread: number }>;
 
 /**

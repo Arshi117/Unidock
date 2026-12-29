@@ -13,6 +13,7 @@ import type {
 } from '../core/deadlines';
 import type { Job } from '../core/jobs';
 import type { SyncOutcome } from '../core/reading';
+import type { Renewal } from '../core/schedule';
 import type { SavedSetting } from '../core/settings';
 import type { PointInTime } from '../core/time';
 import type { Move } from '../core/units';
@@ -42,6 +43,8 @@ export type EdState = {
   lastTry?: { at: PointInTime; outcome: SyncOutcome };
   lastRead?: PointInTime;
   emptySince?: PointInTime;
+  /** Saved, because the browser stops the background program (D-08). */
+  renewal?: Renewal;
 };
 
 export const siteState = async (database: Database): Promise<SiteState> => {

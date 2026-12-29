@@ -2,7 +2,7 @@ import { load } from 'cheerio/slim';
 import * as v from 'valibot';
 import type { Announcement } from '../core/announcements';
 import { type Read, type Reason, read, unread } from '../core/reading';
-import { pointInTime } from '../core/time';
+import { type PointInTime, pointInTime } from '../core/time';
 import { type EdCourse, edUnit } from '../core/units';
 import { ED_START, unitCode } from '../university/monash';
 import {
@@ -28,6 +28,23 @@ export interface Ed {
     token: string,
     courseId: number,
   ): Promise<Read<EdAnnouncements>>;
+}
+
+const Ends = v.object({ exp: v.pipe(v.number(), v.finite(), v.minValue(1)) });
+
+/**
+ * When a sign-in ends, which it says itself in its middle part (E4). Nothing
+ * else of it is looked at. Undefined when that cannot be read.
+ */
+export function signInEnds(token: string): PointInTime | undefined {
+  const [, middle = ''] = token.split('.');
+  try {
+    const written = atob(middle.replaceAll('-', '+').replaceAll('_', '/'));
+    const parsed = v.safeParse(Ends, JSON.parse(written));
+    return parsed.success ? pointInTime(parsed.output.exp * 1000) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** No list is followed further than this. */

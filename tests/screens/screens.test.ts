@@ -499,7 +499,8 @@ describe.concurrent('what a state says', () => {
     await turn(true);
     expect(await page.evaluate('window.sent')).toEqual(['opened']);
     await turn(false);
-    expect(await page.evaluate('window.sent')).toEqual(['opened', 'opened']);
+    // Another word than on opening: for this one no tab opens (D-09).
+    expect(await page.evaluate('window.sent')).toEqual(['opened', 'lookedAt']);
   });
 
   test('signed out of both: one line for each', async ({ open }) => {
@@ -1742,6 +1743,7 @@ describe.concurrent('Announcements', () => {
     expect(await notices(page).count()).toBe(5);
     // Where no unit is named, the line speaks of all of Moodle.
     await page.getByRole('link', { name: 'Deadlines' }).click();
+    await page.getByText('Weekly quiz 10').first().waitFor();
     expect(await banners.innerText()).toContain(
       'Moodle announcements can’t be read right now. Showing data from 07:30.',
     );

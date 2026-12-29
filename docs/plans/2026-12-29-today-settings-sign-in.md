@@ -1,6 +1,6 @@
 # Development plan 4: Today, two settings, and signing in again by itself
 
-- State: approved by the owner 2026-12-29 ("批准计划", UD-18). Being built since the same day: .3, .4 and .5 are built. .1 was dropped on 2026-12-30 after E11; .2 is still to be built.
+- State: approved by the owner 2026-12-29 ("批准计划", UD-18). Being built since the same day: .3, .4 and .5 are built. .1 was dropped on 2026-12-30 after E11; .2 is built.
 - The owner approved it under the name "plan 3". UD-17, planned in another session the same day, took that number first ("Plan 3: work with a mark leaves Overdue"). Only the number and what UD-17 settled were changed after the approval: the rows and lines that name UD-17.
 - Goal: the owner opens Unidock on Today, reads it in the language and time zone they chose, and is asked to sign in to Moodle or Ed only when Monash or Ed really asks.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-06, P-07, P-10, P-13, P-16, P-17, P-18, P-20; H-02, H-03, H-05, H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-03, S-09, A-18, F-02, F-03, G-02 to G-05, G-09), [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11, P-25), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-04, D-05, D-08, D-09, D-10, D-11, D-17, D-18), the [mock of all screens](../product/design-explorations/2026-12-29-all-screens-mock.html).
@@ -53,7 +53,7 @@ The second row holds: .1 is dropped. The owner replaced the rule on 2026-12-30: 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
 | .1 | Moodle signs in again by itself | P0 | after a night, the deadlines update without a sign-in | UD-17; E11 | dropped 2026-12-30 |
-| .2 | Ed connects and renews by itself | P0 | Ed is connected although its page was not opened | nothing any more: .1 is dropped | not started |
+| .2 | Ed connects and renews by itself | P0 | Ed is connected although its page was not opened | nothing any more: .1 is dropped | built |
 | .3 | Settings, with the language | P1 | one press turns all of Unidock into 简体中文 and back | UD-17 | built |
 | .4 | The time zone | P1 | every time follows the chosen place; the notice switches with one press | .3 | built |
 | .5 | Today is the first page | P1 | the icon opens Today: what is due, and what is unread | UD-17; .4 | built |
@@ -96,13 +96,17 @@ The second row holds: .1 is dropped. The owner replaced the rule on 2026-12-30: 
 
 ## .2 · Ed connects and renews by itself
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-30.
+   - The look before it, with the owner's yes ("可以看") and at the two times only: before Ed's page ran, the sign-in had 1.6 days left; one second after Ed was opened, 14 days. So opening Ed renews it, and both parts are built.
+   - Checked with made-up data: all of 6 except its last two sentences. The tests were also run against fifteen faults made on purpose. They missed one, a line that turned out to be needless and is gone.
+   - Checked in the built extension, in a separate Edge with a made-up Ed on this computer: newly loaded it connects while Unidock stays in front; with 1 day left it is renewed; signed out, the tab is gone after 20 seconds, only then the page asks, and looking at the page again opens none; a tab the owner clicked on stays; when the browser stops the program meanwhile, the tab is closed later all the same.
+   - Not checked: the owner's own browser, Chrome, and whether the real Ed also renews in a tab behind. In the look its tab was in view.
 2. **Waits for**: .1. If .1 was dropped, .2 builds the tab function and its limits itself, with the files of .1.
 3. **Files**: `src/sync/renew.ts`, `src/connectors/ed.ts`, both with tests, `src/sync/run.ts`, `src/store/database.ts`, `src/store/ed.ts`, `src/entrypoints/background.ts`, `permissions.json` (its reasons only), `tests/screens/`.
 4. **Change** (P-10, D-09):
    - First of all, with the owner's yes: does opening Ed give its sign-in a later end? Only the two end times are compared; E4 only inferred it. If not, the renewal before the end is left out and the rest stays.
    - When Ed's sign-in is missing or has less than 2 days left, Ed opens once in an inactive tab, under the limits of .1. The small script on Ed's page hands over the sign-in, as today.
-   - Ed and Moodle have separate limits, so one failure does not hold up the other.
+   - Ed's limits are its own: at most once in 4 hours, only with a normal window open, never in front, closed after 20 seconds, no new try after a failure. Opening Unidock lifts them; coming back to its tab does not (decision 3).
 5. **Done when**: in a browser profile signed in to Ed, where Unidock is newly loaded, opening Unidock connects Ed without the owner opening it. Signed out of Ed, a tab comes once, then the page asks as it does today.
 6. **Checked by**: tests: no sign-in, one with 1 day and one with 3 days left, an unreadable end time, signed out, another Ed account, Moodle failing at the same time; the sign-in appears in no message or error text. By hand: the first case above. Not checkable within the plan: the renewal after 12 real days.
 7. **At the same time as another**: no. It changes the same background program.
@@ -194,6 +198,9 @@ The second row holds: .1 is dropped. The owner replaced the rule on 2026-12-30: 
 
 ## Found on the way
 
+- .2: `src/store/database.ts` keeps version 9, because the note on the last try is one more field, not a table. `src/core/schedule.ts`, `src/core/commands.ts` and `src/pages/App.tsx` changed too: the page now says whether it was opened or only looked at again.
+- .2: whoever never signs in to Ed gets the tab behind for 20 seconds at every opening of Unidock, because opening lifts the limits (D-09).
+- .2: a sign-in that Ed refuses although it has days left is deleted as before, and Ed is then opened once.
 - Before .1, the file lists compared with the code after UD-17: `src/sync/run.ts` was missing in .1 and .2 and is added; UD-17 took version 8 of the database, so the settings are version 9; P-27 is added in .5.
 - .3: the command that saves a setting is a general one, so .4 needs no change in `src/entrypoints/background.ts`.
 - .3 also touched `src/pages/dates.ts` and `src/pages/Announcements.tsx`, without a change in what they do: the type of the languages moved to `core`, and a style that both pages use got a general name.

@@ -106,10 +106,13 @@ export function App({
     title.current?.focus();
   }, [page]);
 
+  const opened = useRef(false);
   // Back from signing in, back online, or just opened: read, if it is time.
   useEffect(() => {
     const look = () => {
-      if (!document.hidden && online) send({ type: 'opened' }).catch(() => {});
+      if (document.hidden || !online) return;
+      send({ type: opened.current ? 'lookedAt' : 'opened' }).catch(() => {});
+      opened.current = true;
     };
     look();
     document.addEventListener('visibilitychange', look);

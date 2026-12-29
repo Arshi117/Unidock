@@ -6,6 +6,7 @@ test('only the listed commands are understood', () => {
     type: 'syncNow',
   });
   expect(readCommand({ type: 'opened' })).toEqual({ type: 'opened' });
+  expect(readCommand({ type: 'lookedAt' })).toEqual({ type: 'lookedAt' });
   for (const other of [undefined, null, 'syncNow', {}, { type: 'deleteAll' }])
     expect(readCommand(other)).toBeUndefined();
 });

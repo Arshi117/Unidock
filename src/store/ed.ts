@@ -2,7 +2,7 @@ import { isFeedWaiting } from '../core/announcements';
 import { suddenlyEmpty } from '../core/deadlines';
 import { BELIEVE_EMPTY } from '../core/jobs';
 import type { SyncOutcome } from '../core/reading';
-import type { SyncState } from '../core/schedule';
+import type { Renewal, SyncState } from '../core/schedule';
 import type { PointInTime } from '../core/time';
 import {
   byUnit,
@@ -17,6 +17,7 @@ import {
 import {
   type Database,
   defined,
+  type EdState,
   edState,
   isSomebodyElse,
   siteState,
@@ -101,15 +102,37 @@ export function saveCourses(
   );
 }
 
-/** Ends a read of Ed in which everything was read. */
-export function endEdRead(database: Database, at: PointInTime): Promise<void> {
+/**
+ * Ends a read of Ed in which everything was read. With a lasting sign-in, an
+ * earlier try to renew it no longer counts as failed.
+ */
+export function endEdRead(
+  database: Database,
+  at: PointInTime,
+  lasting: boolean,
+): Promise<void> {
   return database.transaction('rw', database.sites, async () => {
-    const state = await edState(database);
+    const { renewal, ...state } = await edState(database);
     await database.sites.put({
       ...state,
+      ...(renewal && {
+        renewal: { ...renewal, failed: renewal.failed && !lasting },
+      }),
       lastTry: { at, outcome: 'done' },
       lastRead: at,
     });
+  });
+}
+
+/** Notes a try to renew the sign-in, or takes the note back. */
+export function noteRenewal(
+  database: Database,
+  renewal: Renewal | undefined,
+): Promise<void> {
+  return database.transaction('rw', database.sites, async () => {
+    const { renewal: _, ...state } = await edState(database);
+    const next: EdState = renewal ? { ...state, renewal } : state;
+    await database.sites.put(next);
   });
 }
 

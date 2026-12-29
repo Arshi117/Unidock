@@ -2,7 +2,14 @@ import { describe, expect, test } from 'vitest';
 import type { AnnouncementRow } from './announcements';
 import type { DeadlineLists, Row, UnreadUnit } from './deadlines';
 import type { SyncOutcome } from './reading';
-import { dueSoon, isDue, isRunning, onIcon } from './schedule';
+import {
+  dueSoon,
+  isDue,
+  isRunning,
+  isRunningOut,
+  mayRenew,
+  onIcon,
+} from './schedule';
 import { pointInTime } from './time';
 
 const MINUTE = 60_000;
@@ -33,6 +40,32 @@ describe('when to sync without a press', () => {
     expect(isRunning({ running: ago(31 * MINUTE) }, NOW)).toBe(false);
     expect(isRunning({ running: ago(-MINUTE) }, NOW)).toBe(false);
     expect(isRunning({}, NOW)).toBe(false);
+  });
+});
+
+describe('a tab behind, to renew a sign-in', () => {
+  const HOUR = 60 * MINUTE;
+  test.each<[string, Parameters<typeof mayRenew>[0], boolean]>([
+    ['never tried', undefined, true],
+    [
+      'renewed under 4 hours ago',
+      { at: ago(4 * HOUR - 1), failed: false },
+      false,
+    ],
+    ['renewed 4 hours ago', { at: ago(4 * HOUR), failed: false }, true],
+    ['failed a week ago', { at: ago(7 * DAY), failed: true }, false],
+    ['the clock was set back', { at: ago(-DAY), failed: false }, true],
+  ])('%s', (_, last, alone) => {
+    expect(mayRenew(last, NOW, false)).toBe(alone);
+    // Opening Unidock lifts every limit.
+    expect(mayRenew(last, NOW, true)).toBe(true);
+  });
+
+  test('a sign-in is renewed when less than 2 days are left, not when its end is unknown', () => {
+    expect(isRunningOut(ago(-2 * DAY), NOW)).toBe(false);
+    expect(isRunningOut(ago(-2 * DAY + 1), NOW)).toBe(true);
+    expect(isRunningOut(ago(DAY), NOW)).toBe(true);
+    expect(isRunningOut(undefined, NOW)).toBe(false);
   });
 });
 

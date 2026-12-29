@@ -28,8 +28,10 @@ export function readEdSignIn(message: unknown): EdSignIn | undefined {
 export type Command =
   /** The student pressed "Sync now". */
   | { readonly type: 'syncNow' }
-  /** The page was opened or looked at again: read, unless that was just done. */
+  /** The page was opened: read, unless that was just done. */
   | { readonly type: 'opened' }
+  /** It is looked at again. The same, but no tab opens for it (D-09). */
+  | { readonly type: 'lookedAt' }
   /** The student moved a unit to the other group (A-15). */
   | {
       readonly type: 'moveUnit';
@@ -59,7 +61,11 @@ const isItem = (value: unknown): value is string =>
 export function readCommand(message: unknown): Command | undefined {
   if (typeof message !== 'object' || message === null) return undefined;
   if (!('type' in message)) return undefined;
-  if (message.type === 'syncNow' || message.type === 'opened')
+  if (
+    message.type === 'syncNow' ||
+    message.type === 'opened' ||
+    message.type === 'lookedAt'
+  )
     return { type: message.type };
   if (message.type === 'markDone') {
     if (!('item' in message) || !('done' in message)) return undefined;

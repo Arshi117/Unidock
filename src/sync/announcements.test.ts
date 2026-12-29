@@ -52,6 +52,9 @@ const parts = () => ({
   database,
   now: () => new Date(clock),
   online: () => online,
+  // No window is open. The tab behind has tests of its own.
+  openBehind: async () => undefined,
+  pause: async () => {},
 });
 async function readEd(made: MadeUpEd = {}, during?: () => unknown) {
   clock += 60_000;
