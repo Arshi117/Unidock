@@ -63,6 +63,8 @@ type Way = Readonly<{
   now?: number;
   language?: 'en' | 'zh-CN';
   zone?: string;
+  /** The place chosen in Settings. */
+  chosen?: string;
   width?: number;
   height?: number;
   calm?: boolean;
@@ -93,7 +95,8 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
       faults.push(message.text());
   });
   await page.clock.setFixedTime(way.now ?? DAY);
-  const asked = new URLSearchParams({ screen, language, zone });
+  const { chosen = '' } = way;
+  const asked = new URLSearchParams({ screen, language, zone, chosen });
   const at =
     way.at ??
     (screen in UNIT_SCREENS
@@ -293,6 +296,12 @@ async function faintOnGlass(page: Page) {
   );
 }
 
+/** Opens the folded lists, so that they are read as well. */
+const unfold = (page: Page) =>
+  page.evaluate(() => {
+    for (const fold of document.querySelectorAll('details')) fold.open = true;
+  });
+
 const wide = (page: Page) =>
   page.evaluate(() => {
     const over = (e: Element) => e.scrollWidth > e.clientWidth + 1;
@@ -314,11 +323,7 @@ describe.concurrent('every state', () => {
         expect((await page.locator('html').getAttribute('class')) ?? '').toBe(
           night ? 'dark' : '',
         );
-        // The folded lists are read as well.
-        await page.evaluate(() => {
-          for (const fold of document.querySelectorAll('details'))
-            fold.open = true;
-        });
+        await unfold(page);
         expect(await findings(page)).toEqual([]);
         expect(await wide(page)).toBe(false);
         expect(await faintOnGlass(page)).toEqual({ checked: true, faint: [] });
@@ -521,6 +526,235 @@ describe.concurrent('what a state says', () => {
     expect(words).toContain('Tomorrow, Thu 15 Oct, 17:00 (Melbourne time)');
     expect(words).toContain('Malaysia time: Thu 15 Oct, 14:00');
   });
+});
+
+describe.concurrent('the time zone', () => {
+  const MALAYSIA = 'Asia/Kuala_Lumpur';
+  const ABROAD = { zone: MALAYSIA };
+  const quiz = (page: Page) => button(page, /Weekly quiz 10/).innerText();
+
+  test('one press on the notice, and all times are those of the computer', async ({
+    open,
+  }) => {
+    const page = await open('usual', ABROAD);
+    expect(await quiz(page)).toContain('23:55 (Melbourne time)');
+    await button(page, 'Use Malaysia time').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !document.querySelector('.banner'));
+    expect(await quiz(page)).toContain('20:55 (Malaysia time)');
+    expect(await focused(page)).toBe('Wednesday 14 October');
+    expect(await page.getByText('Times are now in Malaysia time').count()).toBe(
+      1,
+    );
+    // Moodle has another clock still, so it stands in the opened deadline.
+    await button(page, /Draft: one chart/).click();
+    const words = await card(page).innerText();
+    expect(words).toContain('Tomorrow, Thu 15 Oct, 14:00 (Malaysia time)');
+    expect(words).toContain('Melbourne time: Thu 15 Oct, 17:00');
+  });
+
+  test('"Keep" holds on every page until the computer is in another zone', async ({
+    open,
+  }) => {
+    const page = await open('usual', ABROAD);
+    await button(page, 'Keep Melbourne time').click();
+    await page.waitForFunction(() => !document.querySelector('.banner'));
+    expect(await quiz(page)).toContain('23:55 (Melbourne time)');
+    await page.getByRole('link', { name: 'Announcements' }).click();
+    await page.locator('h1', { hasText: 'Announcements' }).waitFor();
+    expect(await page.locator('.banner').count()).toBe(0);
+    // Home, and on the next journey it is asked again.
+    for (const zone of ['Australia/Melbourne', MALAYSIA])
+      await page.evaluate((zone) => {
+        const { travel } = window as unknown as { travel(to: string): void };
+        travel(zone);
+        return new Promise((done) => setTimeout(done, 100));
+      }, zone);
+    await button(page, 'Keep Melbourne time').waitFor({ timeout: 5000 });
+  });
+
+  test('back home with the old choice, one press brings Moodle’s time back', async ({
+    open,
+  }) => {
+    const page = await open('usual', { chosen: MALAYSIA });
+    expect(await page.locator('.banner').innerText()).toContain(
+      'Times here are still Malaysia time. Moodle and this computer are on Melbourne time.',
+    );
+    expect(await quiz(page)).toContain('20:55 (Malaysia time)');
+    await button(page, 'Use Melbourne time').click();
+    await page.waitForFunction(() => !document.querySelector('.banner'));
+    expect(await quiz(page)).toMatch(/23:55(?! \()/);
+    await page.getByRole('link', { name: 'Settings' }).click();
+    expect(await page.getByLabel(/^Same as Moodle/).isChecked()).toBe(true);
+  });
+
+  test('a deadline early in the day stands on the day before elsewhere', async ({
+    open,
+  }) => {
+    // Now it is Tuesday evening in London.
+    const page = await open('usual', { chosen: 'Europe/London' });
+    expect(await page.locator('h1').innerText()).toBe('Tuesday 13 October');
+    await button(page, /Problem set 5/).click();
+    const words = await card(page).innerText();
+    expect(words).toContain('Sun 18 Oct, 13:55 (United Kingdom time)');
+    expect(words).toContain('Melbourne time: Sun 18 Oct, 23:55');
+  });
+
+  test('a choice that could not be saved changes nothing, and it is said', async ({
+    open,
+  }) => {
+    const page = await open('fault', ABROAD);
+    await button(page, 'Use Malaysia time').click();
+    await page.getByText('Your choice could not be saved.').waitFor();
+    expect(await quiz(page)).toContain('23:55 (Melbourne time)');
+  });
+
+  test('Settings says which zone is shown, with an example, and has no notice', async ({
+    open,
+  }) => {
+    const page = await open('settings', ABROAD);
+    expect(await page.locator('.banner').count()).toBe(0);
+    const words = await page.locator('main').innerText();
+    expect(words).toContain('Melbourne time, read from your Moodle account');
+    expect(words).toContain('This computer is on Malaysia time');
+    expect(words).toContain('not when work is due.');
+    expect(words).toContain(
+      'A deadline at 23:55 Melbourne time is 20:55 Malaysia time.',
+    );
+    const home = await open('settings');
+    expect(await home.locator('main').innerText()).not.toContain('23:55');
+  });
+
+  test('a place is chosen by keyboard, and chosen back', async ({ open }) => {
+    const page = await open('settings');
+    await page.getByLabel(/^Same as Moodle/).focus();
+    await page.keyboard.press('ArrowDown');
+    const place = page.getByRole('combobox', { name: 'Place' });
+    await place.waitFor();
+    expect(await place.inputValue()).toBe(MALAYSIA);
+    expect(await place.locator('option').allInnerTexts()).toEqual([
+      'Melbourne time',
+      'Malaysia time',
+      'Jakarta time',
+      'Singapore time',
+      'China time',
+      'India time',
+      'Perth time',
+      'United Kingdom time',
+    ]);
+    await place.selectOption('Asia/Kolkata');
+    await page
+      .getByText('A deadline at 23:55 Melbourne time is 18:25 India time.')
+      .waitFor();
+    await page.getByLabel(/^Choose a place/).focus();
+    await page.keyboard.press('ArrowUp');
+    await place.waitFor({ state: 'detached' });
+    expect(await page.getByLabel(/^Same as Moodle/).isChecked()).toBe(true);
+  });
+
+  test('the computer’s own zone joins the places, but not twice', async ({
+    open,
+  }) => {
+    const names = async (zone: string) => {
+      const page = await open('settings', { zone, chosen: zone });
+      const place = page.getByRole('combobox', { name: 'Place' });
+      const chosen = await place.evaluate(
+        (e: HTMLSelectElement) => e.selectedOptions[0]?.textContent,
+      );
+      return [await place.locator('option').count(), chosen];
+    };
+    expect(await names('Asia/Tokyo')).toEqual([9, 'Japan time']);
+    // The old name that browsers still give to Kolkata's.
+    expect(await names('Asia/Calcutta')).toEqual([8, 'India time']);
+  });
+
+  test('a time on the next day is said to be', async ({ open }) => {
+    const page = await open('settings', { chosen: 'Pacific/Auckland' });
+    expect(await page.locator('main').innerText()).toContain(
+      'A deadline at 23:55 Melbourne time is 01:55 New Zealand time on the next day.',
+    );
+  });
+
+  test('in Chinese the zones have Chinese names, which the browser lacks', async ({
+    open,
+  }) => {
+    const way = { language: 'zh-CN', zone: MALAYSIA } as const;
+    const page = await open('settings', way);
+    expect(await page.locator('main').innerText()).toContain(
+      '这只改变时间的显示方式，不会改变截止时间。墨尔本时间 23:55 截止，就是马来西亚时间 20:55。',
+    );
+    // One that has no name here either stands apart from the Chinese.
+    const urumqi = await open('usual', { ...way, zone: 'Asia/Urumqi' });
+    expect(await button(urumqi, '保持墨尔本时间').count()).toBe(1);
+    expect(await button(urumqi, '改用Urumqi 时间').count()).toBe(1);
+  });
+
+  test('this week and the days of announcements are those of the place', async ({
+    open,
+  }) => {
+    // In New Zealand the end of Sunday in Melbourne is Monday.
+    const chosen = 'Pacific/Auckland';
+    const week = (page: Page) =>
+      page
+        .locator('section', {
+          has: page.locator('h2', { hasText: 'This week' }),
+        })
+        .innerText();
+    expect(await week(await open('usual'))).toContain('Problem set 5');
+    const there = await week(await open('usual', { chosen }));
+    expect(there).toContain('Draft: one chart');
+    expect(there).not.toContain('Problem set 5');
+    const days = async (chosen: string) =>
+      (await open('news', { chosen })).locator('.notices h3').allInnerTexts();
+    const before = ['October 2026', 'November 2025'];
+    expect(await days('')).toEqual([
+      'Today',
+      'Yesterday',
+      'Monday 12 October',
+      ...before,
+    ]);
+    expect(await days('Europe/London')).toEqual([
+      'Today',
+      'Last week',
+      ...before,
+    ]);
+  });
+
+  for (const { now, language } of LOOKS) {
+    const look = `${now === NIGHT ? 'night' : 'day'}, in ${language}`;
+    for (const state of ['usual', 'settings'] as const)
+      test(`${state}, abroad with another place chosen: readable by ${look}`, async ({
+        open,
+      }) => {
+        const page = await open(state, {
+          now,
+          language,
+          zone: MALAYSIA,
+          chosen: 'Europe/London',
+        });
+        await unfold(page);
+        expect(await findings(page)).toEqual([]);
+        expect(await wide(page)).toBe(false);
+        expect(await faintOnGlass(page)).toEqual({ checked: true, faint: [] });
+      });
+  }
+  for (const width of [900, 640, 320])
+    for (const state of ['usual', 'settings'] as const)
+      test(`${state}, abroad: fits into a window of ${width} px`, async ({
+        open,
+      }) => {
+        const chosen = 'Europe/London';
+        for (const language of ['en', 'zh-CN'] as const) {
+          const page = await open(state, {
+            width,
+            height: 720,
+            language,
+            zone: MALAYSIA,
+            chosen,
+          });
+          expect(await wide(page)).toBe(false);
+        }
+      });
 });
 
 describe.concurrent('by keyboard', () => {

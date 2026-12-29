@@ -68,6 +68,9 @@ test('a setting is changed only by its name and to a value it can have', () => {
   const change = { type: 'changeSetting', name: 'language', value: 'zh-CN' };
   expect(readCommand({ ...change, more: 1 })).toEqual(change);
   expect(readCommand({ ...change, value: 'en' })).toBeDefined();
+  for (const value of ['moodle', 'Europe/London'])
+    expect(readCommand({ ...change, name: 'zone', value })).toBeDefined();
+  expect(readCommand({ ...change, name: 'kept', value: '' })).toBeDefined();
   for (const wrong of [
     { name: 'colour' },
     { name: 'toString' },
@@ -76,6 +79,9 @@ test('a setting is changed only by its name and to a value it can have', () => {
     { value: 'toString' },
     { value: undefined },
     { value: ['en'] },
+    { name: 'zone', value: 'Asia/Nowhere' },
+    { name: 'zone', value: 'en' },
+    { name: 'kept', value: 'Asia/Tokyo' },
   ])
     expect(readCommand({ ...change, ...wrong })).toBeUndefined();
 });

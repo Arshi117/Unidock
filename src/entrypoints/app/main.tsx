@@ -43,8 +43,8 @@ const show = () =>
   page.render(
     <StrictMode>
       <App
-        language={settings.language}
-        timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}
+        settings={settings}
+        computerZone={() => Intl.DateTimeFormat().resolvedOptions().timeZone}
         watch={watch}
         send={send}
       />

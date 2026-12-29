@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import type { Announcements } from '../../src/core/announcements';
 import type { Tick } from '../../src/core/deadlines';
-import type { Language } from '../../src/core/settings';
+import { readSettings } from '../../src/core/settings';
 import { pointInTime } from '../../src/core/time';
 import type { Move } from '../../src/core/units';
 import { App } from '../../src/pages/App';
@@ -18,7 +18,8 @@ import {
 } from './made-up';
 
 /*
- * Shows the real page with made-up data: ?screen=usual&language=en&zone=…
+ * Shows the real page with made-up data: ?screen=usual&language=en&zone=…&chosen=…
+ * `zone` is the computer's, `chosen` the one set in Settings.
  * It is no part of the extension.
  */
 const asked = new URLSearchParams(location.search);
@@ -39,11 +40,23 @@ const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
 setNight(isNight(pointInTime(Date.now())));
 const page = createRoot(root);
-const show = (language: Language) =>
+let settings = readSettings([
+  { id: 'language', value: asked.get('language') },
+  { id: 'zone', value: asked.get('chosen') },
+]);
+let computer = asked.get('zone') ?? 'Australia/Melbourne';
+/** As if the computer had travelled while the page was open. */
+Object.assign(window, {
+  travel: (zone: string) => {
+    computer = zone;
+    show();
+  },
+});
+const show = () =>
   page.render(
     <App
-      language={language}
-      timeZone={asked.get('zone') ?? 'Australia/Melbourne'}
+      settings={settings}
+      computerZone={() => computer}
       watch={(show, fail) => {
         showAgain = show;
         const saved = overview();
@@ -66,11 +79,13 @@ const show = (language: Language) =>
           moves.push({ id: command.unit, to: command.to, at: NOW });
         else if (command.type === 'markDone')
           ticks = command.done ? [...ticks, { id: command.item, at: NOW }] : [];
-        else if (command.type === 'changeSetting') return show(command.value);
-        else return;
+        else if (command.type === 'changeSetting') {
+          settings = { ...settings, [command.name]: command.value };
+          return show();
+        } else return;
         const saved = overview();
         if (saved) showAgain(saved);
       }}
     />,
   );
-show((asked.get('language') ?? 'en') as Language);
+show();

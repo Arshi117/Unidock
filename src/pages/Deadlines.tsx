@@ -257,7 +257,7 @@ function Deadline({
 
 /** All that Unidock knows about one deadline. */
 function Card({ row }: { row: Row }) {
-  const { t, now, write, computer, online } = useLook();
+  const { t, now, write, others, online } = useLook();
   const mark = useContext(Marking);
   const { dates, doubtful, changedFrom, gone, progress, suggested } = row;
   const [first] = dates;
@@ -277,9 +277,10 @@ function Card({ row }: { row: Row }) {
         : write.full(first);
   const lines = [
     when,
-    computer &&
-      dates.length > 0 &&
-      fill(t.otherClock, { zone: computer.zone, time: both(computer.plain) }),
+    ...others.map(
+      ({ zone, plain }) =>
+        dates.length > 0 && fill(t.otherClock, { zone, time: both(plain) }),
+    ),
     changedFrom && fill(t.changedFrom, { date: write.full(changedFrom) }),
     gone && t.noLongerListed,
     progress ? t[progress] : t.notDone,

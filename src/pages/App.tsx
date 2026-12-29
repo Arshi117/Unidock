@@ -8,14 +8,14 @@ import {
 import type { NewsFilter, Announcements as Saved } from '../core/announcements';
 import type { Command } from '../core/commands';
 import { isRunning } from '../core/schedule';
-import type { Language } from '../core/settings';
+import { type Settings as Chosen, isLapsed, zonesOf } from '../core/settings';
 import { watchAnnouncements } from '../store/announcements';
 import type { Overview } from '../store/moodle';
 import { MOODLE_START } from '../university/monash';
 import { Announcements, NewsFilters, NewsLoading } from './Announcements';
 import { Banners } from './Banners';
 import { Below, Deadlines, Loading, UnitFilter } from './Deadlines';
-import { dateWriter, zoneShown } from './dates';
+import { dateWriter, zoneName } from './dates';
 import { type Look, LookProvider, useNow, useOnline } from './look';
 import { MoodleLink, Panel } from './parts';
 import { feelPresses } from './press';
@@ -26,9 +26,9 @@ import { isNight, turnTo } from './theme';
 import { Units } from './Units';
 
 type Props = {
-  language: Language;
-  /** The computer's. */
-  timeZone: string;
+  settings: Chosen;
+  /** The computer's, asked again and again: it can travel (P-16). */
+  computerZone: () => string;
   /** Calls back with the saved data, now and after every change. */
   watch: (show: (overview: Overview) => void, fail: () => void) => () => void;
   /** Asks the background program; fails when it stopped before the end. */
@@ -51,8 +51,8 @@ const usePage = (): PageName =>
   );
 
 export function App({
-  language,
-  timeZone,
+  settings,
+  computerZone,
   watch,
   send,
   watchNews = watchAnnouncements,
@@ -72,6 +72,7 @@ export function App({
   const online = useOnline();
   const now = useNow();
   const night = isNight(now);
+  const { language } = settings;
   const t = texts[language];
 
   useEffect(() => watch(setOverview, () => setOverview('failed')), [watch]);
@@ -130,20 +131,31 @@ export function App({
   };
 
   const moodleZone = saved?.timeZone;
+  const computer = computerZone();
+  const zones = useMemo(
+    () => zonesOf(settings, moodleZone, computer, now),
+    [settings, moodleZone, computer, now],
+  );
   const look = useMemo((): Look => {
-    const shown = zoneShown(moodleZone, timeZone, now);
-    const computer = { timeZone, named: false };
+    const { shown: timeZone, named } = zones;
     return {
       t,
       now,
-      write: dateWriter(language, shown, now),
-      ...(moodleZone && shown.named
-        ? { computer: dateWriter(language, computer, now) }
-        : {}),
+      write: dateWriter(language, { timeZone, named }, now),
+      zones,
+      others: zones.others.map((other) =>
+        dateWriter(language, { timeZone: other, named: false }, now),
+      ),
+      nameZone: (zone) => zoneName(language, zone, now),
       online,
       night,
     };
-  }, [t, language, moodleZone, timeZone, now, online, night]);
+  }, [t, language, zones, now, online, night]);
+  const lapsed = isLapsed(settings, zones);
+  useEffect(() => {
+    if (lapsed)
+      send({ type: 'changeSetting', name: 'kept', value: '' }).catch(() => {});
+  }, [lapsed, send]);
 
   const { lists, units } = saved ?? {};
   // A unit that has left the lists does not stay chosen.
@@ -193,10 +205,14 @@ export function App({
             page === 'announcements' && (news?.saved?.failed.length ?? 0) > 0
           }
           syncNow={syncNow}
+          // Settings itself says which zone is shown.
+          zoneNotice={page !== 'settings'}
+          send={send}
+          title={title}
         />
         {page === 'settings' ? (
           // The student's own, whoever is signed in and whatever was read.
-          <Settings language={language} send={send} />
+          <Settings settings={settings} send={send} />
         ) : saved?.hidden ? (
           <OtherAccount
             t={t}
@@ -220,7 +236,7 @@ export function App({
                     saved={news.saved}
                     failedSince={saved.newsFailed?.since}
                     filter={newsFilter}
-                    timeZone={moodleZone ?? timeZone}
+                    timeZone={zones.shown}
                     updating={updating && online}
                     edLoading={edLoading}
                     syncNow={syncNow}
@@ -234,7 +250,7 @@ export function App({
         ) : lists ? (
           <Deadlines
             lists={lists}
-            timeZone={moodleZone ?? timeZone}
+            timeZone={zones.shown}
             unitId={chosen}
             send={send}
             title={title}

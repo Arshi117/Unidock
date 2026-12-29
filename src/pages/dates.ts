@@ -1,11 +1,5 @@
 import type { Language } from '../core/settings';
-import {
-  clocksDiffer,
-  clockTime,
-  daysFrom,
-  type PointInTime,
-  weeksFrom,
-} from '../core/time';
+import { clockTime, daysFrom, type PointInTime, weeksFrom } from '../core/time';
 import { fill, type Texts, texts } from './texts';
 
 /** Day before month, as students in Australia and Malaysia write. */
@@ -38,23 +32,24 @@ const FORM: Record<
 };
 
 /**
- * The zone to write times in: the one of the Moodle account, or the computer's
- * while that is not known. It is named beside each time when the computer shows
- * another time, or when Moodle's zone is not known (P-16).
+ * Chrome and Edge have no Chinese names for cities and leave them in English:
+ * these are the ones a student of Monash is likely to meet.
  */
-export function zoneShown(
-  moodle: string | undefined,
-  computer: string,
-  now: PointInTime,
-) {
-  return {
-    timeZone: moodle ?? computer,
-    named: moodle === undefined || clocksDiffer(moodle, computer, now),
-  };
-}
+const CITIES: Readonly<Record<string, string>> = {
+  Melbourne: '墨尔本',
+  Sydney: '悉尼',
+  Brisbane: '布里斯班',
+  Adelaide: '阿德莱德',
+  Perth: '珀斯',
+  Jakarta: '雅加达',
+};
 
 /** What people call the zone, such as "Melbourne time". */
-function zoneName(language: Language, timeZone: string, now: PointInTime) {
+export function zoneName(
+  language: Language,
+  timeZone: string,
+  now: PointInTime,
+) {
   // Only plain English names zones by their city; "en-AU" says "AEDT".
   const name = new Intl.DateTimeFormat(language, {
     timeZone,
@@ -62,7 +57,11 @@ function zoneName(language: Language, timeZone: string, now: PointInTime) {
   })
     .formatToParts(now)
     .find(({ type }) => type === 'timeZoneName')?.value;
-  return (name ?? timeZone).replace(/ Time$/, ' time');
+  return (name ?? timeZone)
+    .replace(/ Time$/, ' time')
+    .replace(/^([\w ]+)时间$/, (_, city) =>
+      Object.hasOwn(CITIES, city) ? `${CITIES[city]}时间` : `${city} 时间`,
+    );
 }
 
 /** Writes points in time in one zone. The only place that applies a zone. */

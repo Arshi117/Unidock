@@ -23,6 +23,7 @@ import { pointInTime } from '../core/time';
 import type { Group } from '../core/units';
 import { type Database, openDatabase } from '../store/database';
 import { readOverview } from '../store/moodle';
+import { changeSetting } from '../store/settings';
 import { markDone } from '../store/ticks';
 import { moveUnit } from '../store/units';
 import { sync as runSync } from './run';
@@ -318,6 +319,20 @@ test('a unit that suddenly has no work is doubted once, then believed', async ()
 
 test('the zone of the account is kept for the page', async () => {
   await sync(signedIn);
+  expect((await readOverview(database)).timeZone).toBe('Australia/Melbourne');
+});
+
+test('another place chosen changes no point in time that is saved (D-11)', async () => {
+  await sync(signedIn);
+  const before = await database.dates.toArray();
+  expect(before.length).toBeGreaterThan(0);
+  await database.dates.clear();
+  await database.sites.clear();
+  await changeSetting(database, { name: 'zone', value: 'Asia/Kuala_Lumpur' });
+  await sync(signedIn);
+  const saved = await database.dates.toArray();
+  const points = (dates: typeof saved) => dates.map(({ id, at }) => [id, at]);
+  expect(points(saved)).toEqual(points(before));
   expect((await readOverview(database)).timeZone).toBe('Australia/Melbourne');
 });
 

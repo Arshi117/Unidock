@@ -122,9 +122,12 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 
 ## .4 · The time zone
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-29.
+   - Checked with made-up data: all of 6 except its last sentence. The tests were also run against faults made on purpose, and failed for each.
+   - Checked in the built extension, in a separate Edge without any way to a real site and with a made-up zone of Moodle: the notice, "Keep", a place chosen in one tab and followed by another, the same choice after a restart, and "Use".
+   - Not checked: the owner's own switch there and back, Chrome, and a real sync with another place chosen.
 2. **Waits for**: .3.
-3. **Files**: `src/core/settings.ts`, `src/core/commands.ts`, `src/store/settings.ts`, `src/pages/` (`Settings`, `App`, `Banners`, `Deadlines`, `look`, `dates`, texts, styles), with tests, `tests/screens/`.
+3. **Files**: `src/core/settings.ts`, `src/entrypoints/app/main.tsx`, `src/pages/` (`Settings`, `App`, `Banners`, `Deadlines`, `look`, `dates`, texts, styles), with tests, also in `src/core/commands.test.ts`, `src/store/` and `src/sync/run.test.ts`; `tests/screens/`.
 4. **Change** (P-16 rules 1 to 4, A-18, S-09 Time zone):
    - The part Time zone: "Same as Moodle" (default) or a place, with an example of the difference and "This only changes how times are shown, not when work is due." The sentence on exams waits for exams.
    - Every time, "today", "this week" and the days of the announcements follow the choice.
@@ -190,5 +193,8 @@ The conclusion is written to `docs/architecture/prototype/` before .1 starts.
 - .3: the command that saves a setting is a general one, so .4 needs no change in `src/entrypoints/background.ts`.
 - .3 also touched `src/pages/dates.ts` and `src/pages/Announcements.tsx`, without a change in what they do: the type of the languages moved to `core`, and a style that both pages use got a general name.
 - .3: Settings can be used while another account hides everything else, and before the first read: the language belongs to the student, not to an account.
+- .4: "Keep" ends as soon as the computer or the choice is in another zone, so it is asked again on the next journey, not only on the first (plan decision 5).
+- .4: when Moodle, the computer and the choice are in three zones, an opened deadline shows all three clocks. The mock draws two at most.
+- .4: Chrome and Edge have no Chinese names for cities ("Melbourne时间"). Six cities have one in `src/pages/dates.ts`; others stay in English. Node has the names, so only a screen test sees this.
 - For .5, to ask the owner: "Undo" stands only in the done list of Deadlines. Should Today offer it after "Mark done"?
 - Not from this plan: `npm audit` names known faults in packages, `cheerio` among them, which is part of the extension. They concern slowness or a stop on pages built for that. Nothing was changed.

@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { beforeEach, expect, test } from 'vitest';
+import { DEFAULTS } from '../core/settings';
 import { pointInTime } from '../core/time';
 import { openDatabase } from './database';
 import { readOverview } from './moodle';
@@ -159,6 +160,6 @@ test('data from before Settings is kept whole, and starts in English', async () 
   const now = await openDatabase();
   for (const [table, record] of Object.entries(records))
     expect(await now.table(table).toArray()).toEqual([record]);
-  expect(await readSavedSettings(now)).toEqual({ language: 'en' });
+  expect(await readSavedSettings(now)).toEqual(DEFAULTS);
   now.close();
 });

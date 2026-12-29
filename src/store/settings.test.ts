@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { Settings } from '../core/settings';
+import { DEFAULTS, type Settings } from '../core/settings';
 import { pointInTime } from '../core/time';
 import { type Database, openDatabase } from './database';
 import { checkAccount } from './moodle';
@@ -15,13 +15,16 @@ beforeEach(async () => {
 afterEach(() => database.close());
 
 test('a choice is still there after the browser was closed', async () => {
-  expect(await readSavedSettings(database)).toEqual({ language: 'en' });
+  expect(await readSavedSettings(database)).toEqual(DEFAULTS);
   await changeSetting(database, { name: 'language', value: 'zh-CN' });
   database.close();
   database = await openDatabase();
-  expect(await readSavedSettings(database)).toEqual({ language: 'zh-CN' });
+  expect(await readSavedSettings(database)).toEqual({
+    ...DEFAULTS,
+    language: 'zh-CN',
+  });
   await changeSetting(database, { name: 'language', value: 'en' });
-  expect(await readSavedSettings(database)).toEqual({ language: 'en' });
+  expect(await readSavedSettings(database)).toEqual(DEFAULTS);
 });
 
 test('a page is told at once, and after every change', async () => {
@@ -33,9 +36,14 @@ test('a page is told at once, and after every change', async () => {
       throw error;
     },
   );
-  await expect.poll(() => shown).toEqual([{ language: 'en' }]);
+  await expect.poll(() => shown).toEqual([DEFAULTS]);
   await changeSetting(database, { name: 'language', value: 'zh-CN' });
-  await expect.poll(() => shown.at(-1)).toEqual({ language: 'zh-CN' });
+  await expect
+    .poll(() => shown.at(-1))
+    .toEqual({
+      ...DEFAULTS,
+      language: 'zh-CN',
+    });
   stop();
 });
 
@@ -48,5 +56,8 @@ test('another account hides what is saved, but not the student’s language', as
     lastTry: { at: pointInTime(1), outcome: 'done' },
   });
   expect(await checkAccount(database, 8)).toBe(false);
-  expect(await readSavedSettings(database)).toEqual({ language: 'zh-CN' });
+  expect(await readSavedSettings(database)).toEqual({
+    ...DEFAULTS,
+    language: 'zh-CN',
+  });
 });

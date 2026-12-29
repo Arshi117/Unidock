@@ -29,6 +29,7 @@
   --red: #a3243a;
   --edge: #646b7f;
   --accent: #4f3fb8;
+  --good: #1f6b45;
   --clay: #eceff4;
   --raised: rgb(255 255 255 / 90%);
   --spine: #c3c9d6;
@@ -57,6 +58,7 @@
   --red: #ff8a9a;
   --edge: #7d87a9;
   --accent: #b79cf5;
+  --good: #7fd6a6;
   --clay: #21263c;
   --raised: rgb(255 255 255 / 7%);
   --spine: #3a4163;
@@ -642,6 +644,57 @@ h1.date {
   min-height: 46px;
   padding: 6px 10px;
   font-weight: 600;
+}
+
+/* A choice with a word on what it means, as large as its row. */
+.option {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 7px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.option:hover {
+  background: var(--raised);
+}
+.option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+}
+.option b {
+  font-weight: 600;
+}
+.option em {
+  margin-left: 10px;
+  color: var(--good);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+.option small {
+  display: block;
+  color: var(--mute);
+}
+.settings select {
+  max-width: calc(100% - 50px);
+  margin: 4px 0 10px 40px;
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--clay);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.settings p {
+  max-width: 62ch;
+  padding: 2px 10px 8px;
+  line-height: 1.55;
 }
 
 /* Announcements */
