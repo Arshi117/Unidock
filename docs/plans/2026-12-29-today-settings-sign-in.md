@@ -13,7 +13,6 @@
 
 | What | Who decides | What waits for it |
 |---|---|---|
-| What replaces rule 2 of P-10 and the Moodle part of D-09, now that .1 is dropped | the owner | the end of this plan. Nothing in .2 |
 | May one read mark be tried on the owner's account (D-10)? Open since plan 2 | the owner | "Mark read" and "Mark all read" on Today. Nothing in this plan |
 
 **Decided by the owner on 2026-12-29**
@@ -47,7 +46,7 @@ It comes before .1, needs no code, and is done by the owner by hand. No agent lo
 | Moodle appears by itself at least once | .1 is built as D-09 says. Still open is only whether an *inactive* tab does the same; .1 shows it |
 | Monash asks every time | .1 is dropped and keeps its number. The banner stays, as D-09 foresees. The owner decides on a new decision that replaces rule 2 of P-10 and the Moodle part of D-09. .2 to .5 stay as they are |
 
-The second row holds: .1 is dropped.
+The second row holds: .1 is dropped. The owner replaced the rule on 2026-12-30: P-28 and D-21. They need no code: coming back to Unidock already starts a sync when the last one found Moodle signed out.
 
 ## The five tasks
 

@@ -225,6 +225,8 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 
 ### D-09 · Staying signed in without touching the sign-in page (P-10, N-02, PN-11, G-02, H-05)
 
+> Replaced in part by D-21 (UD-18, 2026-12-30): "Renewing Moodle" is not built
+
 - Context: B4. Moodle ends a session after 4 idle hours; Ed's token lasts up to 14 days (E4). How long Monash's own sign-in lasts is not known.
 - Guarantee: Unidock cannot see the Monash password or code, because it has no access to the page where they are typed.
 - Options: (a) no access to the sign-in page; renewing through an inactive tab; (b) access to the sign-in page, to follow it in the background; (c) no renewing.
@@ -422,6 +424,17 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Revisit when: P-23 is built, which reads the same page for more.
 - Consequences: about 43 instead of 39 requests to Moodle per sync with four units (counted in the code, without the texts of new announcements).
 - Owner: accepted 2026-12-29 ("同意，记进文档吧").
+
+### D-21 · No renewing of Moodle (P-28, H-05)
+
+- Replaces in part D-09: "Renewing Moodle". The limits written there (at most once in 4 hours, only with a normal window open, never in front, closed after 20 seconds, no new try after a failure) stay for Ed's tab. The rest of D-09 stands.
+- Guarantee: Unidock opens no tab to sign in to Moodle by itself.
+- Decision: a sync that finds Moodle signed out saves that and stops. The next one starts when the student comes back to Unidock's page, presses "Try again", or at the next regular time.
+- Why: Monash asked for a sign-in in E11, so a tab would only appear and close again. D-09 foresaw this case.
+- Rejected: building it all the same, for the case that Monash lets it through some day (code that nobody could check).
+- Revisit when: P-28 is.
+- Consequences: no code for it. The question to Monash about clause 2.6.13 no longer has to name renewing Moodle in an unattended browser, only the regular reads.
+- Owner: accepted 2026-12-30 ("批准 P-28 和 D-21，写进文档吧").
 
 ## Blueprint
 

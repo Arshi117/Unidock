@@ -483,6 +483,25 @@ describe.concurrent('what a state says', () => {
       );
   });
 
+  test('coming back from signing in updates without a press (P-28)', async ({
+    open,
+  }) => {
+    const page = await open('signedOut');
+    const turn = (hidden: boolean) =>
+      page.evaluate((away) => {
+        Object.defineProperty(document, 'hidden', {
+          configurable: true,
+          value: away,
+        });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+    expect(await page.evaluate('window.sent')).toEqual(['opened']);
+    await turn(true);
+    expect(await page.evaluate('window.sent')).toEqual(['opened']);
+    await turn(false);
+    expect(await page.evaluate('window.sent')).toEqual(['opened', 'opened']);
+  });
+
   test('signed out of both: one line for each', async ({ open }) => {
     const page = await open('bothSignedOut');
     const lines = await page.locator('.banner > span').allInnerTexts();
