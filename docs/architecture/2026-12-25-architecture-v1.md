@@ -191,6 +191,8 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 
 ### D-08 · Sync: small saved jobs, then a check (P-04, P-21, G-03, G-05, G-11, S-02)
 
+> Replaced in part by D-20 (UD-17, 2026-12-29): the grade page is read with the unit's lists, not after the announcements
+
 - Context: B1. By Chrome's documentation the browser stops a background program 30 seconds after the last event or extension call, any single task after 5 minutes, and one whose request gets no answer for 30 seconds. Requests and saving do not keep it alive: in E10 a run of only these was stopped in Chrome and in Edge, while one with an extension call at each step ran to its end in both. Ed refused about 250 quick requests (E7).
 - Guarantee: a sync that is interrupted goes on where it stopped, and every item ends with exactly one of P-21's six results.
 - Options: (a) a list of small jobs in the store; (b) one long run kept alive by tricks; (c) syncing only while a Unidock page is open.
@@ -409,6 +411,17 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Revisit when: Moodle's pictures turn into links again, because Moodle uses another store.
 - Consequences: one more address in the installing steps (D-06). `permissions.json` lists every address for pictures, and the permissions check compares it with the built extension.
 - Owner: accepted 2026-12-28 ("修好图片").
+
+### D-20 · The grade page is read together with a unit's lists (P-26, H-03)
+
+- Replaces one word of D-08, Order: "grades" no longer come after the announcements. Adds to D-11: the grade page is one more source for "done", never for a date.
+- Guarantee: whether work is overdue or done is worked out from one read of the unit, not from two of different age.
+- Decision: the job that reads a unit's contents and lists also reads its grade page, as the last step. The reader finds the columns by their headings, takes the activity from the link in the row, and passes on only which activities have a number above 0. If the page is refused or changed, the unit still counts as read, and what was known of its marks before stays.
+- Why: some units have no grade page (E7), and that must not show as an error in every sync.
+- Rejected: Moodle's own list of SCORM packages (that kind only); asking only when something is overdue (saves a few requests until P-23, which needs every unit).
+- Revisit when: P-23 is built, which reads the same page for more.
+- Consequences: about 43 instead of 39 requests to Moodle per sync with four units (counted in the code, without the texts of new announcements).
+- Owner: accepted 2026-12-29 ("同意，记进文档吧").
 
 ## Blueprint
 

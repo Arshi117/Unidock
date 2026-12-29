@@ -86,7 +86,7 @@ export function saveRead(
   database: Database,
   { accountId, timeZone, read, ...found }: CompleteRead,
 ): Promise<SyncOutcome> {
-  const { sites, jobs, moves, courses } = database;
+  const { sites, jobs, moves, courses, ticks } = database;
   return database.transaction(
     'rw',
     [
@@ -97,6 +97,7 @@ export function saveRead(
       jobs,
       moves,
       courses,
+      ticks,
     ],
     async (): Promise<SyncOutcome> => {
       const state = await siteState(database);
@@ -192,7 +193,9 @@ function doubtEmptyUnits(
 
 /**
  * A read says nothing about earlier dates, so what was noted of them is kept.
- * Where a unit was not read in full, what was handed in before stays so.
+ * Where a unit was not read in full, what was handed in before stays so, and
+ * where its grade page was not read, what had a mark. The same holds for whether
+ * Moodle keeps a completion.
  */
 function keepWhatIsKnown(
   units: readonly SavedUnit[],
@@ -202,14 +205,21 @@ function keepWhatIsKnown(
   const partly = new Set(
     units.filter((unit) => unit.lists?.complete === false).map(({ id }) => id),
   );
+  const marksUnread = new Set(
+    units.filter((unit) => unit.lists?.marksUnread).map(({ id }) => id),
+  );
   const before = new Map(saved.map((item) => [item.id, item]));
   return items.map((item) => {
-    const { changed, progress } = before.get(item.id) ?? {};
+    const { changed, progress, marked, tracked } = before.get(item.id) ?? {};
     return {
       ...item,
       ...(changed ? { changed } : {}),
       ...(!item.progress && progress && partly.has(item.unitId)
         ? { progress }
+        : {}),
+      ...(marked && marksUnread.has(item.unitId) ? { marked } : {}),
+      ...(item.tracked === undefined && tracked !== undefined
+        ? { tracked }
         : {}),
     };
   });
@@ -431,12 +441,13 @@ async function allSaved(
   },
 ): Promise<Saved | undefined> {
   if (!lastRead) return undefined;
-  const [records, moves] = await Promise.all([
+  const [records, moves, ticks] = await Promise.all([
     allRecords(database),
     readMoves(database),
+    database.ticks.toArray(),
   ]);
   return thisSemester(
-    { ...records, last: lastRead, timeZone: timeZone ?? 'UTC' },
+    { ...records, ticks, last: lastRead, timeZone: timeZone ?? 'UTC' },
     moves,
   );
 }
@@ -528,6 +539,7 @@ export function watchOverview(
         database.moves,
         database.courses,
         database.feeds,
+        database.ticks,
       ],
       () => readOverview(database),
     ),

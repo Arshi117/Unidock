@@ -22,6 +22,7 @@ import { readAnnouncements } from '../store/announcements';
 import { openDatabase } from '../store/database';
 import { moveAnyUnit, readEdSyncState } from '../store/ed';
 import { dropRun, readOverview, readSyncState } from '../store/moodle';
+import { markDone } from '../store/ticks';
 import { type EdSignInKeeper, sync, syncEd } from '../sync/run';
 import { ED_ORIGIN } from '../university/monash';
 
@@ -185,7 +186,10 @@ export default defineBackground(() => {
   const obey = async (command: Command) => {
     if (command.type === 'syncNow') await all(syncNow(), syncEdNow());
     else if (command.type === 'opened') await syncBothIfDue();
-    else {
+    else if (command.type === 'markDone') {
+      await markDone(await database, command.item, command.done, now());
+      await showBadge();
+    } else {
       const { unit, to } = command;
       await moveAnyUnit(await database, unit, to, now());
       await showBadge();

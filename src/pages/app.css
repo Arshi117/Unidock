@@ -1227,6 +1227,17 @@ details[open]::details-content {
   display: block;
   max-width: 80ch;
 }
+.fold .ticked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+/* Above the link that fills the row. */
+.ticked .button {
+  position: relative;
+  z-index: 1;
+}
 
 /* Before the first read */
 .bars i {

@@ -14,6 +14,7 @@ import {
   callFailure,
   essay,
   essayWork,
+  gradesPage,
   listPage,
   type MadeUpActivity,
   type MadeUpMoodle,
@@ -341,13 +342,15 @@ describe('the assignments and quizzes of a unit', () => {
     });
     const result = await createMoodle(gate).unitWork(who, 101);
     if (!result.ok) return { reason: result.reason, requests };
-    const { complete, items, dates, done } = result.value;
+    const { complete, items, dates, done, marked, tracked } = result.value;
     return {
       complete,
       says: items.map((item) => [item.name, item.list, item.progress]),
       dates: dates.map((date) => new Date(date.at).toISOString()),
       items,
       done,
+      marked,
+      tracked,
       requests,
     };
   };
@@ -427,8 +430,8 @@ describe('the assignments and quizzes of a unit', () => {
       { ...essayWork, cmid: 6, module: 'forum', completion: 0 },
     ]);
     expect(found.done).toEqual(new Set(['moodle:5']));
-    // Nothing that has a list, so none is asked for.
-    expect(found.requests).toHaveLength(1);
+    // Nothing that has a list, so only the contents and the marks are asked for.
+    expect(found.requests).toHaveLength(2);
   });
 
   test('a date written in another way is unreadable, never “none”', async () => {
@@ -534,6 +537,69 @@ describe('the assignments and quizzes of a unit', () => {
       return calls > 1 ? callFailure('servicerequireslogin') : undefined;
     });
     expect(out.reason).toBe('signedOut');
+  });
+
+  test('which work has a mark is known for every kind, and no mark is kept', async () => {
+    const knots = { ...essayWork, cmid: 5, module: 'scorm', name: 'Knots' };
+    const found = await ask([
+      { ...essayWork, mark: '63.41' },
+      { ...quizWork, mark: '0.00' },
+      { ...knots, mark: '87.65' },
+      { ...knots, cmid: 6 },
+    ]);
+    expect(found.marked).toEqual(new Set(['moodle:1011', 'moodle:5']));
+    expect(JSON.stringify([found.items, ...(found.marked ?? [])])).not.toMatch(
+      /63|87/,
+    );
+  });
+
+  test('whether Moodle keeps a completion is known for every kind', async () => {
+    const group = { unitId: 101, module: 'choicegroup', name: 'Group' };
+    const found = await ask([
+      { ...group, cmid: 5 },
+      { ...group, cmid: 6, completion: 0 },
+      { ...group, cmid: 7, completion: 1 },
+    ]);
+    expect(found.tracked).toEqual(
+      new Map([
+        ['moodle:5', false],
+        ['moodle:6', true],
+        ['moodle:7', true],
+      ]),
+    );
+    const without = await ask([{ ...group, cmid: 5 }], (request) =>
+      'call' in request ? callAnswer('{"cm":[{}]}') : undefined,
+    );
+    expect(without.tracked).toBeUndefined();
+  });
+
+  test.each<[string, Answer]>([
+    ['closed to the student', { kind: 'redirect' }],
+    ['missing', { kind: 'text', status: 404, text: '' }],
+    ['altered', page('<html></html>')],
+    ['broken', { kind: 'text', status: 500, text: '' }],
+    ['silent', { kind: 'none' }],
+  ])(
+    'a grade page that is %s leaves the marks unknown and the unit read',
+    async (_, answer) => {
+      const found = await ask([essayWork], listed('grades', answer));
+      expect(found.complete).toBe(true);
+      expect(found.says).toEqual([['Essay', 'dated', undefined]]);
+      expect(found.marked).toBeUndefined();
+    },
+  );
+
+  test('a grade page of another account gives no marks', async () => {
+    const other = gradesPage([{ ...essayWork, mark: '9.00' }], { userId: 8 });
+    const found = await ask([essayWork], listed('grades', page(other)));
+    expect(found.marked).toBeUndefined();
+  });
+
+  test('too many requests on the grade page stop the sync', async () => {
+    const many: Answer = { kind: 'text', status: 429, text: '' };
+    expect((await ask([essayWork], listed('grades', many))).reason).toBe(
+      'tooMany',
+    );
   });
 
   test('a page for another account is not mixed in', async () => {

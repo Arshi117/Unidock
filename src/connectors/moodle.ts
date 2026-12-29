@@ -12,6 +12,7 @@ import {
   readForumPage,
   readPost,
 } from './moodle-announcements';
+import { readMarks } from './moodle-grades';
 import { type Line, type ListKind, pageNumber, readList } from './moodle-lists';
 
 /**
@@ -146,9 +147,24 @@ export function createMoodle(gate: Gate): Moodle {
         else if (stopsAll(lines.reason)) return lines;
         else complete = false;
       }
-      return read(
-        joinWork(unitId, inUnit.ok ? inUnit.value : undefined, lists, complete),
-      );
+      // Some units have no grade page. Without it the unit is read all the
+      // same, and what was known of its marks stays (P-26, D-20).
+      const page = await pageText(session, unitId, { list: 'grades', unitId });
+      const marks = page.ok ? readMarks(page.value) : page;
+      if (
+        !marks.ok &&
+        (marks.reason === 'signedOut' || marks.reason === 'tooMany')
+      )
+        return marks;
+      return read({
+        ...joinWork(
+          unitId,
+          inUnit.ok ? inUnit.value : undefined,
+          lists,
+          complete,
+        ),
+        ...(marks.ok ? { marked: new Set([...marks.value].map(itemId)) } : {}),
+      });
     },
     async announcementForum(session, unitId) {
       const inUnit = await contents(session, unitId);
@@ -416,6 +432,13 @@ function joinWork(
     done: new Set(
       contents?.filter((entry) => entry.done).map(({ cmid }) => itemId(cmid)),
     ),
+    ...(contents
+      ? {
+          tracked: new Map(
+            contents.map(({ cmid, isTracked }) => [itemId(cmid), isTracked]),
+          ),
+        }
+      : {}),
   };
 }
 

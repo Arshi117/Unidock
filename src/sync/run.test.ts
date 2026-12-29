@@ -10,17 +10,20 @@ import {
   essay,
   essayWork,
   type MadeUpActivity,
+  type MadeUpEvent,
   type MadeUpMoodle,
   madeUpGate,
   outage,
   quiz,
   quizWork,
 } from '../connectors/moodle.fixture';
+import { inBoxes } from '../core/boxes';
 import { dueSoon } from '../core/schedule';
 import { pointInTime } from '../core/time';
 import type { Group } from '../core/units';
 import { type Database, openDatabase } from '../store/database';
 import { readOverview } from '../store/moodle';
+import { markDone } from '../store/ticks';
 import { moveUnit } from '../store/units';
 import { sync as runSync } from './run';
 
@@ -85,13 +88,16 @@ test('a sync reads account, units, twelve months and the lists that have somethi
     'core_course_get_enrolled_courses_by_timeline_classification',
     ...Array(12).fill('core_calendar_get_calendar_monthly_view'),
   ]);
-  // Three units, two of them with one kind of work, then the two with a unit
-  // code for their announcements. Which of two requests at the same time comes
-  // first does not matter.
+  // Three units with their marks, two of them with one kind of work, then the
+  // two with a unit code for their announcements. Which of two requests at the
+  // same time comes first does not matter.
   expect(asked.slice(14).sort()).toEqual([
     'assign 101',
     ...Array(5).fill('core_courseformat_get_state'),
     'dashboard',
+    'grades 101',
+    'grades 102',
+    'grades 103',
     'quiz 102',
   ]);
   const months = requests.flatMap((r) =>
@@ -440,7 +446,7 @@ describe('a sync that is interrupted', () => {
     const slow = () =>
       runSync({
         moodle: createMoodle((request) => {
-          clock += 25_000;
+          clock += 20_000;
           return gate(request);
         }),
         database,
@@ -561,6 +567,163 @@ test('the key of the session is never saved', async () => {
   });
   expect(saved).toContain('unit:101');
   expect(saved).not.toContain('madeUpKey1');
+});
+
+describe('work with a mark', () => {
+  const knots: MadeUpEvent = {
+    ...essay,
+    id: 4,
+    activityname: 'Knots',
+    modulename: 'scorm',
+    url: 'https://learning.monash.edu/mod/scorm/view.php?id=1031',
+    eventtype: 'close',
+  };
+  const knotsWork = (mark?: string): MadeUpActivity => ({
+    unitId: 101,
+    cmid: 1031,
+    module: 'scorm',
+    name: 'Knots',
+    ...(mark ? { mark } : {}),
+  });
+  const withMark = (mark?: string): MadeUpMoodle => ({
+    ...signedIn,
+    events: [knots],
+    activities: [knotsWork(mark)],
+  });
+  const DUE = Number(knots.timestart) * 1000;
+  const MINUTE = 60_000;
+  /** Where the package stands at a time, by what is saved. */
+  const box = async (at: number) => {
+    const { lists } = await readOverview(database);
+    if (!lists) return undefined;
+    const { next, overdue, done } = inBoxes(lists, pointInTime(at), 'UTC');
+    return next
+      ? 'next'
+      : overdue.length > 0
+        ? 'overdue'
+        : done.length > 0
+          ? done[0]?.progress
+          : 'nowhere';
+  };
+
+  test('is done a minute after its deadline, not a minute before', async () => {
+    await sync(withMark('87.65'));
+    expect(await box(DUE - MINUTE)).toBe('next');
+    expect(await box(DUE + MINUTE)).toBe('marked');
+    // Only that there is a mark is kept, not the mark.
+    let saved = '';
+    for (const table of database.tables)
+      saved += JSON.stringify(await table.toArray());
+    expect(saved).toContain('"marked":true');
+    expect(saved).not.toContain('87.65');
+  });
+
+  test('stays overdue with 0, a letter or no mark', async () => {
+    for (const mark of ['0.00', 'N', undefined]) {
+      await sync(withMark(mark));
+      expect(await box(DUE + MINUTE)).toBe('overdue');
+    }
+  });
+
+  test('stays done when the grade page cannot be read, and nothing is reported', async () => {
+    await sync(withMark('87.65'));
+    const noPage: MadeUpMoodle = {
+      ...withMark('87.65'),
+      instead: (request) =>
+        'list' in request && request.list === 'grades' ? FAULT : undefined,
+    };
+    for (let n = 0; n < 2; n += 1) {
+      expect((await sync(noPage)).outcome).toBe('done');
+      expect(await box(DUE + MINUTE)).toBe('marked');
+      expect((await readOverview(database)).unread).toEqual([]);
+    }
+  });
+
+  test('is overdue again when the teacher takes the mark back', async () => {
+    await sync(withMark('87.65'));
+    await sync(withMark());
+    expect(await box(DUE + MINUTE)).toBe('overdue');
+  });
+});
+
+describe('a group selection, which Moodle does not track', () => {
+  const event: MadeUpEvent = {
+    ...essay,
+    id: 5,
+    activityname: 'Group',
+    modulename: 'choicegroup',
+    url: 'https://learning.monash.edu/mod/choicegroup/view.php?id=1041',
+    eventtype: 'close',
+  };
+  const work: MadeUpActivity = {
+    unitId: 101,
+    cmid: 1041,
+    module: 'choicegroup',
+    name: 'Group',
+  };
+  const usual: MadeUpMoodle = {
+    ...signedIn,
+    events: [event],
+    activities: [work],
+  };
+  const press = (done: boolean) =>
+    markDone(database, 'moodle:1041', done, pointInTime(clock));
+
+  test('marked done it stays so after the next sync, until that is undone', async () => {
+    await sync(usual);
+    expect(await shown()).toEqual({ dated: ['ABC1234 Group'] });
+    await press(true);
+    expect(await shown()).toEqual({ done: ['ABC1234 Group'] });
+    clock += 60_000;
+    const { outcome } = await sync(usual);
+    expect(outcome).toBe('done');
+    expect(await shown()).toEqual({ done: ['ABC1234 Group'] });
+    await press(false);
+    expect(await shown()).toEqual({ dated: ['ABC1234 Group'] });
+  });
+
+  test('stays so when the unit’s contents cannot be read', async () => {
+    await sync(usual);
+    await press(true);
+    clock += 60_000;
+    const { outcome } = await sync({
+      ...usual,
+      instead: (request) =>
+        'call' in request &&
+        request.call === 'core_courseformat_get_state' &&
+        request.args.courseid === 101
+          ? { kind: 'text', status: 200, text: '[{}]' }
+          : undefined,
+    });
+    expect(outcome).toBe('done');
+    expect(await shown()).toEqual({ done: ['ABC1234 Group'] });
+  });
+
+  test('when Moodle begins to track it, Moodle’s word counts', async () => {
+    await sync(usual);
+    await press(true);
+    clock += 60_000;
+    await sync({ ...usual, activities: [{ ...work, completion: 0 }] });
+    expect(await shown()).toEqual({ dated: ['ABC1234 Group'] });
+  });
+});
+
+test('a quiz that Moodle does not track stays done after the next sync, until its deadline is moved', async () => {
+  const { completion: _none, ...untracked } = quizWork;
+  const past = 'Friday, 2 October 2026, 11:55 PM';
+  const withQuiz = (written: string): MadeUpMoodle => ({
+    ...signedIn,
+    events: [outage],
+    activities: [{ ...untracked, written }],
+  });
+  clock = Date.parse('2026-10-05T00:00:00Z');
+  await sync(withQuiz(past));
+  await markDone(database, 'moodle:1021', true, pointInTime(clock));
+  clock += 60_000;
+  expect((await sync(withQuiz(past))).outcome).toBe('done');
+  expect(await shown()).toEqual({ done: ['XYZ2001/XYZ5001 Quiz 1'] });
+  await sync(withQuiz('Friday, 9 October 2026, 11:55 PM'));
+  expect(await shown()).toEqual({ dated: ['XYZ2001/XYZ5001 Quiz 1'] });
 });
 
 describe('a deadline that is moved', () => {

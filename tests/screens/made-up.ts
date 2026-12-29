@@ -9,6 +9,7 @@ import {
   type SavedDate,
   type SavedItem,
   type SavedUnit,
+  type Tick,
   unreadUnits,
 } from '../../src/core/deadlines';
 import type { SyncOutcome } from '../../src/core/reading';
@@ -61,6 +62,8 @@ type Made = Readonly<{
   progress?: Progress;
   more?: Partial<SavedItem>;
   kind?: FoundDate['kind'];
+  /** Moodle does not list it any more. */
+  lost?: true;
 }>;
 const assignment = (
   unitId: number,
@@ -77,6 +80,10 @@ const assignment = (
 const quiz = (...made: Parameters<typeof assignment>): Made => ({
   ...assignment(...made),
   module: 'quiz',
+});
+const activity = (...made: Parameters<typeof assignment>): Made => ({
+  ...assignment(...made),
+  module: 'scorm',
 });
 
 const DONE = [
@@ -140,6 +147,11 @@ const FULL = [
   }),
 ];
 
+const GROUP = activity(1, 'Choose a field group', '2026-10-12T17:00', {
+  module: 'choicegroup',
+  more: { tracked: false },
+});
+
 const ED_READ: EdOverview = {
   lastTry: { at: READ, outcome: 'done' },
   lastRead: READ,
@@ -157,6 +169,7 @@ type Change = Readonly<{
   moves?: readonly Move[];
   courses?: readonly EdCourse[];
   ed?: EdOverview;
+  ticks?: readonly Tick[];
 }>;
 
 function overview({
@@ -167,10 +180,12 @@ function overview({
   moves = [],
   courses = [],
   ed = ED_READ,
+  ticks = [],
 }: Change = {}): Overview {
   const items: SavedItem[] = [];
   const dates: SavedDate[] = [];
-  made.forEach(({ unitId, name, module, due, other, kind, ...rest }, n) => {
+  made.forEach((one, n) => {
+    const { unitId, name, module, due, other, kind, lost, ...rest } = one;
     const id = `moodle:${n + 1}`;
     const listed = module === 'assign' || module === 'quiz';
     items.push({
@@ -191,7 +206,7 @@ function overview({
         source,
         kind: kind ?? 'due',
         at: at(when),
-        seenAt: readAt,
+        seenAt: lost ? YESTERDAY : readAt,
       });
     if (due && rest.more?.list !== 'unreadable')
       date(listed ? 'list' : 'calendar', due);
@@ -217,6 +232,7 @@ function overview({
     dates,
     last: lastRead,
     timeZone,
+    ticks,
   };
   const saved = thisSemester(everything, sorted);
   return {
@@ -301,6 +317,30 @@ export const UNIT_SCREENS = {
 /** Every state of S-04 that this version can be in. */
 export const SCREENS = {
   usual: () => overview(),
+  /**
+   * Past work that Moodle does not tick. Two of the packages have a mark; the
+   * group selection and the lost survey can be marked done by the student.
+   */
+  untracked: (_: readonly Move[] = [], ticks: readonly Tick[] = []) =>
+    overview({
+      ticks,
+      made: [
+        GROUP,
+        activity(4, 'Field trip survey', '2026-10-09T17:00', {
+          module: 'survey',
+          more: { tracked: true },
+          lost: true,
+        }),
+        ...USUAL,
+        activity(3, 'Tides package', '2026-10-12T23:55', {
+          more: { marked: true },
+        }),
+        activity(3, 'Rivers package', '2026-10-11T23:55'),
+        activity(3, 'Lakes package', '2026-10-20T23:55', {
+          more: { marked: true },
+        }),
+      ],
+    }),
   full: () => overview({ made: FULL }),
   empty: () => overview({ made: [] }),
   handedIn: () =>
@@ -372,7 +412,27 @@ export const SCREENS = {
       ed: { lastTry: { at: READ, outcome: 'otherAccount' } },
     }),
   completedUnit: () => overview({ moves: inCompleted(1, 2) }),
-  fault: () => overview(),
+  /** Moodle tracks neither quiz, and only the first one is overdue. */
+  untrackedQuiz: (_: readonly Move[] = [], ticks: readonly Tick[] = []) =>
+    overview({
+      ticks,
+      made: [
+        quiz(3, 'Reflection quiz', '2026-10-08T23:55', {
+          more: { tracked: false },
+        }),
+        quiz(3, 'Reflection quiz to come', '2026-10-30T23:55', {
+          more: { tracked: false },
+        }),
+        ...USUAL,
+      ],
+    }),
+  /** The first one was marked done by the student. */
+  ticked: () =>
+    overview({
+      made: [GROUP, ...USUAL],
+      ticks: [{ id: 'moodle:1', at: NOW }],
+    }),
+  fault: () => overview({ made: [...USUAL, GROUP] }),
   storeFailed: () => undefined,
 } satisfies Record<string, () => Overview | undefined>;
 

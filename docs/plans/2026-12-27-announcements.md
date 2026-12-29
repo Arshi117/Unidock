@@ -216,6 +216,7 @@ Not here: opening a unit, and "Sync now" for a completed one. Both belong to the
 
 Put off by the owner on 2026-12-27, together with the wider question of how to make what Unidock reads more accurate. Nothing of it is built, and no task waits for it.
 
+- Settled on 2026-12-29 as P-26 and D-20; to be built by [plan 3](2026-12-29-marks-and-done.md) (UD-17).
 - **Graded work can stand under Overdue.** Seen by the owner: SCORM packages with a mark on Moodle's grade page are listed as overdue. Assignments and quizzes have lists with a state or a mark; for every other kind Unidock knows only Moodle's own tick (P-15), and Moodle gave none. Whether the teacher keeps no completion there, or a condition is not met, was not looked at.
   - Proposed: read each unit's grade page and count a mark above 0 as done, without keeping the mark. 0 and "-" stay open, because missing work can be given 0 automatically.
   - Not solved by it: activities without a mark, such as a group selection or a forum.

@@ -28,6 +28,16 @@ export type UnitWork = Readonly<{
   dates: FoundDate[];
   /** The IDs of all items, of any kind, that Moodle counts as done. */
   done: ReadonlySet<string>;
+  /**
+   * The IDs of all items, of any kind, with a mark above 0. Missing when the
+   * grade page could not be read.
+   */
+  marked?: ReadonlySet<string>;
+  /**
+   * Whether Moodle keeps a completion, by the ID of the item, of any kind.
+   * Missing when the unit's contents could not be read.
+   */
+  tracked?: ReadonlyMap<string, boolean>;
 }>;
 
 type Tried = Readonly<{
@@ -236,6 +246,12 @@ export function gather(
   const itemById = new Map<string, Item>();
   const dateById = new Map<string, FoundDate>();
   const done = new Set(units.flatMap((job) => [...(job.found?.done ?? [])]));
+  const marked = new Set(
+    units.flatMap((job) => [...(job.found?.marked ?? [])]),
+  );
+  const tracked = new Map(
+    units.flatMap((job) => [...(job.found?.tracked ?? [])]),
+  );
   for (const { found } of months) {
     for (const unit of found?.units ?? []) unitById.set(unit.id, unit);
     for (const item of found?.items ?? [])
@@ -247,13 +263,27 @@ export function gather(
   }
   for (const { unit, found } of units) {
     const complete = found?.complete ?? false;
-    unitById.set(unit.id, { ...unit, lists: { at, complete } });
+    unitById.set(unit.id, {
+      ...unit,
+      lists: {
+        at,
+        complete,
+        ...(found?.marked ? {} : { marksUnread: true }),
+      },
+    });
     for (const item of found?.items ?? []) itemById.set(item.id, item);
     for (const date of found?.dates ?? []) dateById.set(date.id, date);
   }
   return {
     units: [...unitById.values()],
-    items: [...itemById.values()],
+    items: [...itemById.values()].map((item) => {
+      const isTracked = tracked.get(item.id);
+      return {
+        ...item,
+        ...(marked.has(item.id) ? { marked: true } : {}),
+        ...(isTracked === undefined ? {} : { tracked: isTracked }),
+      };
+    }),
     dates: [...dateById.values()],
     read: { at, ...covered(months.map((job) => job.month)) },
   };

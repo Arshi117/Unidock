@@ -1,4 +1,4 @@
-import type { DeadlineLists, Row } from './deadlines';
+import { asOf, type DeadlineLists, type Row } from './deadlines';
 import { type PointInTime, pointInTime, weeksFrom } from './time';
 
 /** The Deadlines page: each deadline stands in one box only (S-04). */
@@ -23,12 +23,13 @@ export const isHandedIn = (row: Row) => row.progress === 'submitted';
 const first = (row: Row) => row.dates[0] ?? pointInTime(0);
 
 export function inBoxes(
-  lists: DeadlineLists,
+  read: DeadlineLists,
   now: PointInTime,
   zone: string,
   /** Only this unit's. */
   unitId?: number,
 ): Boxes {
+  const lists = asOf(read, now);
   const mine = (rows: readonly Row[]) =>
     unitId === undefined ? rows : rows.filter((row) => row.unitId === unitId);
   const stillShown = (row: Row) =>
@@ -63,7 +64,11 @@ export type UnitChoice = Readonly<{
 }>;
 
 /** The units that have anything on the page, units first, then other pages. */
-export function unitChoices(lists: DeadlineLists): UnitChoice[] {
+export function unitChoices(
+  read: DeadlineLists,
+  now: PointInTime,
+): UnitChoice[] {
+  const lists = asOf(read, now);
   const open = [...lists.check, ...lists.dated, ...lists.noDate];
   // One that is only suggested stands in no other list.
   const all = [...open, ...lists.done, ...lists.suggested];

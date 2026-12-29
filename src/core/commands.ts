@@ -34,12 +34,23 @@ export type Command =
       readonly type: 'moveUnit';
       readonly unit: UnitKey;
       readonly to: Group;
+    }
+  /**
+   * The student pressed "Mark done", or "Undo" after it (P-26). It is kept in
+   * Unidock only.
+   */
+  | {
+      readonly type: 'markDone';
+      readonly item: string;
+      readonly done: boolean;
     };
 
 const isUnitKey = (value: unknown): value is UnitKey =>
   typeof value === 'string' && /^(moodle|ed):[1-9]\d*$/.test(value);
 const isGroup = (value: unknown): value is Group =>
   value === 'semester' || value === 'completed';
+const isItem = (value: unknown): value is string =>
+  typeof value === 'string' && /^moodle:[1-9]\d*$/.test(value);
 
 /** A message from a page, or undefined when it is not one of the commands. */
 export function readCommand(message: unknown): Command | undefined {
@@ -47,6 +58,13 @@ export function readCommand(message: unknown): Command | undefined {
   if (!('type' in message)) return undefined;
   if (message.type === 'syncNow' || message.type === 'opened')
     return { type: message.type };
+  if (message.type === 'markDone') {
+    if (!('item' in message) || !('done' in message)) return undefined;
+    const { item, done } = message;
+    return isItem(item) && typeof done === 'boolean'
+      ? { type: 'markDone', item, done }
+      : undefined;
+  }
   if (message.type !== 'moveUnit') return undefined;
   if (!('unit' in message) || !('to' in message)) return undefined;
   const { unit, to } = message;
