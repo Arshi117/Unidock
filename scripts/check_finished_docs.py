@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that a finished document is never edited, only superseded.
+"""Check that the words of a finished document are never changed or removed.
 
 Usage:
     python3 scripts/check_finished_docs.py
@@ -10,9 +10,13 @@ when it has no frontmatter (written before the frontmatter rule, or research).
 
 For each covered file that differs from `main`, it takes the first finished
 version, on `main` or in this branch's commits, and compares it with the file
-now. Only marking the document superseded may differ:
-- `status:` (to another finished status) and `superseded_by:` in frontmatter;
-- a line that starts with `> Superseded by [` in a document without it.
+now. Only this may differ:
+- marking the document superseded: `status:` (to another finished status) and
+  `superseded_by:` in frontmatter, or a line that starts with
+  `> Superseded by [` in a document without it;
+- in GROWING folders, new lines below the frontmatter, when they hold a
+  decision ID that the document did not have (`D-19`): a small change is a new
+  decision that names the one it replaces.
 Blank lines are ignored. A finished document may not be deleted or moved
 either. The rule: docs/agents/document-governance.md, Finished documents.
 
@@ -27,10 +31,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLDERS = ["docs/intent", "docs/product", "docs/architecture", "docs/research", "docs/progress"]
+GROWING = ("docs/product/", "docs/architecture/")
 SKIP_NAMES = {"README.md", "current-status.md"}
 FINISHED = {"confirmed", "compiled", "approved", "accepted", "superseded",
             "supports", "refutes", "inconclusive", "done"}
 MARK = re.compile(r"^> Superseded by \[")
+DECISION = re.compile(r"\b[A-Z]{1,4}-\d{2,}\b")
 
 
 def git(*args, stdin=None):
@@ -57,7 +63,20 @@ def is_finished(text):
     return status is None or status in FINISHED
 
 
-def problem(versions, now):
+def added(before, after):
+    """Return the lines that `after` has more, or None when one of `before` is changed, moved or gone."""
+    rest, new = iter(after), []
+    for line in before:
+        for other in rest:
+            if other == line:
+                break
+            new.append(other)
+        else:
+            return None
+    return new + list(rest)
+
+
+def problem(versions, now, may_grow):
     """versions: earlier texts, oldest first; now: the text on disk, or None when the file is gone."""
     first = next((text for text in versions if is_finished(text)), None)
     if first is None:
@@ -66,8 +85,17 @@ def problem(versions, now):
         return "a finished document was deleted or moved"
     if not is_finished(now):
         return f"a finished document went back to '{split(now)[0]}'"
-    if split(first)[1] != split(now)[1]:
+    before, after = split(first)[1], split(now)[1]
+    if before == after:
+        return None
+    if not may_grow:
         return "a finished document was edited"
+    body = before.index("---") + 1 if "---" in before and split(first)[0] is not None else 0
+    new = added(before[body:], after[body:]) if before[:body] == after[:body] else None
+    if new is None:
+        return "words of a finished document were changed, moved or removed"
+    if not set(DECISION.findall("\n".join(new))) - set(DECISION.findall("\n".join(before))):
+        return "something was added to a finished document without a new decision ID"
     return None
 
 
@@ -108,14 +136,14 @@ def main():
             versions = [t for t in texts[i * len(commits):(i + 1) * len(commits)] if t is not None]
             path = ROOT / name
             now = path.read_text(encoding="utf-8-sig") if path.is_file() else None
-            found_problem = problem(versions, now)
+            found_problem = problem(versions, now, name.startswith(GROWING))
             if found_problem:
-                failures.append(f"{name}: {found_problem}; restore it and write a new version")
+                failures.append(f"{name}: {found_problem}; restore it and see Finished documents in docs/agents/document-governance.md")
     for failure in failures:
         print(f"FAIL {failure}")
     if failures:
         sys.exit(1)
-    print(f"ok: {len(names)} changed document(s), no finished one edited")
+    print(f"ok: {len(names)} changed document(s), no words of a finished one changed")
 
 
 if __name__ == "__main__":

@@ -32,7 +32,8 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### finished-docs
 
 - Command: `python3 scripts/check_finished_docs.py` (exit 0 = pass)
-- Proves: no finished document in `docs/intent/`, `docs/product/`, `docs/architecture/`, `docs/research/` or `docs/progress/` was edited, deleted, moved or set back since it was finished, compared with `main` and with this branch's own commits; marking it superseded is allowed ([document-governance.md](document-governance.md), Finished documents).
+- Proves: no finished document in `docs/intent/`, `docs/product/`, `docs/architecture/`, `docs/research/` or `docs/progress/` was edited, deleted, moved or set back since it was finished, compared with `main` and with this branch's own commits; marking it superseded is allowed, and in `docs/product/` and `docs/architecture/` adding lines that hold a new decision ID ([document-governance.md](document-governance.md), Finished documents).
+- Does not prove: that the new decision names what it replaces, or that the replaced one is marked.
 - Does not see: an edit already committed on `main`.
 - Run: after changing anything in those folders.
 

@@ -55,16 +55,21 @@ supersedes: 2026-11-30-product-v1.md
 - `scope`: one line saying what it decides or records. `topics`: at least one short lowercase word.
 - `supersedes`: the document it replaces, if any; a list when one new version replaces several. `superseded_by`: required once `status` is `superseded`. Both are paths relative to the document's folder.
 - A progress record's first heading is `# <task> · <title as in the task index>`.
-- A finished document is not edited, not even for a new reference (Finished documents, below).
+- The words of a finished document are not changed, not even for a new reference (Finished documents, below).
 - Documents written before UD-05 are listed in the check's baseline and keep their old form: a finished document is not edited only to add frontmatter (owner, 2026-12-22). Never add a new document to the list; an entry follows its file when it is renamed and goes when it is removed.
 - Add no other required key unless a capable agent would act differently without it (Maintaining agent docs).
 
 ### Finished documents
 
-A document is finished once its status is confirmed, compiled, approved, accepted, done or an experiment's verdict; one without frontmatter counts as finished. Its text never changes again and it never goes back to proposed or in progress (owner, 2026-12-22: "不要，已经标记为完成文件不要动", "要改也是新开一版去改"). The finished-docs check enforces it ([validation.md](validation.md)).
+A document is finished once its status is confirmed, compiled, approved, accepted, done or an experiment's verdict; one without frontmatter counts as finished. The words in it never change again and it never goes back to proposed or in progress (owner, 2026-12-22: "不要，已经标记为完成文件不要动"). It can grow by a new decision (owner, 2026-12-29: "在新加的那行decision那里写好，是替代哪个编号的decision就好了"). The finished-docs check enforces it ([validation.md](validation.md)).
 
-- Any change, however small, is a new version: a new file that holds the whole content, not a supplement beside the old one, and starts as `proposed`. The owner's yes to a change is a yes to its content, never to editing the finished file.
-- The one mark an old file gets says what replaced it: `status: superseded` with `superseded_by:`, or without frontmatter one line under its title, a quote that starts with "Superseded by" and a link to the new file, then the task and date.
+- **Small change** (a rule added, or one or two decisions replaced, whole or in part), in `docs/product/` and `docs/architecture/`: add a decision with the next free ID to the finished file itself.
+  - It says "Replaces D-13", names the sentence when it replaces only a part, or says "Adds to P-11"; and it carries the owner's words and the date.
+  - The replaced decision keeps its words and gets one line under its first line: `> Replaced by D-19 (UD-16, 2026-12-29)`, or `> Replaced in part by D-19 (UD-16, 2026-12-29): <what>`. Without it, whoever reads only the old one takes it for valid.
+  - No change log, and no new version.
+- **Large change** (another direction, several decisions overturned, a whole section rewritten): a new version, a new file that holds the whole content, not a supplement beside the old one, and starts as `proposed`.
+- Intent, research, experiments and progress records do not grow: a change there is a new version or a document of its own.
+- The one mark a file replaced by a new version gets says what replaced it: `status: superseded` with `superseded_by:`, or without frontmatter one line under its title, a quote that starts with "Superseded by" and a link to the new file, then the task and date.
 - A rerun experiment and later research get their own document.
 - Not covered, because they show the present: current status, the task index, plans, document indexes, folder READMEs and agent docs.
 
@@ -83,7 +88,7 @@ Every product decision has one row in a record table there, naming only the gate
 - Go through all the gates, then list those the decision touches; `none` is an answer, with its reason.
 - `pass:` says why. `unproven:` says what was not tried. A decision that crosses a gate does not stand: change or drop it. A dropped option goes in the decision's Rejected line with the gate's ID.
 - A fact nobody has tried that touches no gate is not a gate result; it goes in a list of things still to verify.
-- When a decision changes, the new version judges its row again.
+- A decision that replaces another gets a row of its own; a new version judges its changed rows again.
 - A draft shown to the owner says what is unproven and which steps of the product-design skill were skipped, so approving it never hides a gap.
 
 ### Public or private
@@ -106,7 +111,7 @@ Language follows the owner's global CLAUDE.md (in ~/.claude). This repo sets no 
 
 ## When two documents disagree
 
-1. The owner of that kind of fact (list above) wins; fix the other document in the same task (a finished one gets a new version), or link to the owner instead of repeating it.
+1. The owner of that kind of fact (list above) wins; fix the other document in the same task (a finished one as under Finished documents), or link to the owner instead of repeating it.
 2. Between two documents of the same kind, the newer confirmed one wins; mark the older one superseded.
 3. If the project profile disagrees with the repo, trust the repo, fix the profile in the same task and mention the drift in the progress record.
 4. If an owner decision (a confirmed R-item or a recorded decision) would be contradicted, ask the owner first.
@@ -133,7 +138,7 @@ An owner-facing document is shown to the owner as a draft first and written into
 - Covers: creating or changing an owner-facing document in `docs/intent/`, `docs/product/`, `docs/plans/` or `docs/research/`, or any other document under `docs/` written for the owner.
 - Does not cover: progress records and `current-status.md` (written directly at the end of a task), `docs/plans/task-index.md` (maintained by `scripts/task_id.py`), agent-facing docs (`AGENTS.md`, `docs/agents/`, folder READMEs) and code.
 - Steps:
-  1. Write the draft to the session's scratchpad directory under the file name it will have in `docs/`. For a change to an existing document, the draft is the whole new version, under its new file name, not a fragment.
+  1. Write the draft to the session's scratchpad directory under the file name it will have in `docs/`. For a change to an existing document, the draft is the whole new version, under its new file name, not a fragment; for a small change to a finished document it is the new decision alone, which may be shown in chat.
   2. Open the draft in the Claude Code app's file pane for the owner. For a change, also list in chat which sections changed.
   3. Revise the draft in the scratchpad while the owner asks for changes in chat.
   4. Only when the owner approves (for example "approved", "write it", 确认, 存吧) copy the draft into `docs/`, then go on with the task's normal checks and commit.

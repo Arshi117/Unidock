@@ -3,7 +3,7 @@ type: progress
 status: in progress
 date: 2026-12-29
 task: UD-16
-scope: Pictures in Moodle's announcements are shown although Moodle keeps them on another address, a picture that does not come is named, and nothing is underlined any more
+scope: Pictures in Moodle's announcements are shown although Moodle keeps them on another address, a picture that does not come is named, nothing is underlined any more, and a finished document can grow by a new decision
 topics: [extension, announcements, moodle, pictures, security]
 ---
 
@@ -16,15 +16,17 @@ topics: [extension, announcements, moodle, pictures, security]
 - `permissions.json` lists every address pictures may come from, and the permissions check compares it with the built extension. Both READMEs name the new address.
 - The made-up Moodle in the screen tests sends the browser on, as the real one does. The browser of these tests can no longer reach any real site.
 - Nothing is underlined any more (owner, 2026-12-29: "全都不要下划线"). The titles in the closed lists are bold like those under Overdue (owner, 2026-12-29). Links in a sentence are bold too, and the name of a part that is not shown is small and grey; the owner keeps both, but as no rule. In the closed lists the whole row is the link and brightens under the mouse. A word that a teacher underlined is in italics. The screen tests refuse an underline in any state.
+- A small change to a finished document is now a new decision in it that names the ID it replaces, in place of a whole new version (owner, 2026-12-29: "在新加的那行decision那里写好，是替代哪个编号的decision就好了", "两处都改"). [document-governance.md](../agents/document-governance.md) holds the rule, `scripts/check_finished_docs.py` enforces it. The global skills product-design and init-project (its app template) say the same; product-design also names underlines among the decoration to leave out.
+- First two such decisions: D-19 in the [architecture](../architecture/2026-12-25-architecture-v1.md) (Moodle's file store, replaces one sentence of D-13) and P-25 in the [visual style](../product/design-decisions/2026-12-25-visual-style.md) (nothing is underlined).
 
 ## Problems met
 
 - Problem: pictures in Moodle's announcements were blocked, and only a broken picture was left (seen in the owner's Chrome, 2026-12-28). The made-up Moodle had given pictures out itself, so no test noticed.
   - Status: solved; the owner sees the pictures in Chrome (2026-12-29: "可以看到图片了").
-  - How it was solved: the two points above.
+  - How it was solved: the first two points above.
 - Problem: titles in the closed lists were underlined, and rows above them that can be pressed as well were not. The mock had drawn it so, and the visual style said nothing about underlines.
-  - Status: solved in the code; the visual style does not say it yet.
-  - How it was solved: the third point above.
+  - Status: solved; P-25 says it now.
+  - How it was solved: the underlines are gone, as above.
 
 ## Evidence / checks
 
@@ -35,9 +37,8 @@ topics: [extension, announcements, moodle, pictures, security]
 ## Still open
 
 - The owner's look at the pages without underlines.
-- How small changes to finished documents are made: the owner wants them in the document itself, with what replaced what (2026-12-29). The rule is to be agreed; the visual style and D-13 wait for it.
-- Architecture v2, which writes the new address into D-13 and D-06: drafted in the session, not in `docs/` before the owner's word.
+- The global skill system-architecture still tells to write a separate amendment for a changed decision. In a repo with the new rule the repo's rule wins.
 
 ## Next step
 
-The owner tries it and decides on the draft.
+The owner looks at the pages and says whether UD-16 is done.

@@ -156,6 +156,8 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 
 ### D-06 · Reading Moodle, Ed and Echo360: only from the background program, only named addresses (R-01, R-02, R-11, R-13, P-12, H-02, H-05)
 
+> Replaced in part by D-19 (UD-16, 2026-12-29): one more address in the list of sites, for pictures only.
+
 - Context: B1, B4. In a page of the site itself, Moodle answers its own data calls and pages with the student's session, and Ed answers with the token its web app keeps (E1b, E2b). E10 shows the same from an extension.
 - Guarantee: nothing outside P-12's list is requested, with one named exception (the time zone, below), and no request except a mark changes anything.
 - Options: (a) the background program asks the sites directly; (b) a hidden Moodle or Ed tab in which our script asks; (c) reading only while the student has the site open.
@@ -304,6 +306,8 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 
 ### D-13 · Showing texts, files and videos: cleaned text, players in frames (P-09, R-12, H-06, H-07)
 
+> Replaced in part by D-19 (UD-16, 2026-12-29): where pictures may come from.
+
 - Context: B2, B3. Texts from Moodle and Ed are shown in pages that can reach everything saved.
 - Guarantee: nothing written by someone else can run inside Unidock.
 - Options: (a) clean the text and place players ourselves; (b) show each text in a sealed frame; (c) show the original page in a frame.
@@ -393,6 +397,18 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Revisit when: the whole check takes over 2 minutes.
 - Consequences: tests prove that readers understand *made-up* pages. That real pages still look like that is seen only by using Unidock. Playwright needs its own browser on this computer, a download of a few hundred megabytes that needs the owner's yes; without it the installed Edge is driven as in E9.
 - Owner: accepted 2026-12-25.
+
+### D-19 · Pictures also from Moodle's file store (R-12, P-14, H-07)
+
+- Replaces one sentence of D-13, Lock 2: "pictures only from Moodle and Ed's file host". Adds one address to the sites in D-06. The rest of both stands.
+- Context: B3. Moodle answers a request for a picture by sending the browser on to `d25zr1xy094zys.cloudfront.net`, which the content policy blocked (seen in the owner's Chrome, 2026-12-28).
+- Guarantee: a picture in a Moodle text is shown, or its name and the way to it.
+- Decision: pictures may come from the address under which Moodle gives out files, from `d25zr1xy094zys.cloudfront.net` and from Ed's file host. Pictures only, no scripts, frames or data. A text that names the file store by itself gets a line, not a picture. A picture that does not come is replaced by its name and "Opens on Moodle" (or Ed).
+- Why: it is Monash's own part of that storage service, and Moodle itself names it.
+- Rejected: all of `cloudfront.net`, where anybody can keep files; only a link in place of each picture, which sends the student to Moodle for what belongs to the text.
+- Revisit when: Moodle's pictures turn into links again, because Moodle uses another store.
+- Consequences: one more address in the installing steps (D-06). `permissions.json` lists every address for pictures, and the permissions check compares it with the built extension.
+- Owner: accepted 2026-12-28 ("修好图片").
 
 ## Blueprint
 

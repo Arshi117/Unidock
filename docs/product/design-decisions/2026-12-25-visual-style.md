@@ -99,6 +99,11 @@ Light and dark follow the time of day: light clay by day, a dark mode by night (
   - every focusable element has a clear focus ring;
   - status stays in words ("Tomorrow", "Unread"); the red is extra.
 
+**P-25 Nothing is underlined** — *owner, 2026-12-29: "全都不要下划线，区分能点还是不能点有很多其它方法"*
+
+- Adds to P-11. It holds for every screen and state, links in a text included. The mock of all screens still draws some underlines; they are not taken over.
+- How it is held: the screen tests refuse an underline in every state.
+
 ## Why
 
 - Style: the owner's pick after four rounds (24 options), plus the owner's additions (glass, timeline); calm, tactile and clean.
