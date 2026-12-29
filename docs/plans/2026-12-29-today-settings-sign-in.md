@@ -38,6 +38,8 @@ It comes before .1, needs no code, and is done by the owner by hand. No agent lo
 - **Why first**: every result so far speaks against it. In E4 no live Monash sign-in was found while Moodle was still signed in; in E6 Monash asked for the email again on the same day. If Monash always asks, .1 would only make a tab flash up for nothing.
 - **How**: after at least 4 hours with the browser closed or the computer asleep, open Unidock. If it says "Sign in to Moodle", press its button and look: does Moodle appear by itself, or does Monash ask for email, password or code? Three times: after two nights and after one break by day. Report only which of the two happened.
 - **Does not count**: Unidock does not ask to sign in. Then Moodle was never signed out.
+- **Tries that count so far**: none of three.
+- **Beside the three**: on 2026-12-29 about 19:00 Monash asked for a sign-in (owner: "目前是B"). It does not count, because the last good read was at 18:08, about one hour before and not four.
 
 | Result | Then |
 |---|---|
