@@ -65,6 +65,8 @@ export type MadeUpActivity = {
   written?: string;
   /** What the list writes under "Submission" or "Grade". */
   state?: string;
+  /** What the grade page writes under "Grade"; "-" when missing. */
+  mark?: string;
   /** Moodle's completion state; missing when Moodle keeps no track. */
   completion?: 0 | 1 | 2 | 3;
   /** Named to the student, but not open yet: in no list. */
@@ -275,6 +277,42 @@ export function listPage(
   return page(userId, `<div role="main">${table}</div>`);
 }
 
+const GRADE_TITLES = {
+  itemname: 'Grade item',
+  grade: 'Grade',
+  range: 'Range',
+  feedback: 'Feedback',
+};
+
+/**
+ * The student's grade page of a unit: a category, whose first cell spans the
+ * rows below it, the activities in it, and the total of the unit.
+ */
+export function gradesPage(
+  activities: MadeUpActivity[],
+  { titles = GRADE_TITLES as Record<string, string>, userId = 7 } = {},
+): string {
+  const head = Object.entries(titles)
+    .map(
+      ([column, title], i) =>
+        `<th class="header column-${column}" id="${column}${userId}"${i === 0 ? ' colspan="2"' : ''} scope="col">${title}</th>`,
+    )
+    .join('');
+  const row = (name: string, mark: string) =>
+    `<tr class="cat_1"><th class="level2 item b1b column-itemname" scope="row"><div class="item"><span title="Made up">Made up</span><div class="rowtitle">${name}</div></div></th><td class="level2 item b1b itemcenter column-grade">${mark}</td><td class="level2 column-range">0&ndash;100</td><td class="level2 column-feedback">Well tied: 99</td></tr>`;
+  const rows = activities.map((one) =>
+    row(
+      `<a class="gradeitemheader" href="https://learning.monash.edu/mod/${one.module}/view.php?id=${one.cmid}">${one.name}</a>`,
+      one.mark ?? '-',
+    ),
+  );
+  const category = `<tr class="cat_1"><td class="level1 column-leader" rowspan="${rows.length + 2}"></td><th class="level1 column-itemname" colspan="4">Made-up unit</th></tr>`;
+  return page(
+    userId,
+    `<div class="user-report-container"><table class="generaltable boxaligncenter user-grade"><thead><tr>${head}</tr></thead><tbody>${category}${rows.join('')}${row('Course total', '64.00')}</tbody></table></div>`,
+  );
+}
+
 const text = (value: unknown): Answer => ({
   kind: 'text',
   status: 200,
@@ -341,6 +379,19 @@ export function madeUpGate(moodle: MadeUpMoodle) {
           forumsPage(
             forums.filter((one) => one.unitId === request.unitId),
             moodle.userId,
+          ),
+        );
+      if (request.list === 'grades')
+        return text(
+          gradesPage(
+            activities.filter(
+              (one) =>
+                one.unitId === request.unitId &&
+                one.module !== 'forum' &&
+                !one.closed &&
+                !one.hidden,
+            ),
+            { userId: moodle.userId },
           ),
         );
       const inList = activities.filter(

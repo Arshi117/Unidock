@@ -146,9 +146,9 @@ function readTable(
 /** The number in a link to an activity, "/mod/quiz/view.php?id=12" or shorter. */
 export function pageNumber(
   link: string | undefined,
-  kind: string,
+  kind: string | undefined,
 ): number | undefined {
-  if (!link || !/^[a-z][a-z0-9_]*$/.test(kind)) return undefined;
+  if (!link || !kind || !/^[a-z][a-z0-9_]*$/.test(kind)) return undefined;
   const base = `https://moodle.invalid/mod/${kind}/index.php`;
   const url = URL.canParse(link, base) ? new URL(link, base) : undefined;
   if (url?.pathname !== `/mod/${kind}/view.php`) return undefined;

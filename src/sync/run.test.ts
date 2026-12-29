@@ -10,12 +10,14 @@ import {
   essay,
   essayWork,
   type MadeUpActivity,
+  type MadeUpEvent,
   type MadeUpMoodle,
   madeUpGate,
   outage,
   quiz,
   quizWork,
 } from '../connectors/moodle.fixture';
+import { inBoxes } from '../core/boxes';
 import { dueSoon } from '../core/schedule';
 import { pointInTime } from '../core/time';
 import type { Group } from '../core/units';
@@ -85,13 +87,16 @@ test('a sync reads account, units, twelve months and the lists that have somethi
     'core_course_get_enrolled_courses_by_timeline_classification',
     ...Array(12).fill('core_calendar_get_calendar_monthly_view'),
   ]);
-  // Three units, two of them with one kind of work, then the two with a unit
+  // Three units with their marks, two of them with one kind of work, then the two with a unit
   // code for their announcements. Which of two requests at the same time comes
   // first does not matter.
   expect(asked.slice(14).sort()).toEqual([
     'assign 101',
     ...Array(5).fill('core_courseformat_get_state'),
     'dashboard',
+    'grades 101',
+    'grades 102',
+    'grades 103',
     'quiz 102',
   ]);
   const months = requests.flatMap((r) =>
@@ -440,7 +445,7 @@ describe('a sync that is interrupted', () => {
     const slow = () =>
       runSync({
         moodle: createMoodle((request) => {
-          clock += 25_000;
+          clock += 20_000;
           return gate(request);
         }),
         database,
@@ -561,6 +566,83 @@ test('the key of the session is never saved', async () => {
   });
   expect(saved).toContain('unit:101');
   expect(saved).not.toContain('madeUpKey1');
+});
+
+describe('work with a mark', () => {
+  const knots: MadeUpEvent = {
+    ...essay,
+    id: 4,
+    activityname: 'Knots',
+    modulename: 'scorm',
+    url: 'https://learning.monash.edu/mod/scorm/view.php?id=1031',
+    eventtype: 'close',
+  };
+  const knotsWork = (mark?: string): MadeUpActivity => ({
+    unitId: 101,
+    cmid: 1031,
+    module: 'scorm',
+    name: 'Knots',
+    ...(mark ? { mark } : {}),
+  });
+  const withMark = (mark?: string): MadeUpMoodle => ({
+    ...signedIn,
+    events: [knots],
+    activities: [knotsWork(mark)],
+  });
+  const DUE = Number(knots.timestart) * 1000;
+  const MINUTE = 60_000;
+  /** Where the package stands at a time, by what is saved. */
+  const box = async (at: number) => {
+    const { lists } = await readOverview(database);
+    if (!lists) return undefined;
+    const { next, overdue, done } = inBoxes(lists, pointInTime(at), 'UTC');
+    return next
+      ? 'next'
+      : overdue.length > 0
+        ? 'overdue'
+        : done.length > 0
+          ? done[0]?.progress
+          : 'nowhere';
+  };
+
+  test('is done a minute after its deadline, not a minute before', async () => {
+    await sync(withMark('87.65'));
+    expect(await box(DUE - MINUTE)).toBe('next');
+    expect(await box(DUE + MINUTE)).toBe('marked');
+    // Only that there is a mark is kept, not the mark.
+    let saved = '';
+    for (const table of database.tables)
+      saved += JSON.stringify(await table.toArray());
+    expect(saved).toContain('"marked":true');
+    expect(saved).not.toContain('87.65');
+  });
+
+  test('stays overdue with 0, a letter or no mark', async () => {
+    for (const mark of ['0.00', 'N', undefined]) {
+      await sync(withMark(mark));
+      expect(await box(DUE + MINUTE)).toBe('overdue');
+    }
+  });
+
+  test('stays done when the grade page cannot be read, and nothing is reported', async () => {
+    await sync(withMark('87.65'));
+    const noPage: MadeUpMoodle = {
+      ...withMark('87.65'),
+      instead: (request) =>
+        'list' in request && request.list === 'grades' ? FAULT : undefined,
+    };
+    for (let n = 0; n < 2; n += 1) {
+      expect((await sync(noPage)).outcome).toBe('done');
+      expect(await box(DUE + MINUTE)).toBe('marked');
+      expect((await readOverview(database)).unread).toEqual([]);
+    }
+  });
+
+  test('is overdue again when the teacher takes the mark back', async () => {
+    await sync(withMark('87.65'));
+    await sync(withMark());
+    expect(await box(DUE + MINUTE)).toBe('overdue');
+  });
 });
 
 describe('a deadline that is moved', () => {

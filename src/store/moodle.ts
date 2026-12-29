@@ -192,7 +192,8 @@ function doubtEmptyUnits(
 
 /**
  * A read says nothing about earlier dates, so what was noted of them is kept.
- * Where a unit was not read in full, what was handed in before stays so.
+ * Where a unit was not read in full, what was handed in before stays so, and
+ * where its grade page was not read, what had a mark.
  */
 function keepWhatIsKnown(
   units: readonly SavedUnit[],
@@ -202,15 +203,19 @@ function keepWhatIsKnown(
   const partly = new Set(
     units.filter((unit) => unit.lists?.complete === false).map(({ id }) => id),
   );
+  const marksUnread = new Set(
+    units.filter((unit) => unit.lists?.marksUnread).map(({ id }) => id),
+  );
   const before = new Map(saved.map((item) => [item.id, item]));
   return items.map((item) => {
-    const { changed, progress } = before.get(item.id) ?? {};
+    const { changed, progress, marked } = before.get(item.id) ?? {};
     return {
       ...item,
       ...(changed ? { changed } : {}),
       ...(!item.progress && progress && partly.has(item.unitId)
         ? { progress }
         : {}),
+      ...(marked && marksUnread.has(item.unitId) ? { marked } : {}),
     };
   });
 }

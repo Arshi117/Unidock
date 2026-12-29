@@ -14,7 +14,12 @@ export type SavedUnit = Unit &
      * When its assignments and quizzes were last asked for, and whether all of
      * the answer could be read. Missing when only the calendar names the unit.
      */
-    lists?: Readonly<{ at: PointInTime; complete: boolean }>;
+    lists?: Readonly<{
+      at: PointInTime;
+      complete: boolean;
+      /** Its grade page could not be read, so its marks are from before. */
+      marksUnread?: true;
+    }>;
   }>;
 
 /**
@@ -33,6 +38,8 @@ export type Progress =
   | 'submitted'
   /** A quiz with a mark. The mark itself is not kept. */
   | 'attempted'
+  /** It has a mark, and its deadline has passed. Never saved: see `asOf`. */
+  | 'marked'
   /** Begun and not handed in. */
   | 'draft';
 
@@ -48,6 +55,8 @@ export type Item = Readonly<{
   /** Only when a list of the unit named it. */
   list?: ListSays;
   progress?: Progress;
+  /** Its mark on Moodle is above 0. The mark itself is not kept (P-26). */
+  marked?: true;
 }>;
 
 export type SavedItem = Item &
@@ -101,6 +110,8 @@ export type Row = Readonly<{
   /** Not open to the student yet. */
   closed: boolean;
   progress?: Progress;
+  /** It has a mark, which counts once the deadline has passed (P-26). */
+  marked?: true;
   suggested?: PointInTime;
   /** The deadline until a few days ago (S-04). */
   changedFrom?: PointInTime;
@@ -313,6 +324,7 @@ export function deadlineLists(saved: Saved): DeadlineLists {
       gone: outcome.gone ?? false,
       closed: item?.list === 'closed',
       ...(item?.progress ? { progress: item.progress } : {}),
+      ...(item?.marked ? { marked: true } : {}),
       ...(suggested ? { suggested: suggested.at } : {}),
       ...(item?.changed && last.at - item.changed.at < NEWS
         ? { changedFrom: item.changed.from }
@@ -346,6 +358,31 @@ export function deadlineLists(saved: Saved): DeadlineLists {
   lists.done.sort((a, b) => bySoonest(b, a));
   lists.suggested.sort((a, b) => (a.suggested ?? 0) - (b.suggested ?? 0));
   return lists;
+}
+
+/**
+ * The lists as they are at this moment: work with a mark is done once its
+ * deadline has passed (P-26). Before that a mark says nothing, because a package
+ * that is half done can have one. Of two dates the later one must have passed,
+ * and work without a date stays where it is.
+ */
+export function asOf(lists: DeadlineLists, now: PointInTime): DeadlineLists {
+  const counts = ({ marked, dates }: Row) =>
+    marked === true && dates.length > 0 && dates.every((at) => at < now);
+  const over = [...lists.check, ...lists.dated].filter(counts);
+  if (over.length === 0) return lists;
+  const ids = new Set(over.map(({ id }) => id));
+  const open = (rows: readonly Row[]) => rows.filter(({ id }) => !ids.has(id));
+  return {
+    check: open(lists.check),
+    dated: open(lists.dated),
+    noDate: lists.noDate,
+    done: [
+      ...lists.done,
+      ...over.map((row): Row => ({ ...row, progress: 'marked' })),
+    ].sort((a, b) => bySoonest(b, a)),
+    suggested: open(lists.suggested),
+  };
 }
 
 /**

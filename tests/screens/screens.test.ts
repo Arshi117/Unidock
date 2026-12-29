@@ -567,6 +567,20 @@ describe.concurrent('by keyboard', () => {
     expect(await focused(page)).toContain('Map quiz 2');
   });
 
+  test('past work with a mark is under done and says why', async ({ open }) => {
+    const page = await open('untracked');
+    const overdue = await page.locator('.trouble').innerText();
+    expect(overdue).toContain('Rivers package');
+    expect(overdue).not.toContain('Tides package');
+    // Still to come, so its mark does not hide it.
+    expect(await button(page, /Lakes package/).count()).toBe(1);
+    await page.locator('summary', { hasText: '5 done' }).press('Enter');
+    const done = page.locator('details', { hasText: '5 done' });
+    expect(await done.innerText()).toMatch(
+      /Tides package.*Has a mark on Moodle/s,
+    );
+  });
+
   test('the done list opens and links to Moodle', async ({ open }) => {
     const page = await open('usual');
     await page.locator('summary', { hasText: '4 done' }).press('Enter');

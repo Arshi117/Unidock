@@ -78,6 +78,10 @@ const quiz = (...made: Parameters<typeof assignment>): Made => ({
   ...assignment(...made),
   module: 'quiz',
 });
+const activity = (...made: Parameters<typeof assignment>): Made => ({
+  ...assignment(...made),
+  module: 'scorm',
+});
 
 const DONE = [
   quiz(1, 'Weekly quiz 9', '2026-10-07T23:55', { progress: 'attempted' }),
@@ -301,6 +305,20 @@ export const UNIT_SCREENS = {
 /** Every state of S-04 that this version can be in. */
 export const SCREENS = {
   usual: () => overview(),
+  /** Past work that Moodle does not tick: one has a mark, two have none. */
+  untracked: () =>
+    overview({
+      made: [
+        ...USUAL,
+        activity(3, 'Tides package', '2026-10-12T23:55', {
+          more: { marked: true },
+        }),
+        activity(3, 'Rivers package', '2026-10-11T23:55'),
+        activity(3, 'Lakes package', '2026-10-20T23:55', {
+          more: { marked: true },
+        }),
+      ],
+    }),
   full: () => overview({ made: FULL }),
   empty: () => overview({ made: [] }),
   handedIn: () =>

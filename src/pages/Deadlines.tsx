@@ -100,8 +100,9 @@ export function Deadlines({ lists, timeZone, unitId }: Props) {
             row={row}
             date={row.dates[0] && write.day(row.dates[0])}
             note={
-              row.progress === 'completeUnsubmitted'
-                ? t.completeUnsubmitted
+              row.progress === 'completeUnsubmitted' ||
+              row.progress === 'marked'
+                ? t[row.progress]
                 : undefined
             }
           />
@@ -443,8 +444,8 @@ export function UnitFilter({
   unitId: number | undefined;
   choose: (unitId: number | undefined) => void;
 }) {
-  const { t } = useLook();
-  const units = unitChoices(lists);
+  const { t, now } = useLook();
+  const units = unitChoices(lists, now);
   if (units.length === 0) return null;
   const chosen = units.find((unit) => unit.id === unitId);
   const all = {

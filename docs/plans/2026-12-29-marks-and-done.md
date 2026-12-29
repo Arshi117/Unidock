@@ -1,6 +1,6 @@
 # Development plan 3: work with a mark leaves Overdue
 
-- State: approved by the owner 2026-12-29 ("同意，记进文档吧", UD-17). Nothing is built yet.
+- State: approved by the owner 2026-12-29 ("同意，记进文档吧", UD-17); building allowed the same day ("开始写").
 - Goal: Overdue shows only work that is really open, and the owner can tick off what Moodle does not track.
 - Builds on: P-26, P-15, P-20 in [product v4](../product/2026-12-25-product-v4.md); D-20, D-08, D-11 in [architecture v1](../architecture/2026-12-25-architecture-v1.md); S-04 in the [experience spec](../product/exp-spec/2026-12-25-v4-screens.md); the "Mark done" button and the undo as the [mock](../product/design-explorations/2026-12-25-all-screens-mock.html) draws them.
 - Takes over "To discuss later with the owner" of [plan 2](2026-12-27-announcements.md). It overturns nothing there.
@@ -14,7 +14,7 @@ Nothing is missing. Approving the plan also decided that it comes before Today, 
 
 | | Task | Priority | What can be seen | Waits for | Status |
 |---|---|---|---|---|---|
-| .1 | Read the marks | P0 | past work with a mark stands under done instead of Overdue | nothing | not started |
+| .1 | Read the marks | P0 | past work with a mark stands under done instead of Overdue | nothing | built, waits for the owner's look |
 | .2 | "Mark done" | P1 | a group selection or forum can be ticked off, and that undone | .1 | not started |
 
 .1 comes first because it is the riskier: it reads a page Unidock has never read in use. .2 changes the same rule.
@@ -23,9 +23,11 @@ Nothing is missing. Approving the plan also decided that it comes before Today, 
 
 ## .1 · Read the marks
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-29.
+   - Checked with made-up data: all of 6 except the last sentence. The tests were also run against rules broken on purpose, and failed.
+   - Not checked: the loaded extension in a browser, and the owner's own Deadlines.
 2. **Waits for**: nothing.
-3. **Files**: new `src/connectors/moodle-grades.ts` with tests. Changed: `src/connectors/gate.ts`, `moodle.ts`, `moodle.fixture.ts`; `src/core/deadlines.ts`, `boxes.ts`, `jobs.ts`; `src/store/moodle.ts`; `src/pages/Deadlines.tsx`, `texts.ts`; `src/entrypoints/background.ts` if the icon's count needs it; their tests; `tests/screens/`.
+3. **Files**: new `src/connectors/moodle-grades.ts` with tests. Changed: `src/connectors/gate.ts`, `moodle.ts`, `moodle.fixture.ts`; `src/core/deadlines.ts`, `boxes.ts`, `jobs.ts`; `src/store/moodle.ts`; `src/pages/Deadlines.tsx`, `texts.ts`; their tests; `tests/screens/`.
 4. **Change**: the gate allows the grade page; each unit's job reads it last (D-20); a number above 0 counts as done after the deadline (P-26 rules 1 to 4 and 6).
 5. **Done when**: after a sync, the owner's SCORM packages with a mark stand in the done list with "Has a mark on Moodle", and nothing still to be handed in has left the page.
 6. **Checked by**: tests for the cases under "Accepted when" in P-26, and for a grade page that is normal, refused, changed, or of another account; a test that no mark is in the store. By hand: the owner's Deadlines before and after.
@@ -54,4 +56,5 @@ Nothing is missing. Approving the plan also decided that it comes before Today, 
 
 ## Found on the way
 
-Nothing yet.
+- .1: the icon needed no change: it counts only what is still to come, and a mark counts only after the deadline.
+- .1: when Moodle answers the grade page with an error of its own, the unit still counts as read. Only "signed out" and "too many requests" stop the sync there.

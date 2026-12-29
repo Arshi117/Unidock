@@ -110,6 +110,7 @@ const en = {
   noLongerListed: 'Moodle no longer lists this',
   submitted: 'Submitted',
   attempted: 'Attempted',
+  marked: 'Has a mark on Moodle',
   complete: 'Done on Moodle',
   completeUnsubmitted:
     'Moodle counts this as done, but shows no submission. Check it on Moodle if you still have to hand something in.',
@@ -265,6 +266,7 @@ const zh: Texts = {
   noLongerListed: 'Moodle 上已不再列出这一项',
   submitted: '已提交',
   attempted: '已作答',
+  marked: 'Moodle 上已有分数',
   complete: 'Moodle 上已完成',
   completeUnsubmitted:
     'Moodle 把这一项算作完成，但没有显示提交记录。如果你还需要交东西，请到 Moodle 上核对。',
