@@ -1,6 +1,6 @@
 # Development plan 3: work with a mark leaves Overdue
 
-- State: approved by the owner 2026-12-29 ("同意，记进文档吧", UD-17); building allowed the same day ("开始写").
+- State: approved by the owner 2026-12-29 ("同意，记进文档吧", UD-17); building allowed the same day ("开始写"). Finished: the owner signed it off 2026-12-29 ("UD-17 完成").
 - Goal: Overdue shows only work that is really open, and the owner can tick off what Moodle does not track.
 - Builds on: P-26, P-27, P-15, P-20 in [product v4](../product/2026-12-25-product-v4.md); D-20, D-08, D-11 in [architecture v1](../architecture/2026-12-25-architecture-v1.md); S-04 in the [experience spec](../product/exp-spec/2026-12-25-v4-screens.md); the "Mark done" button and the undo as the [mock](../product/design-explorations/2026-12-25-all-screens-mock.html) draws them.
 - Takes over "To discuss later with the owner" of [plan 2](2026-12-27-announcements.md). It overturns nothing there.
@@ -14,9 +14,9 @@ Nothing is missing. Approving the plan also decided that it comes before Today, 
 
 | | Task | Priority | What can be seen | Waits for | Status |
 |---|---|---|---|---|---|
-| .1 | Read the marks | P0 | past work with a mark stands under done instead of Overdue | nothing | built, waits for the owner's look |
-| .2 | "Mark done" | P1 | a group selection or forum can be ticked off, and that undone | .1 | built, waits for the owner's look |
-| .3 | "Mark done" on overdue quizzes and assignments | P1 | a finished quiz without a mark can be ticked off | .2 | built, waits for the owner's look |
+| .1 | Read the marks | P0 | past work with a mark stands under done instead of Overdue | nothing | done |
+| .2 | "Mark done" | P1 | a group selection or forum can be ticked off, and that undone | .1 | done |
+| .3 | "Mark done" on overdue quizzes and assignments | P1 | a finished quiz without a mark can be ticked off | .2 | done |
 
 .1 comes first because it is the riskier: it reads a page Unidock has never read in use. .2 changes the same rule.
 
