@@ -1,6 +1,6 @@
 # Development plan 4: Today, two settings, and signing in again by itself
 
-- State: approved by the owner 2026-12-29 ("批准计划", UD-18). Being built since the same day: .3, .4 and .5 are built. .1 was dropped on 2026-12-30 after E11; .2 is built.
+- State: approved by the owner 2026-12-29 ("批准计划", UD-18). .2 to .5 are built; .1 was dropped on 2026-12-30 after E11. Finished: the owner signed it off 2026-12-30 ("UD-18 完成").
 - The owner approved it under the name "plan 3". UD-17, planned in another session the same day, took that number first ("Plan 3: work with a mark leaves Overdue"). Only the number and what UD-17 settled were changed after the approval: the rows and lines that name UD-17.
 - Goal: the owner opens Unidock on Today, reads it in the language and time zone they chose, and is asked to sign in to Moodle or Ed only when Monash or Ed really asks.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-06, P-07, P-10, P-13, P-16, P-17, P-18, P-20; H-02, H-03, H-05, H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-03, S-09, A-18, F-02, F-03, G-02 to G-05, G-09), [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11, P-25), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-04, D-05, D-08, D-09, D-10, D-11, D-17, D-18), the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html).

@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2026-12-30
 task: UD-18
 scope: Today as the first page, Settings with language and time zone, Ed connecting and renewing by itself, and why Moodle does not; decisions P-28, P-29 and D-21, experiment E11, plan 4 and its building
@@ -17,6 +17,7 @@ topics: [extension, today, settings, language, time-zone, sign-in]
 - UD-18.5: the icon opens Today: what is overdue, doubtful or due in the next 7 days, and the unread announcements. "Undo" stays on Deadlines ("只在“截止日期”里撤销"). Overdue work stood latest first under "Due in the next 7 days"; seeing it with their own data, the owner found both wrong ("Today这里时间线反了，而且这些也不是Due in next 7 days 吧？"). It now has its own box and runs from the oldest to the latest, also on Deadlines and in a [new file of the mock](../product/design-explorations/2026-12-30-all-screens-mock.html) (P-29, "批准 P-29，按 A").
 - UD-18.1, Moodle signing in again by itself, is dropped and was not built. In [E11](../architecture/prototype/2026-12-30-moodle-sign-in-again.md) Monash asked, and the owner stopped after one try of three ("不测三次了，就这一次就够了"). P-28 in [product v4](../product/2026-12-25-product-v4.md) and D-21 in [architecture v1](../architecture/2026-12-25-architecture-v1.md) take the place of that rule: Unidock asks at once ("批准 P-28 和 D-21，写进文档吧").
 - UD-18.2: without a sign-in to Ed, or with less than 2 days left of it, Unidock opens Ed once in a tab behind and closes it again. A look at the two end times, with the owner's yes ("可以看"), showed first that opening Ed renews its sign-in.
+- Owner sign-off: "UD-18 完成" (2026-12-30)
 
 ## Problems met
 
