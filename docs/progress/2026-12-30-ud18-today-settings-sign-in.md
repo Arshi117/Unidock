@@ -41,7 +41,7 @@ topics: [extension, today, settings, language, time-zone, sign-in]
 - `python3 scripts/check.py`, its 11 checks: all passed, with 529 rule tests and 414 screen tests.
 - Each "Done when" of the plan:
 
-| Task | Shown by tests and in a separate Edge with made-up data | Seen by the owner in their own browser |
+| Task | Shown by tests and in a separate Edge with made-up data | Seen by the owner in their own browser, Chrome |
 |---|---|---|
 | .2 connects, and asks only after one try | yes, with a made-up Ed | not tried |
 | .3 language, also after a restart | yes | Settings opens; the switch and the Chinese were not reported on |
@@ -49,7 +49,8 @@ topics: [extension, today, settings, language, time-zone, sign-in]
 | .5 Today | yes | yes, 2026-12-30, with data of a real sync; not compared with the mock |
 
 - The code was broken on purpose in every task, and the tests failed for each fault, but for one in .2: that line was needless and is gone.
-- Not checked: Chrome; whether the real Ed also renews in a tab behind, since in the look its tab was in view; coming back from a real sign-in to Moodle; half a day of normal use.
+- The owner's own browser is Chrome, so what they saw was seen there. The runs with made-up data were in Edge.
+- Not checked: .2 in Chrome; whether the real Ed also renews in a tab behind, since in the look its tab was in view; coming back from a real sign-in to Moodle; half a day of normal use.
 
 ## Still open
 
