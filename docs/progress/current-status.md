@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-29 (UD-17.1 built)
+Updated: 2026-12-29 (UD-17 built, waits for the owner's try)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -13,18 +13,19 @@ This records only the present, not history: at the end of a task, rewrite the af
 - Unidock becomes a browser extension only, with no website and no server (owner, 2026-12-25, UD-12). [Architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-01 to D-20) is accepted. Two experiments support the form in Chrome: videos (E9) and background reading (E10).
 - Finished plan: [Development plan 1: deadlines first](../plans/2026-12-25-deadlines-first.md), approved 2026-12-25 (UD-13). Five tasks, one after another, built as UD-14. All five are built and passed by the owner: a sync reads the calendar and every unit's assignment and quiz lists, compares their dates, and sorts them into doubtful, coming, past, without a date and done. Unidock syncs every 30 minutes and on opening, goes on after an interruption, reads again what failed, and shows on its icon what is due in the next 7 days, or "?". The Deadlines page is as in the mock, by day and by night (version 0.5.0). `python3 scripts/check.py` also checks the code, the screens in Edge, the build and the permissions.
 - Finished plan: [Development plan 2: announcements, and only this semester's units](../plans/2026-12-27-announcements.md), approved and built 2026-12-27 (UD-15). Units are sorted into "This semester" and "Completed"; Ed is connected; one page shows the staff announcements of Moodle and Ed, with filters; the icon adds unread ones to what is due.
-- Active plan: [Development plan 3: work with a mark leaves Overdue](../plans/2026-12-29-marks-and-done.md), approved 2026-12-29 (UD-17); its first task, reading the marks, is built. After a deadline, a mark above 0 on Moodle's grade page will count as done, and the student can tick off what Moodle does not track (P-26, D-20).
+- Active plan: [Development plan 3: work with a mark leaves Overdue](../plans/2026-12-29-marks-and-done.md), approved 2026-12-29 (UD-17); both tasks are built, not yet merged. After a deadline, a mark above 0 on Moodle's grade page counts as done, and the student can mark done what Moodle does not track (P-26, D-20).
 - Every screen is drawn in its states in the [mock of all screens](../product/design-explorations/2026-12-25-all-screens-mock.html), called final by the owner, in [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11), now with Unidock's own icon. The interface in Chinese is not drawn.
 
 ## Waiting on you
 
+- Try UD-17 on your own Deadlines: finished packages have left Overdue, and a group selection can be marked done and undone.
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed a done mark cannot be undone, on Moodle a read mark cannot. The "Mark read" button waits for it.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
 
 ## Next steps
 
-1. Build UD-17.2 in the worktree of plan 3. After it, write the next development plan (Today, Settings, signing in again by itself).
+1. After the sign-off of UD-17, write the next development plan (Today, Settings, signing in again by itself).
 2. Rerun probe E6 (exam timetable) once exams are published.
 3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 
@@ -32,8 +33,8 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-17 Plan 3: work with a mark leaves Overdue](2026-12-29-ud17-marks-and-done.md)
 - [UD-16 Show Moodle's pictures that lie on its file store](2026-12-29-ud16-moodle-pictures.md)
 - [UD-15 Plan 2: announcements and this semester's units](2026-12-27-ud15-announcements.md)
 - [UD-14 Build plan 1: deadlines first](2026-12-27-ud14-build-deadlines-first.md)
 - [UD-13 Development plan 1: deadlines first](2026-12-25-ud13-deadlines-first-plan.md)
-- [UD-12 Architecture v1](2026-12-25-ud12-architecture.md)

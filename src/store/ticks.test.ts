@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { Item } from '../core/deadlines';
 import { pointInTime } from '../core/time';
 import { type Database, openDatabase } from './database';
-import { readOverview } from './moodle';
+import { type Overview, readOverview, watchOverview } from './moodle';
 import { markDone } from './ticks';
 
 const READ = pointInTime(1000);
@@ -80,6 +80,26 @@ test('an assignment that Moodle no longer lists can', async () => {
   await save({ id: group.id, module: 'assign', list: 'dated' }, at(-100));
   await markDone(database, group.id, true, at(1));
   expect(await done()).toEqual(['ticked']);
+});
+
+test('an open page sees the press at once', async () => {
+  await save(group);
+  const seen: (string | undefined)[] = [];
+  let news = Promise.withResolvers<void>();
+  const stop = watchOverview(
+    database,
+    ({ lists }: Overview) => {
+      seen.push(lists?.done[0]?.progress ?? 'open');
+      news.resolve();
+    },
+    (error) => news.reject(error),
+  );
+  await news.promise;
+  news = Promise.withResolvers();
+  await markDone(database, group.id, true, at(1));
+  await news.promise;
+  stop();
+  expect(seen).toEqual(['open', 'ticked']);
 });
 
 test('an unknown item cannot be marked', async () => {

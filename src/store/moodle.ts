@@ -539,6 +539,7 @@ export function watchOverview(
         database.moves,
         database.courses,
         database.feeds,
+        database.ticks,
       ],
       () => readOverview(database),
     ),
