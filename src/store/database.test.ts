@@ -1,9 +1,11 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { beforeEach, expect, test } from 'vitest';
+import { DEFAULTS } from '../core/settings';
 import { pointInTime } from '../core/time';
 import { openDatabase } from './database';
 import { readOverview } from './moodle';
+import { readSavedSettings } from './settings';
 
 beforeEach(() => Dexie.delete('unidock'));
 
@@ -38,6 +40,7 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
     'items',
     'jobs',
     'moves',
+    'settings',
     'sites',
     'ticks',
     'units',
@@ -125,5 +128,38 @@ test('data of version 0.5.0 is kept whole, and every unit is in this semester', 
   expect(units?.completed).toEqual([]);
   expect(await now.courses.count()).toBe(0);
   expect(await now.announcements.count()).toBe(0);
+  now.close();
+});
+
+test('data from before Settings is kept whole, and starts in English', async () => {
+  const old = new Dexie('unidock');
+  old.version(8).stores({
+    units: 'id',
+    items: 'id',
+    dates: 'id',
+    sites: 'site',
+    jobs: 'id',
+    moves: 'id',
+    courses: 'id',
+    announcements: 'id, unit',
+    feeds: 'id',
+    ticks: 'id',
+  });
+  await old.open();
+  const at = pointInTime(9);
+  const records = {
+    units: { id: 1, name: 'Boats', code: 'ABC1234' },
+    moves: { id: 'moodle:1', to: 'completed', at },
+    announcements: { id: 'ed:5', unit: 'ed:1', title: 'Tides' },
+    ticks: { id: 'moodle:11', at },
+  };
+  for (const [table, record] of Object.entries(records))
+    await old.table(table).put(record);
+  old.close();
+
+  const now = await openDatabase();
+  for (const [table, record] of Object.entries(records))
+    expect(await now.table(table).toArray()).toEqual([record]);
+  expect(await readSavedSettings(now)).toEqual(DEFAULTS);
   now.close();
 });

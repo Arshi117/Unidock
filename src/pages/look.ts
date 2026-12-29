@@ -5,6 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import type { Zones } from '../core/settings';
 import { type PointInTime, pointInTime } from '../core/time';
 import type { DateWriter } from './dates';
 import type { Texts } from './texts';
@@ -14,8 +15,11 @@ export type Look = Readonly<{
   t: Texts;
   now: PointInTime;
   write: DateWriter;
-  /** The clock of the computer, when it shows another time (P-16). */
-  computer?: DateWriter;
+  zones: Zones;
+  /** For the other clocks an opened deadline shows (P-16). */
+  others: readonly DateWriter[];
+  /** What people call a zone, such as "Melbourne time". */
+  nameZone: (zone: string) => string;
   online: boolean;
   night: boolean;
 }>;

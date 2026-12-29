@@ -8,25 +8,28 @@ import {
 import type { NewsFilter, Announcements as Saved } from '../core/announcements';
 import type { Command } from '../core/commands';
 import { isRunning } from '../core/schedule';
+import { type Settings as Chosen, isLapsed, zonesOf } from '../core/settings';
 import { watchAnnouncements } from '../store/announcements';
 import type { Overview } from '../store/moodle';
 import { MOODLE_START } from '../university/monash';
 import { Announcements, NewsFilters, NewsLoading } from './Announcements';
 import { Banners } from './Banners';
 import { Below, Deadlines, Loading, UnitFilter } from './Deadlines';
-import { dateWriter, zoneShown } from './dates';
+import { dateWriter, zoneName } from './dates';
 import { type Look, LookProvider, useNow, useOnline } from './look';
 import { MoodleLink, Panel } from './parts';
 import { feelPresses } from './press';
+import { Settings } from './Settings';
 import { isEdLoading, PAGES, type PageName, SidePanel } from './SidePanel';
-import { fill, type Language, type Texts, texts } from './texts';
+import { Today } from './Today';
+import { fill, type Texts, texts } from './texts';
 import { isNight, turnTo } from './theme';
 import { Units } from './Units';
 
 type Props = {
-  language: Language;
-  /** The computer's. */
-  timeZone: string;
+  settings: Chosen;
+  /** The computer's, asked again and again: it can travel (P-16). */
+  computerZone: () => string;
   /** Calls back with the saved data, now and after every change. */
   watch: (show: (overview: Overview) => void, fail: () => void) => () => void;
   /** Asks the background program; fails when it stopped before the end. */
@@ -49,8 +52,8 @@ const usePage = (): PageName =>
   );
 
 export function App({
-  language,
-  timeZone,
+  settings,
+  computerZone,
   watch,
   send,
   watchNews = watchAnnouncements,
@@ -70,6 +73,7 @@ export function App({
   const online = useOnline();
   const now = useNow();
   const night = isNight(now);
+  const { language } = settings;
   const t = texts[language];
 
   useEffect(() => watch(setOverview, () => setOverview('failed')), [watch]);
@@ -84,9 +88,11 @@ export function App({
   useEffect(() => turnTo(night), [night]);
   useEffect(feelPresses, []);
   const name = {
+    today: t.today,
     deadlines: t.deadlines,
     announcements: t.announcements,
     units: t.manageUnits,
+    settings: t.settings,
   }[page];
   useEffect(() => {
     document.documentElement.lang = language;
@@ -100,10 +106,13 @@ export function App({
     title.current?.focus();
   }, [page]);
 
+  const opened = useRef(false);
   // Back from signing in, back online, or just opened: read, if it is time.
   useEffect(() => {
     const look = () => {
-      if (!document.hidden && online) send({ type: 'opened' }).catch(() => {});
+      if (document.hidden || !online) return;
+      send({ type: opened.current ? 'lookedAt' : 'opened' }).catch(() => {});
+      opened.current = true;
     };
     look();
     document.addEventListener('visibilitychange', look);
@@ -127,20 +136,31 @@ export function App({
   };
 
   const moodleZone = saved?.timeZone;
+  const computer = computerZone();
+  const zones = useMemo(
+    () => zonesOf(settings, moodleZone, computer, now),
+    [settings, moodleZone, computer, now],
+  );
   const look = useMemo((): Look => {
-    const shown = zoneShown(moodleZone, timeZone, now);
-    const computer = { timeZone, named: false };
+    const { shown: timeZone, named } = zones;
     return {
       t,
       now,
-      write: dateWriter(language, shown, now),
-      ...(moodleZone && shown.named
-        ? { computer: dateWriter(language, computer, now) }
-        : {}),
+      write: dateWriter(language, { timeZone, named }, now),
+      zones,
+      others: zones.others.map((other) =>
+        dateWriter(language, { timeZone: other, named: false }, now),
+      ),
+      nameZone: (zone) => zoneName(language, zone, now),
       online,
       night,
     };
-  }, [t, language, moodleZone, timeZone, now, online, night]);
+  }, [t, language, zones, now, online, night]);
+  const lapsed = isLapsed(settings, zones);
+  useEffect(() => {
+    if (lapsed)
+      send({ type: 'changeSetting', name: 'kept', value: '' }).catch(() => {});
+  }, [lapsed, send]);
 
   const { lists, units } = saved ?? {};
   // A unit that has left the lists does not stay chosen.
@@ -157,6 +177,7 @@ export function App({
     : { ...filter, unit: undefined };
   const signInFirst = !lists && saved?.lastTry?.outcome === 'signedOut';
   const edLoading = isEdLoading(saved, online);
+  const hasDate = page === 'today' || page === 'deadlines';
 
   return (
     <LookProvider value={look}>
@@ -169,12 +190,8 @@ export function App({
       />
       <main ref={main}>
         <div className="top">
-          <h1
-            ref={title}
-            className={page === 'deadlines' ? 'date' : ''}
-            tabIndex={-1}
-          >
-            {page === 'deadlines' ? look.write.title(now) : name}
+          <h1 ref={title} className={hasDate ? 'date' : ''} tabIndex={-1}>
+            {hasDate ? look.write.title(now) : name}
           </h1>
           {page === 'deadlines' && lists && (
             <UnitFilter lists={lists} unitId={chosen} choose={setUnitId} />
@@ -187,15 +204,40 @@ export function App({
           overview={overview}
           fault={faultAfter === lastTry}
           newsNamed={
-            page === 'announcements' && (news?.saved?.failed.length ?? 0) > 0
+            (page === 'announcements' || page === 'today') &&
+            (news?.saved?.failed.length ?? 0) > 0
           }
           syncNow={syncNow}
+          // Settings itself says which zone is shown.
+          zoneNotice={page !== 'settings'}
+          send={send}
+          title={title}
         />
-        {saved?.hidden ? (
+        {page === 'settings' ? (
+          // The student's own, whoever is signed in and whatever was read.
+          <Settings settings={settings} send={send} />
+        ) : saved?.hidden ? (
           <OtherAccount
             t={t}
             site={saved.hiddenBy === 'ed' ? 'Ed' : 'Moodle'}
           />
+        ) : page === 'today' ? (
+          saved &&
+          news && (
+            <>
+              {signInFirst && <FirstSignIn t={t} syncNow={syncNow} />}
+              <Today
+                lists={lists}
+                saved={news.saved}
+                failedSince={saved.newsFailed?.since}
+                updating={(updating || !saved.lastTry) && online}
+                edLoading={edLoading}
+                syncNow={syncNow}
+                send={send}
+                title={title}
+              />
+            </>
+          )
         ) : page === 'announcements' ? (
           saved &&
           news && (
@@ -214,7 +256,7 @@ export function App({
                     saved={news.saved}
                     failedSince={saved.newsFailed?.since}
                     filter={newsFilter}
-                    timeZone={moodleZone ?? timeZone}
+                    timeZone={zones.shown}
                     updating={updating && online}
                     edLoading={edLoading}
                     syncNow={syncNow}
@@ -228,7 +270,7 @@ export function App({
         ) : lists ? (
           <Deadlines
             lists={lists}
-            timeZone={moodleZone ?? timeZone}
+            timeZone={zones.shown}
             unitId={chosen}
             send={send}
             title={title}

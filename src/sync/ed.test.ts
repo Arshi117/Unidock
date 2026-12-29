@@ -52,6 +52,9 @@ const parts = (moodle: MadeUpMoodle, online = true) => {
       database,
       now: () => new Date(clock),
       online: () => online,
+      // No window is open. The tab behind has tests of its own.
+      openBehind: async () => undefined,
+      pause: async () => {},
     },
   };
 };
@@ -140,10 +143,11 @@ test('a refused sign-in is deleted; Moodle goes on, and what was read stays', as
   expect(await units()).toEqual(before);
 });
 
-test('a newer sign-in that came during the refusal is kept', async () => {
-  const { gate } = madeUpEdGate({ instead: [SIGNED_OUT] });
-  await syncEd({
+test('a newer sign-in that came during the refusal is kept and used, and no tab opens', async () => {
+  const { gate } = madeUpEdGate({ takes: (one) => one !== TOKEN });
+  const outcome = await syncEd({
     ...parts(moodleOf(7)).parts,
+    openBehind: () => expect.unreachable(),
     ed: createEd(async (request) => {
       token = 'newer.made-up.one';
       return gate(request);
@@ -155,6 +159,7 @@ test('a newer sign-in that came during the refusal is kept', async () => {
       },
     },
   });
+  expect(outcome).toBe('done');
   expect(token).toBe('newer.made-up.one');
 });
 

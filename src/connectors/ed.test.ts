@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createEd, readAccount, readThreads, toHtml } from './ed';
+import { createEd, readAccount, readThreads, signInEnds, toHtml } from './ed';
 import {
   accountAnswer,
   madeUpEdGate,
@@ -7,6 +7,7 @@ import {
   TOKEN,
   TOO_MANY,
   threadsAnswer,
+  tokenUntil,
 } from './ed.fixture';
 import type { Answer } from './gate';
 
@@ -43,6 +44,23 @@ test('the account and its courses are read, and nothing personal is kept', async
     },
   });
   expect(requests).toEqual([{ ed: 'account', token: TOKEN }]);
+});
+
+test('a sign-in says when it ends; one that does not is no fault', () => {
+  const end = Date.UTC(2026, 10, 20);
+  expect(signInEnds(tokenUntil(end))).toBe(end);
+  const middle = (value: unknown) => `a.${btoa(JSON.stringify(value))}.b`;
+  for (const other of [
+    TOKEN,
+    '',
+    'a.b',
+    middle({}),
+    middle({ exp: 'soon' }),
+    middle({ exp: 0 }),
+    middle({ exp: null }),
+    middle(null),
+  ])
+    expect(signInEnds(other)).toBeUndefined();
 });
 
 test('an account without courses is an empty list, not a failure', () => {

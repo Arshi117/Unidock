@@ -1,23 +1,26 @@
 import { createRoot } from 'react-dom/client';
 import type { Announcements } from '../../src/core/announcements';
 import type { Tick } from '../../src/core/deadlines';
+import { readSettings } from '../../src/core/settings';
 import { pointInTime } from '../../src/core/time';
 import type { Move } from '../../src/core/units';
 import { App } from '../../src/pages/App';
 import type { Overview } from '../../src/store/moodle';
 import '../../src/pages/app.css';
-import type { Language } from '../../src/pages/texts';
 import { isNight, setNight } from '../../src/pages/theme';
 import {
   NEWS_SCREENS,
   NOW,
   SCREENS,
   type ScreenName,
+  SETTINGS_SCREENS,
+  TODAY_SCREENS,
   UNIT_SCREENS,
 } from './made-up';
 
 /*
- * Shows the real page with made-up data: ?screen=usual&language=en&zone=…
+ * Shows the real page with made-up data: ?screen=usual&language=en&zone=…&chosen=…
+ * `zone` is the computer's, `chosen` the one set in Settings.
  * It is no part of the extension.
  */
 const asked = new URLSearchParams(location.search);
@@ -29,41 +32,65 @@ Object.assign(window, { sent });
 const moves: Move[] = [];
 let ticks: Tick[] = [];
 const overview = () =>
-  ({ ...SCREENS, ...UNIT_SCREENS, ...NEWS_SCREENS })[screen](moves, ticks);
+  ({
+    ...SCREENS,
+    ...UNIT_SCREENS,
+    ...NEWS_SCREENS,
+    ...TODAY_SCREENS,
+    ...SETTINGS_SCREENS,
+  })[screen](moves, ticks);
 let showAgain = (_: Overview) => {};
 
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
 setNight(isNight(pointInTime(Date.now())));
-createRoot(root).render(
-  <App
-    language={(asked.get('language') ?? 'en') as Language}
-    timeZone={asked.get('zone') ?? 'Australia/Melbourne'}
-    watch={(show, fail) => {
-      showAgain = show;
-      const saved = overview();
-      if (saved) show(saved);
-      else fail();
-      return () => {};
-    }}
-    watchNews={(show) => {
-      const saved = overview();
-      show(
-        saved && 'news' in saved ? (saved.news as Announcements) : undefined,
-      );
-      return () => {};
-    }}
-    send={async (command) => {
-      sent.push(command.type);
-      if (screen === 'fault' && command.type !== 'opened')
-        throw new Error('made up');
-      if (command.type === 'moveUnit')
-        moves.push({ id: command.unit, to: command.to, at: NOW });
-      else if (command.type === 'markDone')
-        ticks = command.done ? [...ticks, { id: command.item, at: NOW }] : [];
-      else return;
-      const saved = overview();
-      if (saved) showAgain(saved);
-    }}
-  />,
-);
+const page = createRoot(root);
+let settings = readSettings([
+  { id: 'language', value: asked.get('language') },
+  { id: 'zone', value: asked.get('chosen') },
+]);
+let computer = asked.get('zone') ?? 'Australia/Melbourne';
+/** As if the computer had travelled while the page was open. */
+Object.assign(window, {
+  travel: (zone: string) => {
+    computer = zone;
+    show();
+  },
+});
+const show = () =>
+  page.render(
+    <App
+      settings={settings}
+      computerZone={() => computer}
+      watch={(show, fail) => {
+        showAgain = show;
+        const saved = overview();
+        if (saved) show(saved);
+        else fail();
+        return () => {};
+      }}
+      watchNews={(show) => {
+        const saved = overview();
+        show(
+          saved && 'news' in saved ? (saved.news as Announcements) : undefined,
+        );
+        return () => {};
+      }}
+      send={async (command) => {
+        sent.push(command.type);
+        if (screen === 'fault' && command.type !== 'opened')
+          throw new Error('made up');
+        if (command.type === 'moveUnit')
+          moves.push({ id: command.unit, to: command.to, at: NOW });
+        else if (command.type === 'markDone')
+          ticks = command.done ? [...ticks, { id: command.item, at: NOW }] : [];
+        else if (command.type === 'changeSetting') {
+          settings = { ...settings, [command.name]: command.value };
+          return show();
+        } else return;
+        const saved = overview();
+        if (saved) showAgain(saved);
+      }}
+    />,
+  );
+show();

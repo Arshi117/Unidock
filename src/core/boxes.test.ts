@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { inBoxes, unitChoices } from './boxes';
+import { inBoxes, onToday, unitChoices } from './boxes';
 import type { DeadlineLists, Row } from './deadlines';
+import { dueSoon } from './schedule';
 import { pointInTime } from './time';
 
 const ZONE = 'Australia/Melbourne';
@@ -51,7 +52,7 @@ describe('each deadline stands in one box', () => {
     ];
     expect(boxes({ dated })).toEqual({
       next: 'this minute',
-      overdue: ['last night', 'old'],
+      overdue: ['old', 'last night'],
       thisWeek: ['Sunday'],
       nextWeek: ['Monday', 'next Sunday'],
       later: ['after'],
@@ -141,6 +142,101 @@ describe('each deadline stands in one box', () => {
     expect([next, ...Object.values(others).flat()].sort()).toEqual([
       ...'123456',
     ]);
+  });
+});
+
+describe('Today: what is overdue, to check, or due in the next seven days', () => {
+  const ids = (given: Partial<DeadlineLists>) => {
+    const { check, overdue, coming } = onToday(lists(given), NOW);
+    const names = (rows: readonly Row[]) => rows.map(({ id }) => id);
+    return [names(check), names(overdue), names(coming)];
+  };
+
+  test('from this minute to exactly seven days from now, soonest first', () => {
+    const dated = [
+      row('long ago', '2026-09-01T12:00'),
+      row('a minute ago', '2026-10-14T09:40'),
+      row('this minute', '2026-10-14T09:41'),
+      row('tomorrow', '2026-10-15T12:00'),
+      row('in 7 days', '2026-10-21T09:41'),
+      row('a minute later', '2026-10-21T09:42'),
+    ];
+    expect(ids({ dated })).toEqual([
+      [],
+      ['long ago', 'a minute ago'],
+      ['this minute', 'tomorrow', 'in 7 days'],
+    ]);
+  });
+
+  test('handed-in work stands in its place until its date', () => {
+    const submitted = { progress: 'submitted' } as const;
+    expect(
+      ids({
+        dated: [row('open', '2026-10-16T12:00')],
+        done: [
+          row('past', '2026-10-13T12:00', submitted),
+          row('first', '2026-10-15T12:00', submitted),
+          row('after 7 days', '2026-10-22T12:00', submitted),
+          row('ticked', '2026-10-15T12:00', { progress: 'complete' }),
+        ],
+      }),
+    ).toEqual([[], [], ['first', 'open']]);
+  });
+
+  test('a doubtful date is there whenever it may be, and one that is missing', () => {
+    const check = [
+      row('far', '2026-12-01T12:00', { doubtful: true }),
+      row('unread', undefined, { doubtful: true }),
+    ];
+    expect(ids({ check })).toEqual([['far', 'unread'], [], []]);
+  });
+
+  test('past work with a mark is gone, and what has no date is not there', () => {
+    const marked = row('a', '2026-10-12T12:00', { marked: true });
+    expect(ids({ dated: [marked], noDate: [row('b')] })).toEqual([[], [], []]);
+  });
+
+  test('it is what Deadlines shows of these days, and no box else', () => {
+    const given = lists({
+      check: [row('1', '2026-10-16T12:00', { doubtful: true })],
+      dated: [
+        row('2', '2026-10-01T12:00'),
+        row('3', '2026-10-15T12:00'),
+        // Of another week, but not yet seven days away.
+        { ...row('4', '2026-10-19T12:00'), unitId: 9, unit: 'A hub' },
+        row('5', '2026-10-24T12:00'),
+      ],
+    });
+    const today = onToday(given, NOW);
+    const { next, overdue, check, thisWeek, nextWeek } = inBoxes(
+      given,
+      NOW,
+      ZONE,
+    );
+    expect(today.overdue).toEqual(overdue);
+    expect(today.check).toEqual(check);
+    expect([...today.coming, row('5', '2026-10-24T12:00')]).toEqual([
+      next,
+      ...thisWeek,
+      ...nextWeek,
+    ]);
+  });
+
+  test('the number on the icon counts the same days', () => {
+    const lastRead = { at: NOW, from: NOW, until: NOW };
+    const dated = [
+      row('in 7 days', '2026-10-21T09:41'),
+      row('a minute later', '2026-10-21T09:42'),
+    ];
+    const given = lists({ dated });
+    const state = {
+      lists: given,
+      lastRead,
+      lastTry: { at: NOW, outcome: 'done' as const },
+      unread: [],
+    };
+    expect(onToday(given, NOW).coming.length).toBe(1);
+    expect(dueSoon(state, NOW)).toBe(1);
   });
 });
 

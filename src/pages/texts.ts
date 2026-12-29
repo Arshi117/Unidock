@@ -1,10 +1,22 @@
+import type { Language } from '../core/settings';
+
 /** Every text of Unidock's own, in English and in 简体中文 (P-07, D-04). */
 
 const en = {
+  dueSoon: 'Due in the next 7 days',
+  comingCount: '{n} coming',
+  checkCount: '{n} to check',
+  withoutDate: 'No date',
+  unreadNews: 'Unread announcements',
+  announcement: 'Announcement',
   deadlines: 'Deadlines',
   announcements: 'Announcements',
   allUnits: 'All units',
   manageUnits: 'Manage units',
+  settings: 'Settings',
+  appearance: 'Appearance',
+  language: 'Language',
+  settingFailed: 'Your choice could not be saved. Please try again.',
   semester: 'This semester',
   completed: 'Completed',
   moveToCompleted: 'Move to Completed',
@@ -72,7 +84,6 @@ const en = {
   newTab: '(opens in a new tab)',
   tryAgain: 'Try again',
   close: 'Close',
-  gotIt: 'Got it',
   next: 'Next',
   nextOf: ', {kind} in {unit}',
   overdue: 'Overdue',
@@ -154,8 +165,31 @@ const en = {
   otherAccountTitle: 'You are signed in to {site} with a different account',
   otherAccount:
     'The data saved here belongs to the other one, so it is hidden and nothing new was saved. It is back when that account is signed in and you come back here.',
-  otherZone:
+  zoneAsMoodle:
     'Times here are {shown}, the same as Moodle. This computer is on {computer}.',
+  zoneStill:
+    'Times here are still {shown}. Moodle and this computer are on {computer}.',
+  zoneThree:
+    'Times here are {shown}. Moodle is on {moodle}, and this computer is on {computer}.',
+  zoneUnknown: 'Times here are {shown}. This computer is on {computer}.',
+  useZone: 'Use {zone}',
+  keepZone: 'Keep {zone}',
+  timesNowIn: 'Times are now in {zone}',
+  timeZone: 'Time zone',
+  sameAsMoodle: 'Same as Moodle',
+  recommended: 'Recommended',
+  zoneOfMoodle: '{zone}, read from your Moodle account',
+  zoneNotRead:
+    'Not read from your Moodle account yet. Until then, the time of this computer: {zone}',
+  choosePlace: 'Choose a place',
+  zoneOfComputer: 'This computer is on {zone}',
+  place: 'Place',
+  onlyShown: 'This only changes how times are shown, not when work is due. ',
+  zoneExample: 'A deadline at 23:55 {moodle} is {time} {other}.',
+  zoneExampleNextDay:
+    'A deadline at 23:55 {moodle} is {time} {other} on the next day.',
+  zoneExampleDayBefore:
+    'A deadline at 23:55 {moodle} is {time} {other} on the day before.',
   interrupted: 'The update stopped because of a fault in Unidock.',
   storeFailed:
     'The saved data on this computer cannot be opened. Close and open this page to try again.',
@@ -165,10 +199,20 @@ const en = {
 export type Texts = Readonly<Record<keyof typeof en, string>>;
 
 const zh: Texts = {
+  dueSoon: '未来 7 天截止',
+  comingCount: '{n} 项即将截止',
+  checkCount: '{n} 项要核对',
+  withoutDate: '日期未定',
+  unreadNews: '未读公告',
+  announcement: '公告',
   deadlines: '截止日期',
   announcements: '公告',
   allUnits: '所有单元',
   manageUnits: '管理单元',
+  settings: '设置',
+  appearance: '外观',
+  language: '语言',
+  settingFailed: '没能保存你的选择，请再试一次。',
   semester: '本学期',
   completed: '已结束',
   moveToCompleted: '移到已结束',
@@ -234,7 +278,6 @@ const zh: Texts = {
   newTab: '（在新标签页打开）',
   tryAgain: '重试',
   close: '关闭',
-  gotIt: '知道了',
   next: '下一项',
   nextOf: '，{unit} 的{kind}',
   overdue: '已逾期',
@@ -313,14 +356,38 @@ const zh: Texts = {
   otherAccountTitle: '你在 {site} 上登录的是另一个账号',
   otherAccount:
     '这里保存的数据属于原来的账号，所以已隐藏，也没有保存新内容。重新登录原来的账号并回到本页后，数据会重新显示。',
-  otherZone: '这里显示的是{shown}，和 Moodle 一致。这台电脑用的是{computer}。',
+  zoneAsMoodle:
+    '这里显示的是{shown}，和 Moodle 一致。这台电脑用的是{computer}。',
+  zoneStill: '这里显示的仍是{shown}。Moodle 和这台电脑用的都是{computer}。',
+  zoneThree:
+    '这里显示的是{shown}。Moodle 用的是{moodle}，这台电脑用的是{computer}。',
+  zoneUnknown: '这里显示的是{shown}。这台电脑用的是{computer}。',
+  useZone: '改用{zone}',
+  keepZone: '保持{zone}',
+  timesNowIn: '现在显示的是{zone}',
+  timeZone: '时区',
+  sameAsMoodle: '和 Moodle 一致',
+  recommended: '推荐',
+  zoneOfMoodle: '{zone}，读取自你的 Moodle 账号',
+  zoneNotRead: '还没有从你的 Moodle 账号读到时区，先用这台电脑的{zone}',
+  choosePlace: '选择一个地方',
+  zoneOfComputer: '这台电脑用的是{zone}',
+  place: '地方',
+  onlyShown: '这只改变时间的显示方式，不会改变截止时间。',
+  zoneExample: '{moodle} 23:55 截止，就是{other} {time}。',
+  zoneExampleNextDay: '{moodle} 23:55 截止，就是{other}第二天 {time}。',
+  zoneExampleDayBefore: '{moodle} 23:55 截止，就是{other}前一天 {time}。',
   interrupted: 'Unidock 出了故障，更新中断了。',
   storeFailed: '无法打开这台电脑上已保存的数据。请关闭并重新打开本页再试。',
 };
 
-export const texts = { en, 'zh-CN': zh } satisfies Record<string, Texts>;
+export const texts: Readonly<Record<Language, Texts>> = { en, 'zh-CN': zh };
 
-export type Language = keyof typeof texts;
+/** Each language by its own name, so that whoever reads it finds it. */
+export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = {
+  en: 'English',
+  'zh-CN': '简体中文',
+};
 
 /** Puts values in the places of a text that are marked with braces. */
 export const fill = (text: string, values: Record<string, string | number>) =>

@@ -1,11 +1,6 @@
-import {
-  clocksDiffer,
-  clockTime,
-  daysFrom,
-  type PointInTime,
-  weeksFrom,
-} from '../core/time';
-import { fill, type Language, type Texts, texts } from './texts';
+import type { Language } from '../core/settings';
+import { clockTime, daysFrom, type PointInTime, weeksFrom } from '../core/time';
+import { fill, type Texts, texts } from './texts';
 
 /** Day before month, as students in Australia and Malaysia write. */
 const LOCALE: Record<Language, string> = { en: 'en-AU', 'zh-CN': 'zh-CN' };
@@ -37,23 +32,24 @@ const FORM: Record<
 };
 
 /**
- * The zone to write times in: the one of the Moodle account, or the computer's
- * while that is not known. It is named beside each time when the computer shows
- * another time, or when Moodle's zone is not known (P-16).
+ * Chrome and Edge have no Chinese names for cities and leave them in English:
+ * these are the ones a student of Monash is likely to meet.
  */
-export function zoneShown(
-  moodle: string | undefined,
-  computer: string,
-  now: PointInTime,
-) {
-  return {
-    timeZone: moodle ?? computer,
-    named: moodle === undefined || clocksDiffer(moodle, computer, now),
-  };
-}
+const CITIES: Readonly<Record<string, string>> = {
+  Melbourne: '墨尔本',
+  Sydney: '悉尼',
+  Brisbane: '布里斯班',
+  Adelaide: '阿德莱德',
+  Perth: '珀斯',
+  Jakarta: '雅加达',
+};
 
 /** What people call the zone, such as "Melbourne time". */
-function zoneName(language: Language, timeZone: string, now: PointInTime) {
+export function zoneName(
+  language: Language,
+  timeZone: string,
+  now: PointInTime,
+) {
   // Only plain English names zones by their city; "en-AU" says "AEDT".
   const name = new Intl.DateTimeFormat(language, {
     timeZone,
@@ -61,7 +57,11 @@ function zoneName(language: Language, timeZone: string, now: PointInTime) {
   })
     .formatToParts(now)
     .find(({ type }) => type === 'timeZoneName')?.value;
-  return (name ?? timeZone).replace(/ Time$/, ' time');
+  return (name ?? timeZone)
+    .replace(/ Time$/, ' time')
+    .replace(/^([\w ]+)时间$/, (_, city) =>
+      Object.hasOwn(CITIES, city) ? `${CITIES[city]}时间` : `${city} 时间`,
+    );
 }
 
 /** Writes points in time in one zone. The only place that applies a zone. */
@@ -101,6 +101,16 @@ export function dateWriter(
   const nearWord = (at: PointInTime) =>
     ({ '-1': t.yesterday, 0: t.today, 1: t.tomorrow })[days(at)];
 
+  const shortDay = (at: PointInTime) => {
+    const away = days(at);
+    if (Math.abs(away) >= 7) return withYear(at, form.day(words(at)));
+    return away < 0
+      ? words(at).weekday
+      : away === 0
+        ? t.today
+        : form.weekday(words(at));
+  };
+
   return {
     /** The name of the zone. */
     zone,
@@ -120,18 +130,10 @@ export function dateWriter(
         ? form.weekday(words(at))
         : withYear(at, form.day(words(at)));
     },
+    /** The date of `dayAndTime` alone: "Tue", "26 Sept" */
+    shortDay,
     /** "Tue 23:55" for the days around now, then "26 Sept 23:55" */
-    dayAndTime: (at: PointInTime) => {
-      const near = Math.abs(days(at)) < 7;
-      const date = near
-        ? days(at) < 0
-          ? words(at).weekday
-          : days(at) === 0
-            ? t.today
-            : form.weekday(words(at))
-        : withYear(at, form.day(words(at)));
-      return `${date} ${clock(at)}${tail}`;
-    },
+    dayAndTime: (at: PointInTime) => `${shortDay(at)} ${clock(at)}${tail}`,
     /** "Fri 23 Oct" */
     date: (at: PointInTime) => withYear(at, form.both(words(at))),
     /** "Wed 14 Oct, 23:55", for a clock beside the one shown */

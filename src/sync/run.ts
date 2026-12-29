@@ -1,4 +1,4 @@
-import type { Ed } from '../connectors/ed';
+import { type Ed, signInEnds } from '../connectors/ed';
 import type { Moodle, Session } from '../connectors/moodle';
 import {
   type Forum,
@@ -19,6 +19,7 @@ import {
   unitOfJob,
 } from '../core/jobs';
 import type { Read, Reason, SyncOutcome } from '../core/reading';
+import { isRunningOut } from '../core/schedule';
 import { monthsAround, type PointInTime, pointInTime } from '../core/time';
 import { type EdCourse, edUnit, isCompleted, moodleUnit } from '../core/units';
 import {
@@ -48,6 +49,7 @@ import {
   saveJobs,
   saveRead,
 } from '../store/moodle';
+import { type RenewParts, renewEd } from './renew';
 
 /** A semester back, for what is overdue, and half a year ahead. */
 const MONTHS_BACK = 5;
@@ -359,28 +361,65 @@ export type EdSignInKeeper = Readonly<{
   forget: (token: string) => Promise<void>;
 }>;
 
-type EdParts = SyncParts & Readonly<{ ed: Ed; signIn: EdSignInKeeper }>;
+type EdParts = SyncParts &
+  RenewParts &
+  Readonly<{
+    ed: Ed;
+    signIn: EdSignInKeeper;
+    /** The student has just opened Unidock. */
+    opened?: boolean;
+  }>;
 
 /**
  * Reads the account and the courses on Ed, then the announcements of each. It
  * shares nothing with the sync of Moodle, so either site can fail alone (G-03).
+ *
+ * Without a good sign-in it first tries once to get one, and only then notes
+ * that the student is signed out: the page asks after the try, not before it.
  */
 export async function syncEd(parts: EdParts): Promise<SyncOutcome> {
-  const { ed, signIn, moodle, database, now, online } = parts;
+  const { signIn, database, now, opened = false } = parts;
   const at = pointInTime(now().getTime());
-  const fail = async (outcome: Exclude<SyncOutcome, 'done'>) => {
-    await noteEdFailure(database, outcome, at);
-    return outcome;
-  };
-  const token = await signIn.read();
-  if (!token) return fail('signedOut');
-  if (!online()) return fail('offline');
-  const account = await ed.account(token);
-  if (!account.ok) {
-    // Refused, so it is of no more use (D-06). Any other failure keeps it.
-    if (account.reason === 'signedOut') await signIn.forget(token);
-    return fail(account.reason);
+  let token = await signIn.read();
+  const poor = !token || isRunningOut(signInEnds(token), at);
+  if (poor) {
+    await renewEd(parts, { opened });
+    token = await signIn.read();
   }
+  let outcome = token ? await readEd(token, parts, at) : 'signedOut';
+  if (outcome === 'signedOut' && token) {
+    // Refused, so it is of no more use (D-06). Any other failure keeps it.
+    const refused = token;
+    await signIn.forget(refused);
+    if (!poor) {
+      token = await signIn.read();
+      // Unless a newer one has come meanwhile.
+      if (!token) await renewEd(parts, { opened, refused });
+      token = await signIn.read();
+      if (token && token !== refused) outcome = await readEd(token, parts, at);
+      // Ed's page can hand over the refused one again.
+      if (token && outcome === 'signedOut') await signIn.forget(token);
+    }
+  }
+  if (outcome === 'done') {
+    const lasting = !!token && !isRunningOut(signInEnds(token), at);
+    await endEdRead(database, at, lasting);
+  }
+  // Another account is noted where it is seen.
+  else if (outcome !== 'otherAccount')
+    await noteEdFailure(database, outcome, at);
+  return outcome;
+}
+
+async function readEd(
+  token: string,
+  parts: EdParts,
+  at: PointInTime,
+): Promise<SyncOutcome> {
+  const { ed, moodle, database, online } = parts;
+  if (!online()) return 'offline';
+  const account = await ed.account(token);
+  if (!account.ok) return account.reason;
   // Before an Ed account is taken as the owner of the data, look whether
   // Moodle shows the same person as before (P-17).
   if ((await readEdState(database)).accountId === undefined) {
@@ -389,11 +428,7 @@ export async function syncEd(parts: EdParts): Promise<SyncOutcome> {
   }
   const saved = await saveCourses(database, { ...account.value, at });
   if (saved !== 'done') return saved;
-  const failure = await readAnnouncements(token, parts, at);
-  if (failure === 'signedOut') await signIn.forget(token);
-  if (failure) return fail(failure);
-  await endEdRead(database, at);
-  return 'done';
+  return (await readAnnouncements(token, parts, at)) ?? 'done';
 }
 
 /**

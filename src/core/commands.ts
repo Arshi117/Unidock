@@ -1,3 +1,4 @@
+import { readChange, type SettingChange } from './settings';
 import type { Group, UnitKey } from './units';
 
 /**
@@ -27,8 +28,10 @@ export function readEdSignIn(message: unknown): EdSignIn | undefined {
 export type Command =
   /** The student pressed "Sync now". */
   | { readonly type: 'syncNow' }
-  /** The page was opened or looked at again: read, unless that was just done. */
+  /** The page was opened: read, unless that was just done. */
   | { readonly type: 'opened' }
+  /** It is looked at again. The same, but no tab opens for it (D-09). */
+  | { readonly type: 'lookedAt' }
   /** The student moved a unit to the other group (A-15). */
   | {
       readonly type: 'moveUnit';
@@ -43,7 +46,9 @@ export type Command =
       readonly type: 'markDone';
       readonly item: string;
       readonly done: boolean;
-    };
+    }
+  /** The student chose something in Settings (S-09). */
+  | (Readonly<{ type: 'changeSetting' }> & SettingChange);
 
 const isUnitKey = (value: unknown): value is UnitKey =>
   typeof value === 'string' && /^(moodle|ed):[1-9]\d*$/.test(value);
@@ -56,7 +61,11 @@ const isItem = (value: unknown): value is string =>
 export function readCommand(message: unknown): Command | undefined {
   if (typeof message !== 'object' || message === null) return undefined;
   if (!('type' in message)) return undefined;
-  if (message.type === 'syncNow' || message.type === 'opened')
+  if (
+    message.type === 'syncNow' ||
+    message.type === 'opened' ||
+    message.type === 'lookedAt'
+  )
     return { type: message.type };
   if (message.type === 'markDone') {
     if (!('item' in message) || !('done' in message)) return undefined;
@@ -64,6 +73,11 @@ export function readCommand(message: unknown): Command | undefined {
     return isItem(item) && typeof done === 'boolean'
       ? { type: 'markDone', item, done }
       : undefined;
+  }
+  if (message.type === 'changeSetting') {
+    if (!('name' in message) || !('value' in message)) return undefined;
+    const change = readChange(message.name, message.value);
+    return change && { type: 'changeSetting', ...change };
   }
   if (message.type !== 'moveUnit') return undefined;
   if (!('unit' in message) || !('to' in message)) return undefined;

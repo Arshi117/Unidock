@@ -22,7 +22,9 @@ import { readAnnouncements } from '../store/announcements';
 import { openDatabase } from '../store/database';
 import { moveAnyUnit, readEdSyncState } from '../store/ed';
 import { dropRun, readOverview, readSyncState } from '../store/moodle';
+import { changeSetting, readSavedSettings } from '../store/settings';
 import { markDone } from '../store/ticks';
+import type { OpenBehind } from '../sync/renew';
 import { type EdSignInKeeper, sync, syncEd } from '../sync/run';
 import { ED_ORIGIN } from '../university/monash';
 
@@ -33,6 +35,9 @@ const GO_ON = 'go on';
 
 /** The name of the sign-in to Ed in the extension's own storage. */
 const ED_TOKEN = 'edToken';
+
+/** The name under which the open tab behind is noted until the browser ends. */
+const BEHIND = 'tabBehind';
 
 const now = () => pointInTime(Date.now());
 
@@ -70,6 +75,53 @@ export default defineBackground(() => {
   };
   closed.catch(() => {});
 
+  /** A tab that Unidock opened behind, while it is open and not looked at. */
+  let behind: number | undefined;
+  const session = browser.storage.session;
+  const closeBehind = async (id: number) => {
+    const tab = await browser.tabs.get(id).catch(() => undefined);
+    // Its number may be that of another tab by now. The browser shows the
+    // address only of sites that Unidock may read.
+    if (!tab || tab.active || !tab.url?.startsWith(ED_ORIGIN)) return;
+    await browser.tabs.remove(id).catch(() => {});
+  };
+  // The browser stopped this program while one was open.
+  const tidied = session.get(BEHIND).then(async ({ [BEHIND]: id }) => {
+    if (typeof id !== 'number') return;
+    await closeBehind(id);
+    await session.remove(BEHIND);
+  });
+  tidied.catch(() => {});
+
+  const openBehind: OpenBehind = async (url) => {
+    await tidied.catch(() => {});
+    const windows = await browser.windows.getAll({ windowTypes: ['normal'] });
+    const open = windows.filter(({ incognito }) => !incognito);
+    const windowId = (open.find(({ focused }) => focused) ?? open[0])?.id;
+    if (windowId === undefined) return undefined;
+    const tab = await browser.tabs
+      .create({ url, windowId, active: false })
+      .catch(() => undefined);
+    const id = tab?.id;
+    if (id === undefined) return undefined;
+    behind = id;
+    // Once the student has looked at it, it is theirs.
+    const look = ({ tabId }: { tabId: number }) => {
+      if (tabId === id) behind = undefined;
+    };
+    browser.tabs.onActivated.addListener(look);
+    await session.set({ [BEHIND]: id });
+    return {
+      close: async () => {
+        browser.tabs.onActivated.removeListener(look);
+        const ours = behind === id;
+        behind = undefined;
+        if (ours) await closeBehind(id);
+        await session.remove(BEHIND);
+      },
+    };
+  };
+
   const showBadge = async () => {
     const saved = await database;
     const known = onIcon(
@@ -86,8 +138,11 @@ export default defineBackground(() => {
           : count > 99
             ? '99+'
             : String(count);
+    const { language } = await readSavedSettings(saved);
     await browser.action.setBadgeText({ text });
-    await browser.action.setTitle({ title: badgeTitle(texts.en, known) });
+    await browser.action.setTitle({
+      title: badgeTitle(texts[language], known),
+    });
   };
 
   const run = async (): Promise<SyncOutcome | 'paused'> => {
@@ -129,10 +184,30 @@ export default defineBackground(() => {
 
   // Ed has its own, so that neither site waits for the other (G-03).
   let readingEd: Promise<SyncOutcome> | undefined;
-  const readEd = async () => {
+  /** It waits for a sign-in, and reads whichever is there then. */
+  let renewing = false;
+  const readEd = async (opened: boolean) => {
     const outcome = await syncEd({
       ed,
       signIn,
+      opened,
+      openBehind: async (address) => {
+        // Before the script in the tab can say anything.
+        renewing = true;
+        const tab = await openBehind(address);
+        if (!tab) {
+          renewing = false;
+          return undefined;
+        }
+        return {
+          close: async () => {
+            renewing = false;
+            await tab.close();
+          },
+        };
+      },
+      pause: (milliseconds) =>
+        new Promise((over) => setTimeout(over, milliseconds)),
       moodle,
       database: await database,
       now: () => new Date(),
@@ -142,17 +217,20 @@ export default defineBackground(() => {
     await showBadge();
     return outcome;
   };
-  const syncEdNow = () => {
-    readingEd ??= navigator.locks.request('sync ed', readEd).finally(() => {
-      readingEd = undefined;
-    });
+  const syncEdNow = (opened = false) => {
+    readingEd ??= navigator.locks
+      .request('sync ed', () => readEd(opened))
+      .finally(() => {
+        readingEd = undefined;
+      });
     return readingEd;
   };
-  const syncEdIfDue = async () => {
+  const syncEdIfDue = async (opened: boolean) => {
     if (readingEd || isDue(await readEdSyncState(await database), now()))
-      await syncEdNow();
+      await syncEdNow(opened);
   };
-  const syncBothIfDue = () => all(syncIfDue(), syncEdIfDue());
+  const syncBothIfDue = (opened = false) =>
+    all(syncIfDue(), syncEdIfDue(opened));
 
   /** Ed has a new sign-in, or none any more: look at once who that is. */
   const takeEdSignIn = async ({ token }: EdSignIn) => {
@@ -160,6 +238,7 @@ export default defineBackground(() => {
     if (token === ((await signIn.read()) ?? null)) return;
     if (token) await storage.set({ [ED_TOKEN]: token });
     else await storage.remove(ED_TOKEN);
+    if (renewing) return;
     // One that is under way began with the old one.
     await readingEd?.catch(() => {});
     await syncEdNow();
@@ -177,7 +256,7 @@ export default defineBackground(() => {
       await syncBothIfDue();
     }
   });
-  browser.runtime.onStartup.addListener(syncBothIfDue);
+  browser.runtime.onStartup.addListener(() => syncBothIfDue());
 
   browser.action.onClicked.addListener(async () => {
     await browser.tabs.create({ url: browser.runtime.getURL('/app.html') });
@@ -185,9 +264,14 @@ export default defineBackground(() => {
 
   const obey = async (command: Command) => {
     if (command.type === 'syncNow') await all(syncNow(), syncEdNow());
-    else if (command.type === 'opened') await syncBothIfDue();
+    else if (command.type === 'opened') await syncBothIfDue(true);
+    else if (command.type === 'lookedAt') await syncBothIfDue();
     else if (command.type === 'markDone') {
       await markDone(await database, command.item, command.done, now());
+      await showBadge();
+    } else if (command.type === 'changeSetting') {
+      await changeSetting(await database, command);
+      // Its words follow the language.
       await showBadge();
     } else {
       const { unit, to } = command;

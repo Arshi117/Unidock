@@ -574,5 +574,82 @@ export const NEWS_SCREENS = {
   }),
 };
 
+/** Of a deadline-rich week, with more unread ones than Today shows at first. */
+const MANY_UNREAD = Array.from({ length: 12 }, (_, n) =>
+  row(
+    200 + n,
+    1 + (n % 8),
+    `2026-10-13T10:${59 - n}`,
+    n === 2
+      ? 'Teams with a missing member: read this before you submit part 2 of the group project, or your mark may be lower'
+      : `Week 10 note ${n + 1}`,
+  ),
+);
+const today = (
+  { made, units, ...more }: Change & Partial<Pick<Overview, 'newsFailed'>>,
+  saved: Announcements | undefined,
+) => ({
+  ...overview({ ...(made ? { made } : {}), ...(units ? { units } : {}) }),
+  ...more,
+  news: saved,
+});
+
+/** The states of Today (S-03) that neither of its two pages has alone. */
+export const TODAY_SCREENS = {
+  today: () => today({}, { ...NONE, rows: NEWS }),
+  todayFull: () =>
+    today({ made: FULL }, { ...NONE, rows: [...NEWS, ...MANY_UNREAD] }),
+  todayEmpty: () => today({ made: [] }, NONE),
+  /** A page that is no unit, a date that is missing, and gaps in the news. */
+  todayPartly: () =>
+    today(
+      {
+        made: [
+          ...USUAL,
+          quiz(9, 'Library skills quiz', '2026-10-17T17:00'),
+          assignment(3, 'Field sketch upload', '2026-10-16T23:55', {
+            more: { list: 'unreadable' },
+          }),
+        ],
+        units: [
+          ...UNITS.map((unit) =>
+            unit.id === 3
+              ? { ...unit, lists: { at: READ, complete: false } }
+              : unit,
+          ),
+          { id: 9, name: 'Library skills' },
+        ],
+        newsFailed: { since: at('2026-10-14T07:30') },
+      },
+      {
+        ...NONE,
+        rows: NEWS,
+        notRead: ['ABC1004'],
+        failed: [{ unit: 'ABC1003', path: '/course/view.php?id=3' }],
+        elsewhere: [
+          {
+            unit: 'ABC1005',
+            name: 'Unit news',
+            path: '/mod/forum/view.php?id=5',
+          },
+        ],
+      },
+    ),
+  todayEdLoading: () => today({ ed: {} }, { ...NONE, rows: NEWS.slice(1, 2) }),
+  /** Ed answered first: its announcements are there, Moodle's nothing yet. */
+  todayMoodleLoading: () => ({
+    ...nothing({ running: READ, ed: ED_READ }),
+    news: { ...NONE, rows: NEWS.slice(0, 1), noneOnMoodle: true },
+  }),
+  todayNewsNotRead: () => today({}, undefined),
+};
+
+/** The states of Settings (S-09). It does not depend on what was read. */
+export const SETTINGS_SCREENS = { settings: () => overview() };
+
 export type ScreenName =
-  keyof typeof SCREENS | keyof typeof UNIT_SCREENS | keyof typeof NEWS_SCREENS;
+  | keyof typeof SCREENS
+  | keyof typeof UNIT_SCREENS
+  | keyof typeof NEWS_SCREENS
+  | keyof typeof TODAY_SCREENS
+  | keyof typeof SETTINGS_SCREENS;

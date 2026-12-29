@@ -5,8 +5,15 @@ import { type Answer, type EdRequest, THREADS_AT_ONCE } from './gate';
  * No real answer was copied.
  */
 
-/** In the form of a sign-in, and nobody's. */
+/** In the form of a sign-in, and nobody's. Its end cannot be read. */
 export const TOKEN = 'made-up.sign-in.nobody';
+
+/** Another one of the same nobody, which says when it ends. */
+export const tokenUntil = (end: number) => {
+  const middle = btoa(JSON.stringify({ exp: end / 1000, of: 'nobody??>>' }));
+  const written = middle.replaceAll('+', '-').replaceAll('/', '_');
+  return `made-up.${written.replaceAll('=', '')}.nobody`;
+};
 
 export type MadeUpCourse = Readonly<{
   id: number;
@@ -92,6 +99,8 @@ export const threadsAnswer = (
 
 export type MadeUpEd = {
   userId?: number;
+  /** The sign-ins Ed takes; usually only the one above. */
+  takes?: (token: string) => boolean;
   courses?: readonly MadeUpCourse[];
   /** Answers about the account to give instead. The last one stays. */
   instead?: readonly Answer[];
@@ -106,6 +115,7 @@ type ThreadsRequest = Extract<EdRequest, { ed: 'staffThreads' }>;
 export function madeUpEdGate({
   userId = 70,
   courses = Object.values(ED_COURSES),
+  takes = (token) => token === TOKEN,
   instead = [],
   threads = {},
   threadsInstead,
@@ -119,7 +129,7 @@ export function madeUpEdGate({
         ? instead[Math.min(n, instead.length - 1)]
         : threadsInstead?.(request, n);
     if (answer) return answer;
-    if (request.token !== TOKEN) return SIGNED_OUT;
+    if (!takes(request.token)) return SIGNED_OUT;
     if (request.ed === 'account') return accountAnswer(userId, courses);
     const { courseId, offset } = request;
     return threadsAnswer(

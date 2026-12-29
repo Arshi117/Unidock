@@ -20,11 +20,12 @@ Unidock puts them on one page, so that within a minute you know what is due, wha
 teachers announced and what to study next.
 
 > [!NOTE]
-> **Unidock is being built, and there is nothing to install yet.** Three pages work so far, in
-> English: your assignment and quiz deadlines from Moodle, your teachers' announcements from
-> Moodle and Ed, and the page where you sort your units. Unidock reads both sites again by
-> itself. The rest of this page describes the plan. The pictures show the design, with made-up
-> units and marks.
+> **Unidock is being built, and there is nothing to install yet.** Five pages work so far, in
+> English and 简体中文: Today, with what is due in the next 7 days and the unread announcements;
+> your assignment and quiz deadlines from Moodle; your teachers' announcements from Moodle and
+> Ed; the page where you sort your units; and Settings, with the language and the time zone.
+> Unidock reads both sites again by itself. The rest of this page describes the plan. The
+> pictures show the design, with made-up units and marks.
 
 ## What you can do
 
@@ -64,8 +65,10 @@ Handing in work and answering quizzes stay on Moodle and Ed, one click away.
 - Click the icon and Unidock opens in a tab. There is no website and no server.
 - It reads your own Moodle and Ed inside your own signed-in browser, about every 30 minutes
   while the browser is open, and Echo360 when you open a unit's videos.
-- To renew a sign-in, it may open a Moodle, Ed or Echo360 tab in the background for a few
-  seconds. If Monash asks for your password or code, only you can enter it, on Monash's own page.
+- To connect or renew a sign-in, it may open an Ed or Echo360 tab in the background for a few
+  seconds. When Moodle has signed you out, which it does after about 4 hours without use,
+  Unidock asks you to sign in there again. Only you enter your password or code, on Monash's
+  own page.
 - What it reads stays on your computer. Removing the extension deletes it.
 
 ## Before you install
@@ -114,7 +117,7 @@ this will be confirmed with the first release.
 - Search does not look inside files.
 - A deadline that a teacher mentions only in class or in a text cannot be found.
 - Exam dates from Monash's exam timetable, and reading lists (Leganto), are planned, not promised.
-- Not proven yet: sending done and read marks, renewing the Moodle sign-in in the background,
+- Not proven yet: sending done and read marks,
   what each part of a unit is worth, and, in Edge, background reading and playing recordings.
   In Chrome, background reading and playing recordings worked in small tests.
 

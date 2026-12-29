@@ -14,8 +14,10 @@ const RUN_LASTS = 30 * MINUTE;
 const FRESH = 5 * MINUTE;
 /** After this time without a complete sync the badge knows nothing (D-08). */
 const STALE = 2 * 60 * MINUTE;
-/** "Due soon", as on Today: the next seven days (S-03). */
+/** "Due soon", on the icon and on Today: the next seven days (S-03). */
 const SOON = 7 * 24 * 60 * MINUTE;
+export const isSoon = (at: PointInTime, now: PointInTime) =>
+  at >= now && at - now <= SOON;
 
 export type SyncState = Readonly<{
   /** When the sync that is under way began. */
@@ -48,6 +50,33 @@ const isFresh = (
   readAt !== undefined &&
   now - readAt <= STALE &&
   now >= readAt;
+
+/** One try to renew a sign-in, by opening its site in a tab behind (D-09). */
+export type Renewal = Readonly<{
+  at: PointInTime;
+  /** Until the site shows a good sign-in again; so also while it is tried. */
+  failed: boolean;
+}>;
+/** Without the student, a tab opens at most this often. */
+const BETWEEN_RENEWALS = 4 * 60 * MINUTE;
+
+/** Whether a tab may open now. Opening Unidock lifts both limits (D-09). */
+export const mayRenew = (
+  last: Renewal | undefined,
+  now: PointInTime,
+  opened: boolean,
+) =>
+  opened ||
+  !last ||
+  // A clock that was set back must not hold it up for longer.
+  (!last.failed && (now - last.at >= BETWEEN_RENEWALS || now < last.at));
+
+/** A sign-in is renewed when less than this is left of it (D-09). */
+const RENEW_BEFORE = 2 * 24 * 60 * MINUTE;
+
+/** One whose end cannot be read is used until the site refuses it. */
+export const isRunningOut = (end: PointInTime | undefined, now: PointInTime) =>
+  end !== undefined && end - now < RENEW_BEFORE;
 
 export type OnIcon = Readonly<{ due: number; unread: number }>;
 
@@ -93,6 +122,6 @@ export function dueSoon(
   if (unread.some((unit) => !unit.complete)) return undefined;
   if (lists.check.some((row) => row.dates.length === 0)) return undefined;
   return [...lists.check, ...lists.dated].filter(({ dates: [first] }) => {
-    return first !== undefined && first >= now && first - now <= SOON;
+    return first !== undefined && isSoon(first, now);
   }).length;
 }

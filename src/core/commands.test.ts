@@ -6,6 +6,7 @@ test('only the listed commands are understood', () => {
     type: 'syncNow',
   });
   expect(readCommand({ type: 'opened' })).toEqual({ type: 'opened' });
+  expect(readCommand({ type: 'lookedAt' })).toEqual({ type: 'lookedAt' });
   for (const other of [undefined, null, 'syncNow', {}, { type: 'deleteAll' }])
     expect(readCommand(other)).toBeUndefined();
 });
@@ -62,4 +63,26 @@ test('only an item of Moodle is marked done, or not done', () => {
     { item: 'ed:1031' },
   ])
     expect(readCommand({ ...mark, ...wrong })).toBeUndefined();
+});
+
+test('a setting is changed only by its name and to a value it can have', () => {
+  const change = { type: 'changeSetting', name: 'language', value: 'zh-CN' };
+  expect(readCommand({ ...change, more: 1 })).toEqual(change);
+  expect(readCommand({ ...change, value: 'en' })).toBeDefined();
+  for (const value of ['moodle', 'Europe/London'])
+    expect(readCommand({ ...change, name: 'zone', value })).toBeDefined();
+  expect(readCommand({ ...change, name: 'kept', value: '' })).toBeDefined();
+  for (const wrong of [
+    { name: 'colour' },
+    { name: 'toString' },
+    { name: undefined },
+    { value: 'ms' },
+    { value: 'toString' },
+    { value: undefined },
+    { value: ['en'] },
+    { name: 'zone', value: 'Asia/Nowhere' },
+    { name: 'zone', value: 'en' },
+    { name: 'kept', value: 'Asia/Tokyo' },
+  ])
+    expect(readCommand({ ...change, ...wrong })).toBeUndefined();
 });

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
+import { DEFAULTS, zonesOf } from '../core/settings';
 import { pointInTime } from '../core/time';
-import { dateWriter, zoneShown } from './dates';
+import { dateWriter } from './dates';
 
 const at = (iso: string) => pointInTime(Date.parse(iso));
 /** Wednesday 14 October 2026, 09:41 in Melbourne. */
@@ -30,11 +31,37 @@ test('a time names its zone when asked to, and daylight saving is followed', () 
   ).toBe('10月5日 周一，20:55（马来西亚时间）');
 });
 
-test('times follow Moodle, and name the zone only when the computer’s differs', () => {
-  const shown = (moodle: string | undefined, computer: string) => {
-    const zone = zoneShown(moodle, computer, NOW);
-    return dateWriter('en', zone, NOW).full(at('2026-11-06T12:55:00Z'));
+test('times follow the choice, and name the zone only when one differs', () => {
+  const shown = (
+    moodle: string | undefined,
+    computer: string,
+    zone = DEFAULTS.zone,
+    time = '2026-11-06T12:55:00Z',
+  ) => {
+    const { shown, named } = zonesOf(
+      { ...DEFAULTS, zone },
+      moodle,
+      computer,
+      NOW,
+    );
+    return dateWriter('en', { timeZone: shown, named }, NOW).full(at(time));
   };
+  // The case of P-16: 23:55 in Melbourne, on both sides of its clocks going
+  // forward on 4 October 2026.
+  const MALAYSIA = 'Asia/Kuala_Lumpur';
+  for (const [time, inMelbourne, inMalaysia] of [
+    ['2026-10-02T13:55:00Z', 'Fri 2 Oct, 23:55', 'Fri 2 Oct, 21:55'],
+    ['2026-10-05T12:55:00Z', 'Mon 5 Oct, 23:55', 'Mon 5 Oct, 20:55'],
+    // One that falls on another day.
+    ['2026-10-19T13:30:00Z', 'Tue 20 Oct, 00:30', 'Mon 19 Oct, 21:30'],
+  ] as const) {
+    expect(shown('Australia/Melbourne', MALAYSIA, undefined, time)).toBe(
+      `${inMelbourne} (Melbourne time)`,
+    );
+    expect(shown('Australia/Melbourne', MALAYSIA, MALAYSIA, time)).toBe(
+      `${inMalaysia} (Malaysia time)`,
+    );
+  }
   expect(shown('Australia/Melbourne', 'Australia/Melbourne')).toMatch(/23:55$/);
   expect(shown('Australia/Melbourne', 'Asia/Kuala_Lumpur')).toMatch(
     /23:55 \(Melbourne time\)$/,
