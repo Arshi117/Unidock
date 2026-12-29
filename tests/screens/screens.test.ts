@@ -1001,7 +1001,8 @@ test.concurrent('the piece that is pressed shrinks, unless motion is reduced', a
 
 describe.concurrent('Today', () => {
   const due = (page: Page) => page.locator('.due');
-  const rowsOf = (page: Page) => page.locator('.due .moment');
+  const rowsOf = (page: Page) => page.locator('.dues .moment');
+  const overdue = (page: Page) => page.locator('.overdue');
   const names = async (page: Page) =>
     (await rowsOf(page).locator('b').allInnerTexts()).map((name) => name);
 
@@ -1023,19 +1024,19 @@ describe.concurrent('Today', () => {
     expect(await focused(page)).toBe('Wednesday 14 October');
   });
 
-  test('to check, then overdue, then "Now" and seven days, soonest first', async ({
+  test('overdue in its own box, then to check, "Now" and seven days, all forward in time (P-29)', async ({
     open,
   }) => {
     const page = await open('todayFull');
     expect(await due(page).locator('.heading').innerText()).toMatch(
-      /^Due in the next 7 days\s+9 overdue, 8 coming, 1 to check$/,
+      /^Due in the next 7 days\s+8 coming, 1 to check$/,
     );
     expect(await names(page)).toEqual([
-      'Map critique',
-      'Lab notebook 3',
-      'Checkpoint 4: rainfall model',
-      'Old checkpoint 7',
       'Old checkpoint 6',
+      'Old checkpoint 7',
+      'Checkpoint 4: rainfall model',
+      'Lab notebook 3',
+      'Map critique',
       'Pre-lab quiz: soil texture',
       'Weekly quiz 10',
       'Draft: one chart, one paragraph',
@@ -1045,13 +1046,15 @@ describe.concurrent('Today', () => {
       'Problem set 5',
       'Peer feedback on two drafts',
     ]);
-    expect(await rowsOf(page).first().innerText()).toContain(
+    expect(await overdue(page).locator('.heading').innerText()).toMatch(
+      /^Overdue\s+9$/,
+    );
+    expect(await due(page).locator('.moment').first().innerText()).toContain(
       'Check the date on Moodle: Fri 16 23:55 or Mon 19 23:55',
     );
     const labels = due(page).locator('.day:not(.unseen), .now > b');
     expect(await labels.allInnerTexts()).toEqual([
       'No date',
-      'Overdue',
       'Now',
       'Today',
       'Tomorrow',
@@ -1060,14 +1063,29 @@ describe.concurrent('Today', () => {
       'Mon 19',
     ]);
     const old = rowsOf(page).filter({ hasText: 'Old checkpoint 7' });
-    expect(await old.locator('.clock').innerText()).toMatch(/^20 Aug\s16:00$/);
-    // The rest of the overdue ones come on request, below the first four.
-    await due(page).getByRole('button', { name: 'Show 5 more' }).press('Enter');
-    expect(await focused(page)).toContain('Old checkpoint 5');
-    expect((await names(page)).slice(4, 11)).toEqual([
-      ...[6, 5, 4, 3, 2, 1].map((n) => `Old checkpoint ${n}`),
-      'Pre-lab quiz: soil texture',
+    expect(await old.innerText()).toMatch(/^20 Aug\s+16:00/);
+    // The earlier ones come on request, above the latest four.
+    const more = overdue(page).getByRole('button', { name: 'Show 5 more' });
+    await more.press('Enter');
+    expect(await focused(page)).toContain('Old checkpoint 1');
+    expect((await names(page)).slice(0, 10)).toEqual([
+      ...[1, 2, 3, 4, 5, 6, 7].map((n) => `Old checkpoint ${n}`),
+      'Checkpoint 4: rainfall model',
+      'Lab notebook 3',
+      'Map critique',
     ]);
+  });
+
+  test('both pages have overdue work in the same order', async ({ open }) => {
+    const order = async (at: 'today' | 'deadlines', box: string) => {
+      const page = await open('full', { at });
+      const rows = page.locator(`${box} [data-due]`);
+      return rows.evaluateAll((all) => all.map(({ id }) => id));
+    };
+    const onToday = await order('today', '.overdue');
+    expect(onToday).toHaveLength(4);
+    const onDeadlines = await order('deadlines', '.trouble');
+    expect(onDeadlines.slice(0, 4)).toEqual(onToday);
   });
 
   test('it shows of these days what Deadlines shows', async ({ open }) => {

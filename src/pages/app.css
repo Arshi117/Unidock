@@ -584,6 +584,9 @@ h1.date {
   align-self: flex-start;
   margin: 4px 0 0 10px;
 }
+.more:has(+ ul) {
+  margin-bottom: 6px;
+}
 
 /* Manage units */
 .units {
@@ -704,7 +707,12 @@ h1.date {
   gap: 28px;
   align-items: start;
 }
-.today > .panel {
+.dues {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.today .panel {
   min-width: 0;
   padding: 18px 16px 14px;
 }
@@ -719,10 +727,6 @@ h1.date {
 }
 .today .due .heading span {
   color: var(--ink);
-}
-.today .heading em {
-  font-style: normal;
-  font-weight: 700;
 }
 .today .timeline {
   --columns: 72px 84px 30px;
@@ -744,9 +748,6 @@ h1.date {
 }
 .today .timeline .more {
   margin: 4px 0 4px calc(var(--line) + 27px);
-}
-.moment .clock > span {
-  white-space: nowrap;
 }
 .moment .doubt {
   flex-basis: 100%;

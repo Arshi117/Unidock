@@ -363,7 +363,7 @@ export function Timeline({
   children,
 }: {
   rows: readonly Row[];
-  /** What stands above "Now". */
+  /** What stands above "Now", or all there is. */
   children?: ReactNode;
 }) {
   const { t, now, write, night } = useLook();
@@ -395,15 +395,10 @@ export function Timeline({
   );
 }
 
-function Clock({ at, day }: { at: PointInTime; day?: string | undefined }) {
+function Clock({ at }: { at: PointInTime }) {
   const { write } = useLook();
   return (
     <span className="clock">
-      {day && (
-        <>
-          <span>{day}</span>{' '}
-        </>
-      )}
       {write.clock(at)}
       {write.named && <small>{write.zone}</small>}
     </span>
@@ -418,7 +413,7 @@ export function Moment({
   state,
 }: {
   row: Row;
-  /** The word on the left, which only the first of its kind shows. */
+  /** What stands on the left, seen only on the first one of a kind. */
   day: string;
   first: boolean;
   /** Past, or with a date that Unidock is not sure of. */
@@ -439,11 +434,7 @@ export function Moment({
         {day}
       </span>
       {!first && <span />}
-      {state === 'check' || at === undefined ? (
-        <span />
-      ) : (
-        <Clock at={at} day={late ? write.shortDay(at) : undefined} />
-      )}
+      {state === 'check' || at === undefined ? <span /> : <Clock at={at} />}
       <KindIcon
         module={row.module}
         state={handedIn ? 'handedIn' : late ? 'late' : undefined}
@@ -472,7 +463,7 @@ function Rows({
   late?: boolean;
 }) {
   return (
-    <Short rows={rows} cap={cap} className="rows" due>
+    <Short rows={rows} cap={cap} className="rows" due latest={late}>
       {(row) => <ListRow row={row} late={late} />}
     </Short>
   );

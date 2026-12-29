@@ -3,7 +3,7 @@
 - State: approved by the owner 2026-12-29 ("批准计划", UD-18). Being built since the same day: .3, .4 and .5 are built. .1 was dropped on 2026-12-30 after E11; .2 is built.
 - The owner approved it under the name "plan 3". UD-17, planned in another session the same day, took that number first ("Plan 3: work with a mark leaves Overdue"). Only the number and what UD-17 settled were changed after the approval: the rows and lines that name UD-17.
 - Goal: the owner opens Unidock on Today, reads it in the language and time zone they chose, and is asked to sign in to Moodle or Ed only when Monash or Ed really asks.
-- Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-06, P-07, P-10, P-13, P-16, P-17, P-18, P-20; H-02, H-03, H-05, H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-03, S-09, A-18, F-02, F-03, G-02 to G-05, G-09), [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11, P-25), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-04, D-05, D-08, D-09, D-10, D-11, D-17, D-18), the [mock of all screens](../product/design-explorations/2026-12-29-all-screens-mock.html).
+- Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-06, P-07, P-10, P-13, P-16, P-17, P-18, P-20; H-02, H-03, H-05, H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-03, S-09, A-18, F-02, F-03, G-02 to G-05, G-09), [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11, P-25), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-04, D-05, D-08, D-09, D-10, D-11, D-17, D-18), the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html).
 - Follows [plan 1](2026-12-25-deadlines-first.md) and [plan 2](2026-12-27-announcements.md). Takes over from their "Not in this plan": Today; Settings with language and time zone; signing in again by itself. It overturns nothing there.
 - Branch `claude/ud-18-today-settings-sign-in`, from commit `54877c5`, in its own worktree. The ID UD-18 covers this plan and its building.
 
@@ -28,7 +28,7 @@
 4. **Signing out of Moodle by hand looks the same as a timeout.** While Monash's own sign-in is still valid, Unidock can therefore sign in to Moodle again after the owner pressed "Log out" there. D-09 names this only for a browser left alone.
 5. **"Keep" in the time zone notice holds until the computer's zone or the chosen zone changes.** P-16 does not say how long.
 6. **The places to choose** are the eight of the mock, plus the computer's own zone when it is not among them.
-7. **On Today, the four latest overdue ones stand on top** and the others behind "Show more", as on Deadlines since UD-14.5.
+7. **On Today, the four latest overdue ones stand on top** and the others behind "Show more", as on Deadlines since UD-14.5. Replaced by P-29 on 2026-12-30: overdue work has its own box, oldest first.
 
 ## Experiment E11: does Moodle come back without input?
 
@@ -211,6 +211,7 @@ The second row holds: .1 is dropped. The owner replaced the rule on 2026-12-30: 
 - .4: Chrome and Edge have no Chinese names for cities ("Melbourne时间"). Six cities have one in `src/pages/dates.ts`; others stay in English. Node has the names, so only a screen test sees this.
 - .5: "Undo" stands only in the done list of Deadlines, also for what was marked done on Today (owner, 2026-12-29: "只在“截止日期”里撤销").
 - .5: overdue work stands latest first, as on Deadlines, because only four show at first (plan decision 7). The mock drew the oldest first; the owner wanted both alike (2026-12-29: "设计稿也改一下，确保一致性"), so a [new file of it](../product/design-explorations/2026-12-29-all-screens-mock.html) has the latest first on Today, Deadlines and the page of a unit. Nothing else in it changed.
+- .5: after seeing Today with their own data, the owner turned that round on 2026-12-30 (P-29, "批准 P-29，按 A"): overdue work has a box of its own above "Due in the next 7 days", and runs from the oldest to the latest there and on Deadlines. With more than four, the latest four show and "Show more" stands above them. Another [new file of the mock](../product/design-explorations/2026-12-30-all-screens-mock.html) draws it.
 - .5: units whose announcements were not read yet, and forums that are only on Moodle, are named inside the panel "Unread announcements", so that a short list never looks complete when it is not. The mock does not draw this.
 - .5: the two panels stand one above the other below a width of 1200 px, because the timeline needs the room. The mock is drawn at 1440 px.
 - Not from this plan: `npm audit` names known faults in packages, `cheerio` among them, which is part of the extension. They concern slowness or a stop on pages built for that. Nothing was changed.

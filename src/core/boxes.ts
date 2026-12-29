@@ -6,7 +6,7 @@ import { type PointInTime, pointInTime, weeksFrom } from './time';
 export type Boxes = Readonly<{
   /** The soonest one that is still to be handed in. */
   next?: Row;
-  /** Latest first, so what was missed last does not hide behind old work. */
+  /** Oldest first, as time runs (P-29). */
   overdue: readonly Row[];
   check: readonly Row[];
   /** From now on, as the next two. Handed-in work stays until its date. */
@@ -34,7 +34,7 @@ function sorted(read: DeadlineLists, now: PointInTime, unitId?: number) {
   const dated = mine(lists.dated);
   const done = mine(lists.done);
   return {
-    overdue: dated.filter((row) => first(row) < now).reverse(),
+    overdue: dated.filter((row) => first(row) < now),
     check: mine(lists.check),
     open: dated.filter((row) => first(row) >= now),
     handedIn: done.filter(stillShown),
@@ -73,7 +73,7 @@ export type Today = Pick<Boxes, 'overdue' | 'check'> &
     coming: readonly Row[];
   }>;
 
-/** The timeline of Today (S-03): the same days as the number on the icon. */
+/** The deadlines of Today (S-03): the same days as the number on the icon. */
 export function onToday(read: DeadlineLists, now: PointInTime): Today {
   const { overdue, check, open, handedIn } = sorted(read, now);
   const coming = byDate([...open, ...handedIn]);

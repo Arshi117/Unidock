@@ -52,7 +52,7 @@ describe('each deadline stands in one box', () => {
     ];
     expect(boxes({ dated })).toEqual({
       next: 'this minute',
-      overdue: ['last night', 'old'],
+      overdue: ['old', 'last night'],
       thisWeek: ['Sunday'],
       nextWeek: ['Monday', 'next Sunday'],
       later: ['after'],
@@ -163,7 +163,7 @@ describe('Today: what is overdue, to check, or due in the next seven days', () =
     ];
     expect(ids({ dated })).toEqual([
       [],
-      ['a minute ago', 'long ago'],
+      ['long ago', 'a minute ago'],
       ['this minute', 'tomorrow', 'in 7 days'],
     ]);
   });

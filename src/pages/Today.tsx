@@ -9,7 +9,14 @@ import type { DeadlineLists } from '../core/deadlines';
 import type { PointInTime } from '../core/time';
 import { Elsewhere, loadingSite, Missing, NAMES } from './Announcements';
 import { Cleaned } from './Cleaned';
-import { Marking, Moment, Timeline, useMarking, WIDE } from './Deadlines';
+import {
+  Heading,
+  Marking,
+  Moment,
+  Timeline,
+  useMarking,
+  WIDE,
+} from './Deadlines';
 import { Ink } from './ink';
 import { useLook } from './look';
 import { closeCard, MoodleLink, Panel, Short, WithCard } from './parts';
@@ -106,31 +113,39 @@ const Title = ({
   </div>
 );
 
-/** Overdue and doubtful ones on top, then the next seven days. */
+/** What is past has a box of its own, above what is still to come (P-29). */
 function Due({ lists }: { lists: DeadlineLists }) {
-  const { t, now } = useLook();
+  const { t, now, write } = useLook();
   const { check, overdue, coming } = onToday(lists, now);
-  const others = [
+  const count = [
     coming.length > 0 && fill(t.comingCount, { n: coming.length }),
     check.length > 0 && fill(t.checkCount, { n: check.length }),
   ].filter(Boolean);
-  const late = fill(t.overdueCount, { n: overdue.length });
-  const count =
-    overdue.length > 0 ? (
-      <>
-        <em className="late">{late}</em>
-        {others.length > 0 && t.comma}
-        {others.join(t.comma)}
-      </>
-    ) : (
-      others.join(t.comma)
-    );
   return (
-    <Panel className="due">
-      <Title count={count}>{t.dueSoon}</Title>
-      <Timeline rows={coming}>
-        {check.length + overdue.length > 0 && (
-          <>
+    <div className="dues">
+      {overdue.length > 0 && (
+        <Panel className="overdue">
+          <Heading n={overdue.length} late>
+            {t.overdue}
+          </Heading>
+          <Timeline rows={[]}>
+            <Short rows={overdue} cap={WIDE} due latest>
+              {(row) => (
+                <Moment
+                  row={row}
+                  day={write.shortDay(row.dates[0] ?? now)}
+                  first
+                  state="late"
+                />
+              )}
+            </Short>
+          </Timeline>
+        </Panel>
+      )}
+      <Panel className="due">
+        <Title count={count.join(t.comma)}>{t.dueSoon}</Title>
+        <Timeline rows={coming}>
+          {check.length > 0 && (
             <Short rows={check} cap={WIDE} due>
               {(row, n) => (
                 <Moment
@@ -141,20 +156,10 @@ function Due({ lists }: { lists: DeadlineLists }) {
                 />
               )}
             </Short>
-            <Short rows={overdue} cap={WIDE} due>
-              {(row, n) => (
-                <Moment
-                  row={row}
-                  day={t.overdue}
-                  first={n === 0}
-                  state="late"
-                />
-              )}
-            </Short>
-          </>
-        )}
-      </Timeline>
-    </Panel>
+          )}
+        </Timeline>
+      </Panel>
+    </div>
   );
 }
 

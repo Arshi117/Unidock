@@ -132,6 +132,7 @@ export function Short<Item extends { id: string }>({
   cap,
   className = '',
   due = false,
+  latest = false,
   children,
 }: {
   rows: readonly Item[];
@@ -139,34 +140,40 @@ export function Short<Item extends { id: string }>({
   className?: string;
   /** They are deadlines, which are counted at the lower edge of the page. */
   due?: boolean;
+  /** Starts with the last ones. The rest comes above them, where the button is. */
+  latest?: boolean;
   children: (row: Item, n: number) => ReactNode;
 }) {
   const { t } = useLook();
   const [all, setAll] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   // The button that was pressed is gone: go on with the first new row.
+  const from = latest ? 0 : cap;
   useEffect(() => {
-    if (all) list.current?.children[cap]?.querySelector('button')?.focus();
-  }, [all, cap]);
+    if (all) list.current?.children[from]?.querySelector('button')?.focus();
+  }, [all, from]);
   if (rows.length === 0) return null;
   const more = rows.length - cap;
+  const rest = !all && more > 0 && (
+    <button
+      type="button"
+      className="button more"
+      data-more={due && !latest ? more : undefined}
+      onClick={() => setAll(true)}
+    >
+      {fill(t.showMore, { n: more })}
+    </button>
+  );
+  const short = latest ? rows.slice(-cap) : rows.slice(0, cap);
   return (
     <>
+      {latest && rest}
       <ul ref={list} className={className}>
-        {(all ? rows : rows.slice(0, cap)).map((row, n) => (
+        {(all ? rows : short).map((row, n) => (
           <li key={row.id}>{children(row, n)}</li>
         ))}
       </ul>
-      {!all && more > 0 && (
-        <button
-          type="button"
-          className="button more"
-          data-more={due ? more : undefined}
-          onClick={() => setAll(true)}
-        >
-          {fill(t.showMore, { n: more })}
-        </button>
-      )}
+      {!latest && rest}
     </>
   );
 }

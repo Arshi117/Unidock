@@ -4,7 +4,6 @@ import type { Language } from '../core/settings';
 
 const en = {
   dueSoon: 'Due in the next 7 days',
-  overdueCount: '{n} overdue',
   comingCount: '{n} coming',
   checkCount: '{n} to check',
   withoutDate: 'No date',
@@ -201,7 +200,6 @@ export type Texts = Readonly<Record<keyof typeof en, string>>;
 
 const zh: Texts = {
   dueSoon: '未来 7 天截止',
-  overdueCount: '{n} 项逾期',
   comingCount: '{n} 项即将截止',
   checkCount: '{n} 项要核对',
   withoutDate: '日期未定',
