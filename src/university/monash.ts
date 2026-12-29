@@ -5,6 +5,16 @@ export const MOODLE_ORIGIN = 'https://learning.monash.edu';
 /** Where the student signs in. Monash's older Moodle is another site. */
 export const MOODLE_START = `${MOODLE_ORIGIN}/my/`;
 
+/** Under this address Moodle gives out the files in its texts. */
+export const MOODLE_FILES = `${MOODLE_ORIGIN}/pluginfile.php/`;
+
+/**
+ * Where Moodle sends the browser on to for a picture: Monash's own part of a
+ * storage service, which anybody can rent another part of. So only this one
+ * address is allowed, and only after Moodle has named it.
+ */
+export const MOODLE_FILE_STORE = 'https://d25zr1xy094zys.cloudfront.net';
+
 /**
  * Monash's part of Ed. Its interface is on the same site: `au.edstem.org`
  * refuses, and `edstem.org/au/api` is only a page (probe E2b).

@@ -7,6 +7,7 @@ import {
 } from 'playwright-core';
 import { build, type PreviewServer, preview } from 'vite';
 import { afterAll, test as anyTest, beforeAll, describe, expect } from 'vitest';
+import { ED_FILES } from '../../src/core/announcements';
 import {
   NEWS_SCREENS,
   NOW,
@@ -40,13 +41,17 @@ beforeAll(async () => {
       port: 0,
       headers: {
         'content-security-policy':
-          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://static.au.edusercontent.com; font-src 'self'",
+          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://d25zr1xy094zys.cloudfront.net https://static.au.edusercontent.com; font-src 'self'",
       },
     },
   });
   address = server.resolvedUrls?.local[0] ?? '';
   // The Edge that is installed, so that no other browser is downloaded.
-  browser = await chromium.launch({ channel: 'msedge' });
+  browser = await chromium.launch({
+    channel: 'msedge',
+    // Also what gets past a test's own network finds no real site.
+    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+  });
 });
 afterAll(async () => {
   await browser?.close();
@@ -72,11 +77,13 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
     reducedMotion: calm ? 'reduce' : 'no-preference',
   });
   // No test ever reaches a real site (D-18).
-  await context.route('**/*', (route) =>
-    route.request().url().startsWith(address)
-      ? route.continue()
-      : route.abort(),
-  );
+  await context.route('**/*', (route) => {
+    const url = route.request().url();
+    if (url.startsWith(address)) return route.continue();
+    if (url.startsWith(ED_FILES) && !url.endsWith('/missing'))
+      return route.fulfill(PICTURE);
+    return route.abort();
+  });
   const page = await context.newPage();
   const faults: string[] = [];
   page.on('pageerror', (error) => faults.push(error.message));
@@ -99,6 +106,55 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   expect(faults).toEqual([]);
   return page;
 }
+
+const PICTURE = {
+  contentType: 'image/svg+xml',
+  body: '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20"/>',
+};
+const MOODLE_PICTURE =
+  'https://learning.monash.edu/pluginfile.php/1/mod_forum/post/1/way.png';
+
+/**
+ * Moodle as it is: it answers with a picture's address on its file store.
+ * Playwright's own routes never see where a redirect leads, so this asks the
+ * browser itself. Returns every address that was asked for.
+ */
+async function moodleSendsPicturesTo(page: Page, place: string) {
+  const asked: string[] = [];
+  const session = await page.context().newCDPSession(page);
+  session.on('Fetch.requestPaused', ({ requestId, request }) => {
+    asked.push(request.url);
+    const fromMoodle = request.url === MOODLE_PICTURE;
+    void session.send('Fetch.fulfillRequest', {
+      requestId,
+      responseCode: fromMoodle ? 302 : 200,
+      responseHeaders: [
+        fromMoodle
+          ? { name: 'location', value: place }
+          : { name: 'content-type', value: PICTURE.contentType },
+      ],
+      body: fromMoodle ? '' : btoa(PICTURE.body),
+    });
+  });
+  await session.send('Fetch.enable', {
+    patterns: [
+      { urlPattern: `${MOODLE_PICTURE}*` },
+      { urlPattern: `${new URL(place).origin}/*` },
+    ],
+  });
+  await page.route(MOODLE_PICTURE, (route) => route.continue());
+  return asked;
+}
+
+/** The one picture of the text is there, not only a place for it. */
+const pictureShown = (page: Page) =>
+  page.waitForFunction(
+    () =>
+      document.querySelector<HTMLImageElement>('.text img')?.naturalWidth ===
+      30,
+    undefined,
+    { timeout: 5000 },
+  );
 
 /** Each test closes the windows it opened. */
 const test = anyTest.extend<{ open: typeof openPage }>({
@@ -732,7 +788,7 @@ describe.concurrent('Announcements', () => {
       ['A boat', 'pictures.example.com'],
     ])
       expect(words).toContain(`${name} ${way}`);
-    const pictures = text.locator('img');
+    const pictures = text.locator('img:not([src$=missing])');
     expect(
       await pictures.evaluateAll((all) =>
         all.map((one) => [
@@ -762,8 +818,8 @@ describe.concurrent('Announcements', () => {
     open,
   }) => {
     const page = await open('news');
-    const asked: string[] = [];
-    page.on('request', (request) => asked.push(request.url()));
+    const place = 'https://d25zr1xy094zys.cloudfront.net/1/2/made-up?x=1';
+    const asked = await moodleSendsPicturesTo(page, place);
     await notices(page).nth(1).click();
     const text = page.locator('.text');
     await text.getByText('Rooms.pdf').waitFor();
@@ -776,18 +832,72 @@ describe.concurrent('Announcements', () => {
         one.replace('(opens in a new tab)', '').trim(),
       ),
     ).toEqual(['🏫 Room 5', '👩🏽‍💻 Online', 'Plan 1 Opens on Moodle']);
-    expect(await text.locator('img').count()).toBe(1);
-    expect(await text.locator('img').getAttribute('alt')).toBe('The way there');
-    // The test's own network refuses it: nothing leaves this computer.
-    await page.waitForTimeout(200);
-    expect(asked).toEqual([
-      'https://learning.monash.edu/pluginfile.php/1/mod_forum/post/1/way.png',
-    ]);
+    const picture = text.locator('img');
+    expect(await picture.count()).toBe(1);
+    expect(await picture.getAttribute('alt')).toBe('The way there');
+    await pictureShown(page);
+    expect(asked).toEqual([MOODLE_PICTURE, place]);
     expect(
       await reader(page)
         .getByRole('link', { name: 'Open on Moodle' })
         .getAttribute('href'),
     ).toBe('https://learning.monash.edu/mod/forum/discuss.php?d=2');
+  });
+
+  test('a picture that does not come is named, with the way to it', async ({
+    open,
+  }) => {
+    const page = await open('news');
+    // Moodle keeps its pictures somewhere else one day.
+    const place = 'https://elsewhere.cloudfront.net/made-up';
+    const asked = await moodleSendsPicturesTo(page, place);
+    await notices(page).nth(1).click();
+    const text = page.locator('.text');
+    const way = text.locator('p', { hasText: 'The way there' }).last();
+    await way.waitFor({ timeout: 5000 });
+    expect(await text.locator('img').count()).toBe(0);
+    expect(await way.innerText()).toContain('The way there Opens on Moodle');
+    const link = way.getByRole('link');
+    expect(await link.getAttribute('href')).toBe(
+      'https://learning.monash.edu/mod/forum/discuss.php?d=2',
+    );
+    expect(await link.getAttribute('target')).toBe('_blank');
+    expect(await link.getAttribute('rel')).toBe('noreferrer');
+    expect(asked).toEqual([MOODLE_PICTURE]);
+  });
+
+  test('a link around a picture that does not come keeps its name', async ({
+    open,
+  }) => {
+    const page = await open('news');
+    const way = page.locator('.text').getByRole('link', { name: 'The plan' });
+    await way.getByText('The plan').waitFor({ timeout: 5000 });
+    expect(await way.getAttribute('href')).toBe('https://example.com/plan');
+    expect(await page.locator('.text a a').count()).toBe(0);
+    expect(await findings(page)).toEqual([]);
+  });
+
+  test('a picture missed without a network comes with it', async ({ open }) => {
+    const page = await open('news');
+    const place = 'https://d25zr1xy094zys.cloudfront.net/made-up';
+    const text = page.locator('.text');
+    const network = async (on: boolean) => {
+      await page.context().setOffline(!on);
+      await page.evaluate(
+        (name) => dispatchEvent(new Event(name)),
+        on ? 'online' : 'offline',
+      );
+    };
+    await network(false);
+    await notices(page).nth(1).click();
+    await text
+      .getByText('The way there Opens on Moodle')
+      .waitFor({ timeout: 5000 });
+    expect(await text.locator('a').count()).toBe(0);
+    await moodleSendsPicturesTo(page, place);
+    await network(true);
+    await pictureShown(page);
+    expect(await text.innerText()).not.toContain('The way there');
   });
 
   test('filters by source, unit and unread, by keyboard', async ({ open }) => {

@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify';
 import { useLayoutEffect, useRef } from 'react';
 import { ED_FILES } from '../core/announcements';
-import { MOODLE_ORIGIN } from '../university/monash';
+import { MOODLE_FILES } from '../university/monash';
 import { useLook } from './look';
 import { fill, type Texts } from './texts';
 
@@ -35,9 +35,8 @@ type Place = Readonly<{
  * Pictures come only from the places where the two sites keep files. Any other
  * address on Moodle could do something there, such as tick an activity.
  */
-const isFile = ({ origin, pathname }: URL) =>
-  origin === ED_FILES ||
-  (origin === MOODLE_ORIGIN && pathname.startsWith('/pluginfile.php/'));
+const isFile = ({ origin, href }: URL) =>
+  origin === ED_FILES || href.startsWith(MOODLE_FILES);
 
 /**
  * Mail and chat programs paste emoji as small pictures, with the emoji itself
@@ -55,23 +54,45 @@ const address = (written: string | null, base: string) => {
   }
 };
 
+/** The line in place of something that is not shown: its name and the way. */
+function line(name: string, href: string, words: string) {
+  const place = document.createElement('p');
+  const bold = document.createElement('b');
+  const way = document.createElement('a');
+  bold.textContent = name;
+  way.href = href;
+  way.textContent = words;
+  place.append(bold, ' ', way);
+  return place;
+}
+
+/**
+ * Links open in a tab of their own. Without a network, or without a usable
+ * address, only their words stay.
+ */
+function finishLinks(within: ParentNode, { t, online }: Place) {
+  for (const way of within.querySelectorAll('a')) {
+    if (!online || !way.getAttribute('href')) {
+      way.replaceWith(...way.childNodes);
+      continue;
+    }
+    way.target = '_blank';
+    way.rel = 'noreferrer';
+    const more = document.createElement('span');
+    more.className = 'unseen';
+    more.textContent = ` ${t.newTab}`;
+    way.append(more);
+  }
+}
+
 /**
  * The text without anything that could run, and with a line in place of what
  * is not shown, so that nothing vanishes (P-14).
  */
-function clean(html: string, { link, site, t, online }: Place) {
+function clean(html: string, where: Place) {
+  const { link, site, t } = where;
   // A document of its own, in which nothing runs and nothing is loaded.
   const page = new DOMParser().parseFromString(html, 'text/html');
-  const line = (name: string, href: string, words: string) => {
-    const place = page.createElement('p');
-    const bold = page.createElement('b');
-    const way = page.createElement('a');
-    bold.textContent = name;
-    way.href = href;
-    way.textContent = words;
-    place.append(bold, ' ', way);
-    return place;
-  };
   const opensOn = fill(t.opensOn, { site });
   for (const part of page.body.querySelectorAll(PARTS)) {
     if (part.parentElement?.closest(PARTS)) continue;
@@ -114,19 +135,19 @@ function clean(html: string, { link, site, t, online }: Place) {
     words.append(page.body.textContent);
     return words;
   }
-  for (const way of cleaned.querySelectorAll('a')) {
-    // Without a network, or without a usable address, only its words stay.
-    if (!online || !way.getAttribute('href')) {
-      way.replaceWith(...way.childNodes);
-      continue;
-    }
-    way.target = '_blank';
-    way.rel = 'noreferrer';
-    const more = document.createElement('span');
-    more.className = 'unseen';
-    more.textContent = ` ${t.newTab}`;
-    way.append(more);
-  }
+  finishLinks(cleaned, where);
+  // A picture can still fail to come: no network, or Moodle keeps it in a
+  // place that the content policy does not know. It is named then (P-14).
+  for (const picture of cleaned.querySelectorAll('img'))
+    picture.addEventListener('error', () => {
+      // In a link the name is enough: that link is the way, and none can stand
+      // in another.
+      if (isEmoji(picture.alt) || picture.closest('a'))
+        return picture.replaceWith(picture.alt);
+      const instead = line(picture.alt, link, opensOn);
+      finishLinks(instead, where);
+      picture.replaceWith(instead);
+    });
   return cleaned;
 }
 

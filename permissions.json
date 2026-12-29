@@ -11,6 +11,11 @@
   },
   "optional_permissions": {},
   "optional_host_permissions": {},
+  "pictures": {
+    "https://learning.monash.edu/pluginfile.php/": "pictures in Moodle's texts (D-13)",
+    "https://d25zr1xy094zys.cloudfront.net": "where Moodle sends the browser on to for such a picture; pictures only, and only this one address of that storage service (D-13)",
+    "https://static.au.edusercontent.com": "pictures in Ed's texts (D-13)"
+  },
   "content_scripts": {
     "https://edstem.org/*": "a small script copies the sign-in that Ed's page keeps in this browser, and reads nothing else (D-06)"
   }

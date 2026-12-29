@@ -1,6 +1,11 @@
 import { defineConfig } from 'wxt';
 import { ED_FILES } from './src/core/announcements';
-import { ED_ORIGIN, MOODLE_ORIGIN } from './src/university/monash';
+import {
+  ED_ORIGIN,
+  MOODLE_FILE_STORE,
+  MOODLE_FILES,
+  MOODLE_ORIGIN,
+} from './src/university/monash';
 
 // The public half of Unidock's own key. It fixes the extension's ID, and with
 // it the saved data, across updates (D-02). Never change it. The private half
@@ -50,7 +55,7 @@ export default defineConfig({
       extension_pages:
         // This holds for the background program too, whose gate reads both.
         // That no page makes requests is held by scripts/check_layers.py.
-        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_ORIGIN}/pluginfile.php/ ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN}; base-uri 'none'; form-action 'none'`,
+        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN}; base-uri 'none'; form-action 'none'`,
     },
   },
 });

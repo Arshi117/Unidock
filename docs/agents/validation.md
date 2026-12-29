@@ -93,7 +93,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### permissions
 
 - Command: `python3 scripts/check_permissions.py`, after a build (exit 0 = pass)
-- Proves, from the manifest that was built: the permissions and sites equal `permissions.json`, where each has its reason; the extension's ID is unchanged (D-02); no web page may talk to Unidock; scripts come only from the package.
+- Proves, from the manifest that was built: the permissions and sites equal `permissions.json`, where each has its reason; the extension's ID is unchanged (D-02); no web page may talk to Unidock; scripts come only from the package, and pictures from there and the addresses under `pictures`.
 - A new permission is added to `permissions.json` in the task that needs it.
 
 ## Not yet

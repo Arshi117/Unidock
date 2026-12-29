@@ -8,8 +8,8 @@ Usage:
 Reads the manifest that was built, not the config, so a permission added by a
 tool or a content script counts too (invariant 4 in the architecture; D-06).
 Also checks that the extension's ID is still the one the saved data belongs to
-(D-02), that no web page may talk to Unidock (D-01), and that scripts come only
-from the package (D-13).
+(D-02), that no web page may talk to Unidock (D-01), that scripts come only
+from the package, and pictures from there and the listed addresses (D-13).
 
 Exit code 0 when equal, 1 with the differences otherwise.
 """
@@ -33,10 +33,10 @@ def extension_id(key):
     return "".join(chr(ord("a") + int(c, 16)) for c in digest)
 
 
-def script_sources(policy):
+def sources(policy, kind):
     for rule in policy.split(";"):
         words = rule.split()
-        if words and words[0] == "script-src":
+        if words and words[0] == kind:
             return words[1:]
     return None
 
@@ -53,8 +53,10 @@ def problems(manifest, allowed):
     if "key" not in manifest or extension_id(manifest["key"]) != allowed["extension_id"]:
         found.append("key: the extension ID changed; data saved under the old ID would be lost")
     policy = manifest.get("content_security_policy", {}).get("extension_pages", "")
-    if script_sources(policy) != ["'self'"]:
+    if sources(policy, "script-src") != ["'self'"]:
         found.append("content_security_policy: scripts must come from the package only")
+    if sorted(sources(policy, "img-src") or []) != sorted(["'self'", *allowed["pictures"]]):
+        found.append("content_security_policy: pictures must come from the addresses in permissions.json only")
     return found
 
 

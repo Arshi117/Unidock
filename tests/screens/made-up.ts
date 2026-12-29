@@ -407,6 +407,7 @@ or <a href="mailto:nobody@example.com">write</a>.</p><ol start="3"><li><p>Third<
 <pre>for tide in tides:\n    print(tide.a_very_long_name_that_goes_on_and_on_and_on_and_on_and_on_and_on_and_on)</pre>
 <p><code>pip install boats</code></p><table><tr><th>Day</th><th>Low</th></tr><tr><td>Mon</td><td>05:10</td></tr></table>
 <p><img src="${FILE}" alt="A map of the bay" width="2000" height="20"></p><p><img src="${FILE}"></p>
+<p><a href="https://example.com/plan"><img src="${FILE}/missing" alt="The plan"></a></p>
 <p><img src="https://pictures.example.com/a.png" alt="A boat"></p><object type="file" title="Tides.pdf"></object>
 <object type="video"></object><object type="web"></object><object type="poll"></object><object type="other"></object>`;
 
