@@ -48,3 +48,18 @@ test('a unit is moved only by its key and to one of the two groups', () => {
   ])
     expect(readCommand({ ...move, ...wrong })).toBeUndefined();
 });
+
+test('only an item of Moodle is marked done, or not done', () => {
+  const mark = { type: 'markDone', item: 'moodle:1031', done: true };
+  expect(readCommand({ ...mark, more: 1 })).toEqual(mark);
+  expect(readCommand({ ...mark, done: false })).toBeDefined();
+  for (const wrong of [
+    { done: undefined },
+    { done: 'yes' },
+    { item: 1031 },
+    { item: 'moodle:0' },
+    { item: 'moodle:1031#1' },
+    { item: 'ed:1031' },
+  ])
+    expect(readCommand({ ...mark, ...wrong })).toBeUndefined();
+});

@@ -14,12 +14,14 @@ const PAGES = {
 
 /**
  * The lists of one unit. They open no single activity (P-15 rule 4), and the
- * one of the forums shows nothing of what was written in them.
+ * one of the forums shows nothing of what was written in them. The one of the
+ * grades is the student's own.
  */
 const LISTS = {
   assign: '/mod/assign/index.php',
   quiz: '/mod/quiz/index.php',
   forum: '/mod/forum/index.php',
+  grades: '/grade/report/user/index.php',
 } as const;
 
 const CALLS = [

@@ -88,6 +88,48 @@ describe('each deadline stands in one box', () => {
     expect(boxes({ check })).toEqual({ check: ['a'] });
   });
 
+  test('work with a mark is done once its deadline has passed, not before', () => {
+    const marked = { marked: true } as const;
+    const dated = [
+      row('a minute ago', '2026-10-14T09:40', marked),
+      row('this minute', '2026-10-14T09:41', marked),
+      row('no mark', '2026-10-13T12:00'),
+      row('draft', '2026-10-12T12:00', { ...marked, progress: 'draft' }),
+    ];
+    expect(boxes({ dated })).toEqual({
+      next: 'this minute',
+      overdue: ['no mark'],
+      done: ['a minute ago', 'draft'],
+    });
+  });
+
+  test('of two dates that disagree, the later one must have passed', () => {
+    const two = (id: string, second: string) => {
+      const one = row(id, '2026-10-01T12:00', { doubtful: true, marked: true });
+      return { ...one, dates: [...one.dates, at(second)] };
+    };
+    const check = [
+      two('both passed', '2026-10-05T12:00'),
+      two('one passed', '2026-10-20T12:00'),
+      row('no date', undefined, { doubtful: true, marked: true }),
+    ];
+    expect(boxes({ check })).toEqual({
+      check: ['one passed', 'no date'],
+      done: ['both passed'],
+    });
+  });
+
+  test('done by its mark, it says so and is suggested no more', () => {
+    const quiz = row('a', '2026-10-01T12:00', { marked: true });
+    const given = lists({ dated: [quiz], suggested: [quiz] });
+    expect(inBoxes(given, NOW, ZONE)).toMatchObject({
+      suggested: [],
+      done: [{ id: 'a', progress: 'marked' }],
+    });
+    // Nothing is left to be looked at in the unit.
+    expect(unitChoices(given, NOW)).toMatchObject([{ id: 1, open: 0 }]);
+  });
+
   test('nothing is lost or shown twice', () => {
     const given = {
       check: [row('1')],
@@ -115,7 +157,11 @@ test('the filter leaves one unit, and lists pages that are no unit last', () => 
   };
   expect(boxes(given, 2)).toEqual({ next: 'b', done: ['d'] });
   expect(
-    unitChoices(lists(given)).map(({ unit, name, open }) => [unit, name, open]),
+    unitChoices(lists(given), NOW).map(({ unit, name, open }) => [
+      unit,
+      name,
+      open,
+    ]),
   ).toEqual([
     ['ABC1001', 'Coastal Biology', 1],
     ['ABC1002', 'Coastal Biology', 1],

@@ -39,6 +39,7 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
     'jobs',
     'moves',
     'sites',
+    'ticks',
     'units',
   ]);
   now.close();

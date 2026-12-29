@@ -27,6 +27,7 @@ Status: *canonical* is current and authoritative; *historical* is kept as a reco
 | Where things stand now and what is next | [progress/current-status.md](progress/current-status.md) | canonical |
 | In which steps the first usable version is built, and how each is checked | [plans/2026-12-25-deadlines-first.md](plans/2026-12-25-deadlines-first.md) | canonical |
 | In which steps announcements and the sorting of units are built, and how each is checked | [plans/2026-12-27-announcements.md](plans/2026-12-27-announcements.md) | canonical |
+| In which steps work with a mark leaves Overdue, and how each is checked | [plans/2026-12-29-marks-and-done.md](plans/2026-12-29-marks-and-done.md) | canonical |
 | In which steps Today, the language, the time zone and signing in again by itself are built, and how each is checked | [plans/2026-12-29-today-settings-sign-in.md](plans/2026-12-29-today-settings-sign-in.md) | canonical |
 | Which tasks exist and their state | [plans/task-index.md](plans/task-index.md) | canonical |
 | What each task did | [progress/](progress/README.md) | historical (one record per task) |

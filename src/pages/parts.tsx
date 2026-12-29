@@ -72,7 +72,12 @@ export function WithCard({
   className?: string;
   cardClass?: string;
   button: ReactNode;
-  buttonProps?: { className?: string; title?: string; 'data-due'?: true };
+  buttonProps?: {
+    id?: string;
+    className?: string;
+    title?: string;
+    'data-due'?: true;
+  };
   children: ReactNode;
 }) {
   const id = useId();

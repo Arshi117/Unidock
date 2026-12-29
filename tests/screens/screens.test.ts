@@ -322,11 +322,18 @@ describe.concurrent('every state', () => {
     }
 
   for (const now of [DAY, NIGHT])
-    for (const opener of [/Map critique/, /^Moodle/, /^Ed/, 'All units'])
+    for (const [opener, state] of [
+      [/Map critique/, 'check'],
+      [/^Moodle/, 'check'],
+      [/^Ed/, 'check'],
+      ['All units', 'check'],
+      // With "Mark done".
+      [/Choose a field group/, 'untracked'],
+    ] as const)
       test(`card ${opener}: readable by ${now === NIGHT ? 'night' : 'day'}`, async ({
         open,
       }) => {
-        const page = await open('check', { now });
+        const page = await open(state, { now });
         await button(page, opener).click();
         expect(await card(page).count()).toBe(1);
         expect(await findings(page)).toEqual([]);
@@ -339,6 +346,13 @@ describe.concurrent('every state', () => {
         const page = await open(state, { width, height: 720 });
         expect(await wide(page)).toBe(false);
       });
+
+  test('"Undo" fits into a narrow window', async ({ open }) => {
+    const page = await open('ticked', { width: 320, height: 720 });
+    await page.locator('summary', { hasText: '5 done' }).click();
+    await button(page, /^Undo/).click({ trial: true });
+    expect(await wide(page)).toBe(false);
+  });
 });
 
 describe.concurrent('what a state says', () => {
@@ -565,6 +579,74 @@ describe.concurrent('by keyboard', () => {
     const page = await open('full');
     await page.locator('.boxes > section:last-child .more').press('Enter');
     expect(await focused(page)).toContain('Map quiz 2');
+  });
+
+  test('past work with a mark is under done and says why', async ({ open }) => {
+    const page = await open('untracked');
+    const overdue = await page.locator('.trouble').innerText();
+    expect(overdue).toContain('Rivers package');
+    expect(overdue).not.toContain('Tides package');
+    // Still to come, so its mark does not hide it.
+    expect(await button(page, /Lakes package/).count()).toBe(1);
+    await page.locator('summary', { hasText: '5 done' }).press('Enter');
+    const done = page.locator('details', { hasText: '5 done' });
+    expect(await done.innerText()).toMatch(
+      /Tides package.*Has a mark on Moodle/s,
+    );
+  });
+
+  test.for([
+    ['untracked', 'Choose a field group'],
+    ['untracked', 'Field trip survey'],
+    ['untrackedQuiz', 'Reflection quiz'],
+  ] as const)(
+    '"Mark done" leads to "Undo" in the done list, and that back: %s, %s',
+    async ([state, name], { open }) => {
+      const page = await open(state);
+      const overdue = page.locator('.trouble');
+      await overdue.locator('button', { hasText: name }).first().press('Enter');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      expect(await focused(page)).toBe('Mark done');
+      await page.keyboard.press('Enter');
+      const row = page.locator('details[open] li', { hasText: name });
+      await row.getByText('Marked done in Unidock').waitFor();
+      expect(await focused(page)).toContain(`Undo ${name}`);
+      expect(await overdue.innerText()).not.toContain(name);
+      expect(await page.getByText(`${name} is now done`).count()).toBe(1);
+
+      await page.keyboard.press('Enter');
+      await overdue.locator('b', { hasText: name }).waitFor();
+      expect(await focused(page)).toContain(name);
+      expect(await row.count()).toBe(0);
+    },
+  );
+
+  test.for([
+    ['untracked', /Lab notebook 3/],
+    ['untracked', /Weekly quiz 10/],
+    ['untracked', /Rivers package/],
+    ['untrackedQuiz', /Reflection quiz to come/],
+  ] as const)(
+    'no "Mark done" where Moodle can say it, or before the deadline: %s, %s',
+    async ([state, name], { open }) => {
+      const page = await open(state);
+      await button(page, name).click();
+      expect(await card(page).innerText()).toContain('Close');
+      expect(await card(page).innerText()).not.toContain('Mark done');
+    },
+  );
+
+  test('a press that could not be saved leaves it open, and it is said', async ({
+    open,
+  }) => {
+    const page = await open('fault');
+    await button(page, /Choose a field group/).click();
+    await button(page, 'Mark done').click();
+    await page.getByText('Choose a field group could not be saved').waitFor();
+    expect(await page.locator('.trouble').innerText()).toContain(
+      'Choose a field group',
+    );
   });
 
   test('the done list opens and links to Moodle', async ({ open }) => {
