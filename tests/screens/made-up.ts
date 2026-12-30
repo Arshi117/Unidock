@@ -12,6 +12,7 @@ import {
   type Tick,
   unreadUnits,
 } from '../../src/core/deadlines';
+import type { Material, SavedPiece } from '../../src/core/material';
 import type { SyncOutcome } from '../../src/core/reading';
 import { type PointInTime, pointInTime } from '../../src/core/time';
 import {
@@ -23,6 +24,7 @@ import {
   sortedUnits,
   thisSemester,
 } from '../../src/core/units';
+import type { UnitPage } from '../../src/store/material';
 import type { EdOverview, Overview } from '../../src/store/moodle';
 
 /*
@@ -647,7 +649,155 @@ export const TODAY_SCREENS = {
 /** The states of Settings (S-09). It does not depend on what was read. */
 export const SETTINGS_SCREENS = { settings: () => overview() };
 
+let pieces = 0;
+const piece = (
+  module: string,
+  name: string,
+  more: Partial<SavedPiece> = {},
+): SavedPiece => {
+  pieces += 1;
+  return {
+    id: `moodle:${500 + pieces}`,
+    module,
+    name,
+    open: true,
+    tracked: false,
+    done: false,
+    ...more,
+  };
+};
+const DONE_THERE = { tracked: true, done: true };
+const OPEN_THERE = { tracked: true };
+
+/** Moodle's order: the opening section, then week after week. */
+const MATERIAL: Material = {
+  id: moodleUnit(1),
+  readAt: READ,
+  sections: [
+    {
+      id: 1,
+      number: 0,
+      title: 'Start here',
+      hasText: true,
+      pieces: [
+        piece('forum', 'Announcements'),
+        piece('resource', 'Unit guide.pdf', DONE_THERE),
+      ],
+    },
+    ...Array.from({ length: 9 }, (_, n) => ({
+      id: n + 2,
+      number: n + 1,
+      title: `Week ${n + 1}`,
+      pieces: [
+        piece('page', `Reading for week ${n + 1}`, DONE_THERE),
+        piece('quiz', `Weekly quiz ${n + 1}`, n < 7 ? DONE_THERE : OPEN_THERE),
+      ],
+    })),
+    {
+      id: 11,
+      number: 10,
+      title: 'Week 10: Estuaries',
+      current: true,
+      hasText: true,
+      pieces: [
+        piece('label', 'Read these before the lab.'),
+        piece('page', 'How an estuary fills', DONE_THERE),
+        piece('resource', 'Slides 10', OPEN_THERE),
+        piece('folder', 'Field photos'),
+        piece('url', 'Tide table'),
+        piece('lti', 'Learning Capture'),
+        piece('assign', 'Weekly notes', OPEN_THERE),
+        piece('scorm', 'Practice package'),
+        piece(
+          'resource',
+          'A_file_with_a_name_that_is_so_long_that_it_never_ends_and_has_no_space_in_it_at_all.docx',
+        ),
+        piece('page', 'Old lab plan', { ...DONE_THERE, gone: true }),
+      ],
+    },
+    {
+      id: 12,
+      number: 11,
+      title: 'Week 11',
+      pieces: [piece('quiz', 'Weekly quiz 11', { tracked: true, open: false })],
+    },
+    { id: 13, number: 12, title: 'Week 12', pieces: [] },
+  ],
+};
+
+/** Coastal Biology, on Moodle and on Ed, which its semester says. */
+const ON_BOTH: Change = {
+  units: UNITS.map((unit) =>
+    unit.id === 1 ? { ...unit, name: `${unit.name} - S2 2026` } : unit,
+  ),
+  courses: [
+    course(901, 'ABC1001', 'Coastal Biology'),
+    course(903, 'ABC10**', 'Peer tutors'),
+  ],
+};
+/** One unit with all that is saved of it, beside the pages of all units. */
+const one =
+  (
+    {
+      running,
+      moves: before = [],
+      ...change
+    }: Change & Partial<Pick<Overview, 'running'>> = {},
+    page: (usual: UnitPage) => UnitPage = (usual) => usual,
+  ) =>
+  (moves: readonly Move[] = []) => {
+    const { lists } = overview({
+      made: USUAL.filter(({ unitId }) => unitId === 1),
+    });
+    const usual: UnitPage = {
+      material: MATERIAL,
+      ...(lists ? { deadlines: lists } : {}),
+      news: { ...NONE, rows: NEWS.filter(({ unit }) => unit === 'ABC1001') },
+    };
+    return {
+      ...overview({ ...ON_BOTH, ...change, moves: [...before, ...moves] }),
+      ...(running ? { running } : {}),
+      one: { 'moodle:1': page(usual) },
+    };
+  };
+const noMaterial = ({ material: _, ...page }: UnitPage): UnitPage => page;
+const material = (change: Partial<Material>) => (page: UnitPage) => ({
+  ...page,
+  material: { ...MATERIAL, ...change },
+});
+
+/** The states of the page of one unit (S-06). */
+export const ONE_SCREENS = {
+  unit: one(),
+  unitEmpty: one({}, material({ sections: [] })),
+  unitNotRead: one({}, noMaterial),
+  unitLoading: one({ running: READ }, noMaterial),
+  /** The last sync read the unit, but not what stands in it. */
+  unitOld: one({}, material({ readAt: YESTERDAY })),
+  unitSignedOut: one({ outcome: 'signedOut', readAt: YESTERDAY }),
+  unitCannotRead: one({ outcome: 'changed', readAt: YESTERDAY }),
+  unitCompleted: one({ moves: inCompleted(1) }),
+  unitFault: one({ moves: inCompleted(1) }),
+  unitOnlyOnEd: () => ({
+    ...one()(),
+    one: {
+      'ed:903': {
+        news: {
+          ...NONE,
+          rows: [
+            row(7, 1, '2026-10-12T09:00', 'Tutors wanted', {
+              unit: 'ABC10**',
+              unitName: 'Peer tutors',
+            }),
+          ],
+        },
+      },
+    },
+  }),
+};
+
 export type ScreenName =
+  | keyof typeof ONE_SCREENS
   | keyof typeof SCREENS
   | keyof typeof UNIT_SCREENS
   | keyof typeof NEWS_SCREENS

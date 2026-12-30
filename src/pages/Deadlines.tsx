@@ -469,7 +469,8 @@ function Rows({
   );
 }
 
-function ListRow({ row, late }: { row: Row; late: boolean }) {
+/** One deadline in a plain list. */
+export function ListRow({ row, late = false }: { row: Row; late?: boolean }) {
   const { t, write } = useLook();
   const word = useWord(row);
   const handedIn = isHandedIn(row);

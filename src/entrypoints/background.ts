@@ -17,15 +17,23 @@ import {
   onIcon,
 } from '../core/schedule';
 import { pointInTime } from '../core/time';
+import type { UnitKey } from '../core/units';
 import { badgeTitle, texts } from '../pages/texts';
 import { readAnnouncements } from '../store/announcements';
 import { openDatabase } from '../store/database';
 import { moveAnyUnit, readEdSyncState } from '../store/ed';
+import { findSites } from '../store/material';
 import { dropRun, readOverview, readSyncState } from '../store/moodle';
 import { changeSetting, readSavedSettings } from '../store/settings';
 import { markDone } from '../store/ticks';
 import type { OpenBehind } from '../sync/renew';
-import { type EdSignInKeeper, sync, syncEd } from '../sync/run';
+import {
+  type EdSignInKeeper,
+  sync,
+  syncEd,
+  syncEdUnit,
+  syncUnit,
+} from '../sync/run';
 import { ED_ORIGIN } from '../university/monash';
 
 /** Every half hour (P-04). */
@@ -232,6 +240,31 @@ export default defineBackground(() => {
   const syncBothIfDue = (opened = false) =>
     all(syncIfDue(), syncEdIfDue(opened));
 
+  /** One completed unit alone. It waits for a sync that is under way. */
+  const syncUnitNow = async (unit: UnitKey) => {
+    const parts = {
+      moodle,
+      database: await database,
+      now: () => new Date(),
+      online: () => navigator.onLine,
+    };
+    const { unitId, courseId } = await findSites(parts.database, unit);
+    const outcomes = await Promise.all([
+      unitId === undefined
+        ? 'done'
+        : navigator.locks.request('sync', () => syncUnit(parts, unitId)),
+      courseId === undefined
+        ? 'done'
+        : navigator.locks.request('sync ed', () =>
+            syncEdUnit({ ...parts, ed, signIn }, courseId),
+          ),
+    ]);
+    // Another account hides the deadlines too.
+    await showBadge();
+    if (outcomes.some((outcome) => outcome !== 'done'))
+      throw new Error(`The unit was not read: ${outcomes.join(', ')}`);
+  };
+
   /** Ed has a new sign-in, or none any more: look at once who that is. */
   const takeEdSignIn = async ({ token }: EdSignIn) => {
     await closed;
@@ -264,6 +297,7 @@ export default defineBackground(() => {
 
   const obey = async (command: Command) => {
     if (command.type === 'syncNow') await all(syncNow(), syncEdNow());
+    else if (command.type === 'syncUnit') await syncUnitNow(command.unit);
     else if (command.type === 'opened') await syncBothIfDue(true);
     else if (command.type === 'lookedAt') await syncBothIfDue();
     else if (command.type === 'markDone') {

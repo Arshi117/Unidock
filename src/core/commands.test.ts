@@ -86,3 +86,11 @@ test('a setting is changed only by its name and to a value it can have', () => {
   ])
     expect(readCommand({ ...change, ...wrong })).toBeUndefined();
 });
+
+test('one unit is read alone only by its key', () => {
+  const alone = { type: 'syncUnit', unit: 'moodle:101' };
+  expect(readCommand({ ...alone, more: 1 })).toEqual(alone);
+  expect(readCommand({ ...alone, unit: 'ed:9001' })).toBeDefined();
+  for (const unit of [undefined, 101, '101', 'moodle:0', 'moodle:1 or 2'])
+    expect(readCommand({ ...alone, unit })).toBeUndefined();
+});

@@ -228,11 +228,46 @@ export const postsAnswer = (post: MadeUpPost, tracked = true) => ({
   ],
 });
 
-/** The answer is JSON inside JSON, as Moodle sends it. */
-export const contents = (activities: MadeUpActivity[]) =>
+/** A section of a unit, where it is not the usual "Week 1". */
+export type MadeUpSection = {
+  unitId: number;
+  number: number;
+  title?: string;
+  current?: boolean;
+  /** It has a text of its own. */
+  summary?: string;
+};
+
+/**
+ * The answer is JSON inside JSON, as Moodle sends it. A unit has a section for
+ * each number that its activities name, and those that are given.
+ */
+export const contents = (
+  activities: MadeUpActivity[],
+  sections: MadeUpSection[] = [],
+) =>
   JSON.stringify({
     course: { id: 1 },
-    section: [],
+    section: [
+      ...new Set([
+        ...activities.map(({ section = 1 }) => section),
+        ...sections.map(({ number }) => number),
+      ]),
+    ].map((number) => {
+      const made = sections.find((one) => one.number === number);
+      return {
+        id: String(9000 + number),
+        section: number,
+        number,
+        title: made?.title ?? (number === 0 ? 'General' : `Week ${number}`),
+        hassummary: made?.summary !== undefined,
+        cmlist: activities
+          .filter(({ section = 1 }) => section === number)
+          .map(({ cmid }) => String(cmid)),
+        visible: true,
+        current: made?.current ?? false,
+      };
+    }),
     cm: activities.map(({ cmid, name, module, completion, ...rest }) => ({
       id: String(cmid),
       name,
@@ -355,6 +390,7 @@ export type MadeUpMoodle = {
   events: MadeUpEvent[];
   activities?: MadeUpActivity[];
   forums?: MadeUpForum[];
+  sections?: MadeUpSection[];
   /** An answer to give instead, for the requests it picks. */
   instead?: (request: MoodleRequest) => Answer | undefined;
 };
@@ -426,6 +462,9 @@ export function madeUpGate(moodle: MadeUpMoodle) {
       return callAnswer(
         contents(
           activities.filter((one) => one.unitId === request.args.courseid),
+          moodle.sections?.filter(
+            (one) => one.unitId === request.args.courseid,
+          ),
         ),
       );
     if (request.call !== 'core_calendar_get_calendar_monthly_view')

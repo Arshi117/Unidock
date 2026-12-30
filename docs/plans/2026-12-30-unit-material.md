@@ -37,7 +37,7 @@
 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
-| .1 | The page of a unit, week by week | P0 | a unit in the menu opens; every item stands in its week, with what is done | nothing | not started |
+| .1 | The page of a unit, week by week | P0 | a unit in the menu opens; every item stands in its week, with what is done | nothing | built 2026-12-30 |
 | .2 | Moodle's texts are read in Unidock | P0 | text stands in the weeks; a page opens inside Unidock; a folder opens in place | .1 | not started |
 | .3 | Moodle's PDFs open in Unidock | P1 | a press on the slides shows them, without a Moodle tab | .2; the look, and D-22 if it needs one | not started |
 | .4 | Ed lessons are read in Unidock | P0 | a lesson opens with its slides on the left and the page on the right | .2 | not started |
@@ -66,7 +66,7 @@
 
 ## .1 · The page of a unit, week by week
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-30. Checked with made-up data in the tests and in the installed Edge. Not checked: the loaded extension, a real sync, the owner's unit beside Moodle, and whether `/lessons` is the address of Ed's lessons.
 2. **Waits for**: nothing.
 3. **Files**: new `src/core/material.ts`, `src/store/material.ts`, `src/pages/Unit.tsx`, with tests. Changed: `src/connectors/moodle.ts` and `moodle.fixture.ts`, `src/core/` (`commands`, `jobs`, `units`), `src/store/` (`database`, `moodle`), `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/pages/` (`App`, `SidePanel`, `Units`, `Announcements`, `Deadlines`, `parts`, `drawings`, texts, styles), their tests, `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (S-06, P-03, P-14, P-15, P-18, P-21):
@@ -159,4 +159,5 @@
 
 ## Found on the way
 
-Nothing yet.
+- Moodle can put sections inside sections. How the data call names them is not known, so each stands as a section of its own, and the item that leads to it is a row like any other. The look before .2 can settle it.
+- All screen tests in three browsers at once use up the memory of this computer. In two they take four minutes, as in one; see [validation](../agents/validation.md).

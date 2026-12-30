@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import type { SyncOutcome } from '../core/reading';
 import type { PointInTime } from '../core/time';
+import type { UnitKey } from '../core/units';
 import type { Overview } from '../store/moodle';
 import { ED_START, MOODLE_START } from '../university/monash';
 import { Ink } from './ink';
 import { useLook } from './look';
-import { closeCard, Glass, MoodleLink, WithCard } from './parts';
+import { closeCard, Glass, MoodleLink, unitAddress, WithCard } from './parts';
 import { fill } from './texts';
 
 /** The pages in the menu, by the end of their address: `app.html#units`. */
@@ -19,7 +20,8 @@ export const PAGES = [
 export type PageName = (typeof PAGES)[number];
 
 type Props = {
-  page: PageName;
+  /** The one that is shown: a page, or that of a unit. */
+  page: PageName | UnitKey;
   overview: Overview | undefined;
   updating: boolean;
   syncNow: () => void;
@@ -28,7 +30,9 @@ type Props = {
 /** The sources with their state, and the menu. Only what works is in it. */
 export function SidePanel({ page, overview, updating, syncNow }: Props) {
   const { t, write, online } = useLook();
-  const here = (name: PageName) => (name === page ? 'page' : undefined);
+  const here = (name: PageName | UnitKey) =>
+    name === page ? 'page' : undefined;
+  const units = overview?.units?.semester ?? [];
   const updated = overview?.lastRead;
   const state = updating
     ? t.updating
@@ -73,6 +77,19 @@ export function SidePanel({ page, overview, updating, syncNow }: Props) {
         <a href="#announcements" aria-current={here('announcements')}>
           {t.announcements}
         </a>
+        {units.length > 0 && <h2>{t.semester}</h2>}
+        {units.length > 0 && (
+          <ul>
+            {units.map(({ id, code, name }) => (
+              <li key={id}>
+                <a href={unitAddress(id)} aria-current={here(id)}>
+                  <b>{code}</b>
+                  <span>{name}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
         <a href="#units" aria-current={here('units')}>
           {t.manageUnits}
         </a>

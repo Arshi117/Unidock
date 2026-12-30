@@ -32,6 +32,8 @@ export type Command =
   | { readonly type: 'opened' }
   /** It is looked at again. The same, but no tab opens for it (D-09). */
   | { readonly type: 'lookedAt' }
+  /** The same inside a completed unit: this one alone (P-18). */
+  | { readonly type: 'syncUnit'; readonly unit: UnitKey }
   /** The student moved a unit to the other group (A-15). */
   | {
       readonly type: 'moveUnit';
@@ -79,6 +81,10 @@ export function readCommand(message: unknown): Command | undefined {
     const change = readChange(message.name, message.value);
     return change && { type: 'changeSetting', ...change };
   }
+  if (message.type === 'syncUnit')
+    return 'unit' in message && isUnitKey(message.unit)
+      ? { type: 'syncUnit', unit: message.unit }
+      : undefined;
   if (message.type !== 'moveUnit') return undefined;
   if (!('unit' in message) || !('to' in message)) return undefined;
   const { unit, to } = message;

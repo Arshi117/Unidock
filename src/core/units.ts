@@ -168,10 +168,10 @@ const shareCode = (a: string, b: string) =>
  * same semester (P-03). Only where each has exactly one that fits: a wrong
  * match would mix two units, a missing one only lists a unit twice.
  */
-export function matches(
+export function matches<C extends EdCourse>(
   units: readonly SavedUnit[],
-  courses: readonly EdCourse[],
-): ReadonlyMap<number, EdCourse> {
+  courses: readonly C[],
+): ReadonlyMap<number, C> {
   const pairs = courses.flatMap((course) =>
     units
       .filter(({ code, name }) => {
@@ -217,6 +217,32 @@ export function joinMoves(
   return joined;
 }
 
+/** The records of one unit, on each site that it is on. */
+export type Found<C extends EdCourse> = Readonly<{
+  unit?: SavedUnit;
+  course?: C;
+}>;
+
+/**
+ * The unit with this key, whichever of its two sites the key is of. Undefined
+ * when there is none, and for Moodle pages that are no unit (P-03).
+ */
+export function findUnit<C extends EdCourse>(
+  key: UnitKey,
+  units: readonly SavedUnit[],
+  courses: readonly C[],
+): Found<C> | undefined {
+  const pair = [...matches(units, courses)].find(
+    ([id, { id: onEd }]) => moodleUnit(id) === key || edUnit(onEd) === key,
+  );
+  const unit = units.find(({ id }) =>
+    pair ? id === pair[0] : moodleUnit(id) === key,
+  );
+  const course = pair?.[1] ?? courses.find(({ id }) => edUnit(id) === key);
+  if (!course && !unit?.code) return undefined;
+  return { ...(unit ? { unit } : {}), ...(course ? { course } : {}) };
+}
+
 /** A unit as it stands on the page Manage units (S-11). */
 export type SortedUnit = Readonly<{
   id: UnitKey;
@@ -224,6 +250,8 @@ export type SortedUnit = Readonly<{
   name: string;
   /** Where it was found. */
   on: readonly Site[];
+  /** Ed's number of the course, when it is there. */
+  onEd?: number;
   /** When its assignments and quizzes were last asked for. */
   updated?: PointInTime;
 }>;
@@ -241,11 +269,14 @@ export function sortedUnits(
   const groups: Record<Group, SortedUnit[]> = { semester: [], completed: [] };
   for (const { id, code, name, lists } of units) {
     if (!code) continue;
+    const course = matched.get(id);
     groups[isCompleted(moves, id) ? 'completed' : 'semester'].push({
       id: moodleUnit(id),
       code,
       name: withoutCode(name, code),
-      on: matched.has(id) ? ['moodle', 'ed'] : ['moodle'],
+      ...(course
+        ? { on: ['moodle', 'ed'] as const, onEd: course.id }
+        : { on: ['moodle'] as const }),
       ...(lists ? { updated: lists.at } : {}),
     });
   }
@@ -259,6 +290,7 @@ export function sortedUnits(
       code,
       name: withoutCode(course.name, code),
       on: ['ed'],
+      onEd: course.id,
     });
   }
   for (const group of Object.values(groups))

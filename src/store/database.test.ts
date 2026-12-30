@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { DEFAULTS } from '../core/settings';
 import { pointInTime } from '../core/time';
 import { openDatabase } from './database';
+import { readUnit } from './material';
 import { readOverview } from './moodle';
 import { readSavedSettings } from './settings';
 
@@ -39,6 +40,7 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
     'feeds',
     'items',
     'jobs',
+    'material',
     'moves',
     'settings',
     'sites',
@@ -161,5 +163,58 @@ test('data from before Settings is kept whole, and starts in English', async () 
   for (const [table, record] of Object.entries(records))
     expect(await now.table(table).toArray()).toEqual([record]);
   expect(await readSavedSettings(now)).toEqual(DEFAULTS);
+  now.close();
+});
+
+test('data from before the pages of the units is kept whole, and no material is claimed', async () => {
+  const old = new Dexie('unidock');
+  old.version(9).stores({
+    units: 'id',
+    items: 'id',
+    dates: 'id',
+    sites: 'site',
+    jobs: 'id',
+    moves: 'id',
+    courses: 'id',
+    announcements: 'id, unit',
+    feeds: 'id',
+    ticks: 'id',
+    settings: 'id',
+  });
+  await old.open();
+  const at = pointInTime(9);
+  const records = {
+    units: {
+      id: 1,
+      name: 'Boats',
+      code: 'ABC1234',
+      lists: { at, complete: true },
+    },
+    items: {
+      id: 'moodle:11',
+      unitId: 1,
+      name: 'Essay',
+      module: 'assign',
+      list: 'noDate',
+      seenAt: at,
+    },
+    sites: {
+      site: 'moodle',
+      accountId: 7,
+      otherAccount: false,
+      lastRead: { at, from: 0, until: 99 },
+    },
+    settings: { id: 'language', value: 'zh-CN' },
+  };
+  for (const [table, record] of Object.entries(records))
+    await old.table(table).put(record);
+  old.close();
+
+  const now = await openDatabase();
+  for (const [table, record] of Object.entries(records))
+    expect(await now.table(table).toArray()).toEqual([record]);
+  const page = await readUnit(now, 'moodle:1');
+  expect(page?.deadlines?.noDate.map((row) => row.name)).toEqual(['Essay']);
+  expect(page).not.toHaveProperty('material');
   now.close();
 });

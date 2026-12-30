@@ -24,15 +24,18 @@ import {
   type Job,
   type NewsJob,
   planNews,
+  type UnitSections,
   unitsWithWork,
   whatWasThere,
 } from '../core/jobs';
+import { toKeep } from '../core/material';
 import type { SyncOutcome } from '../core/reading';
 import { isRunning, type SyncState } from '../core/schedule';
 import { type PointInTime, pointInTime } from '../core/time';
 import {
   byUnit,
   type Group,
+  isCompleted,
   isWaiting,
   joinMoves,
   type Moves,
@@ -86,7 +89,7 @@ export function saveRead(
   database: Database,
   { accountId, timeZone, read, ...found }: CompleteRead,
 ): Promise<SyncOutcome> {
-  const { sites, jobs, moves, courses, ticks } = database;
+  const { sites, jobs, moves, courses, ticks, material } = database;
   return database.transaction(
     'rw',
     [
@@ -98,6 +101,7 @@ export function saveRead(
       moves,
       courses,
       ticks,
+      material,
     ],
     async (): Promise<SyncOutcome> => {
       const state = await siteState(database);
@@ -149,6 +153,12 @@ export function saveRead(
         await database.dates.bulkPut(
           dates.map((date) => ({ ...date, seenAt: read.at })),
         );
+        // One may have been moved since its lists were asked for.
+        await saveSections(
+          database,
+          found.material.filter(({ unitId }) => !isCompleted(sorted, unitId)),
+          read.at,
+        );
         const all = await allSaved(database, {
           lastRead: read,
           timeZone: timeZone ?? state.timeZone,
@@ -172,6 +182,100 @@ export function saveRead(
       return outcome;
     },
   );
+}
+
+/** Nothing is ever removed: what is gone stays, marked (see material.ts). */
+async function saveSections(
+  { material }: Database,
+  found: readonly UnitSections[],
+  at: PointInTime,
+) {
+  for (const { unitId, sections } of found) {
+    const id = moodleUnit(unitId);
+    await material.put(toKeep(id, sections, await material.get(id), at));
+  }
+}
+
+/** One unit with its items, and which of them had work when it was last read. */
+async function unitRecords(database: Database, unitId: number) {
+  const unit = await database.units.get(unitId);
+  const items = await database.items
+    .filter((item) => item.unitId === unitId)
+    .toArray();
+  const never = pointInTime(0);
+  const { units: before } = whatWasThere(
+    { units: unit ? [unit] : [], items, dates: [] },
+    unit?.lists && { at: unit.lists.at, from: never, until: never },
+    { from: never, until: never },
+  );
+  return { unit, items, before };
+}
+
+/** A unit to read alone, with what it had before, for the check after it. */
+export async function readAlone(database: Database, unitId: number) {
+  const { unit, before } = await unitRecords(database, unitId);
+  return { unit, before: { asked: 0, units: before, inCalendar: 0 } };
+}
+
+/**
+ * Saves one unit that was read alone, because the student pressed "Sync now" in
+ * it (P-18). Only its own records change. The calendar was not asked, so what
+ * it said of the unit still stands.
+ */
+export function saveAlone(
+  database: Database,
+  {
+    accountId,
+    unitId,
+    at,
+    ...found
+  }: Omit<Gathered, 'read'> &
+    Readonly<{ accountId: number; unitId: number; at: PointInTime }>,
+): Promise<'done' | 'changed' | 'otherAccount'> {
+  const { units, items, dates, sites, material } = database;
+  return database.transaction(
+    'rw',
+    [units, items, dates, sites, material],
+    async () => {
+      const state = await siteState(database);
+      if (isSomebodyElse(state, accountId, await edState(database)))
+        return 'otherAccount';
+      const saved = await unitRecords(database, unitId);
+      const readAt = saved.unit?.lists?.at ?? 0;
+      const checked = doubtEmptyUnits(found.units, found.items, saved.before);
+      await units.bulkPut(checked);
+      await items.bulkPut(
+        keepWhatIsKnown(checked, found.items, saved.items).map((item) => ({
+          ...item,
+          seenAt: at,
+        })),
+      );
+      const own = new Set(saved.items.map(({ id }) => id));
+      await dates
+        .filter(
+          ({ itemId, source, seenAt }) =>
+            source === 'calendar' && own.has(itemId) && seenAt >= readAt,
+        )
+        .modify({ seenAt: at });
+      await dates.bulkPut(found.dates.map((date) => ({ ...date, seenAt: at })));
+      await saveSections(database, found.material, at);
+      return checked.every((unit) => unit.lists?.complete) ? 'done' : 'changed';
+    },
+  );
+}
+
+/** Notes that Moodle asks for a sign-in. A sync that is under way goes on. */
+export function noteSignedOut(
+  database: Database,
+  at: PointInTime,
+): Promise<void> {
+  return database.transaction('rw', database.sites, async () => {
+    const state = await siteState(database);
+    await database.sites.put({
+      ...state,
+      lastTry: { at, outcome: 'signedOut' },
+    });
+  });
 }
 
 /**

@@ -12,6 +12,7 @@ import { pointInTime } from './time';
 import {
   byUnit,
   type EdCourse,
+  findUnit,
   type Group,
   isWaiting,
   joinMoves,
@@ -21,6 +22,7 @@ import {
   sortedUnits,
   thisSemester,
   toSave,
+  type UnitKey,
 } from './units';
 
 const day = (n: number) => pointInTime(Date.UTC(2026, 10, n));
@@ -187,6 +189,23 @@ describe('a Moodle course and an Ed course', () => {
       { id: 'moodle:2', on: ['moodle'] },
       { id: 'ed:9', on: ['ed'] },
       { id: 'moodle:3', on: ['moodle'] },
+    ]);
+  });
+
+  test('one that is on both is found by either key, with its course on Ed', () => {
+    const ed = course(9, 'ABC1234');
+    const other = course(8, 'XYZ1000', { code: 'XYZ1000' });
+    const find = (key: UnitKey) => findUnit(key, [S1, S2, lounge], [ed, other]);
+    for (const key of ['moodle:2', 'ed:9'] as const)
+      expect(find(key)).toEqual({ unit: S2, course: ed });
+    expect(find('moodle:1')).toEqual({ unit: S1 });
+    expect(find('ed:8')).toEqual({ course: other });
+    // A page that is no unit, and one that is not there.
+    expect(find('moodle:3')).toBeUndefined();
+    expect(find('ed:7')).toBeUndefined();
+    expect(sortedUnits([S2], NONE, [ed, other]).semester).toMatchObject([
+      { id: 'moodle:2', onEd: 9 },
+      { id: 'ed:8', onEd: 8 },
     ]);
   });
 

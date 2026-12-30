@@ -6,9 +6,14 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { UnitKey } from '../core/units';
 import { MOODLE_ORIGIN } from '../university/monash';
 import { useLook } from './look';
 import { fill } from './texts';
+
+/** The address of a unit's page, and of one part of it, inside Unidock. */
+export const unitAddress = (key: UnitKey, part?: string) =>
+  `#unit/${key}${part ? `/${part}` : ''}`;
 
 /** A pane of frosted glass that holds text. */
 export function Panel({

@@ -12,6 +12,7 @@ import type {
   Tick,
 } from '../core/deadlines';
 import type { Job } from '../core/jobs';
+import type { Material } from '../core/material';
 import type { SyncOutcome } from '../core/reading';
 import type { Renewal } from '../core/schedule';
 import type { SavedSetting } from '../core/settings';
@@ -96,6 +97,8 @@ export type Database = Dexie & {
   announcements: EntityTable<SavedAnnouncement, 'id'>;
   /** How the reading of each course's announcements stands. */
   feeds: EntityTable<Feed, 'id'>;
+  /** The sections of each unit with their items. */
+  material: EntityTable<Material, 'id'>;
 };
 
 /**
@@ -127,6 +130,7 @@ export async function openDatabase(): Promise<Database> {
   database.version(7).stores({ announcements: 'id, unit', feeds: 'id' });
   database.version(8).stores({ ticks: 'id' });
   database.version(9).stores({ settings: 'id' });
+  database.version(10).stores({ material: 'id' });
   await database.open();
   return database;
 }

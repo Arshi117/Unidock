@@ -422,6 +422,10 @@ small {
   flex: 1;
   min-width: 0;
   padding: 14px 10px 14px 8px;
+  overflow: auto;
+}
+.side nav a:focus-visible {
+  outline-offset: -3px;
 }
 .side h2 {
   padding: 0 10px 8px;
@@ -441,6 +445,30 @@ small {
   font-weight: 700;
   background: var(--clay);
   box-shadow: var(--pressed-in);
+}
+
+.side nav h2:not(:first-child) {
+  padding-top: 16px;
+}
+.side nav b {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+}
+.side nav li span {
+  display: block;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side nav li a {
+  padding: 4px 10px;
+}
+.side nav ul {
+  margin-bottom: 8px;
 }
 
 /* Under the pages of the units, a little apart. */
@@ -617,6 +645,130 @@ h1.date {
 .units small {
   display: block;
   color: var(--mute);
+}
+
+/* One unit: its weeks on the left, the chosen one on the right. */
+h1 span {
+  margin-left: 6px;
+  font-weight: 500;
+}
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.about .actions {
+  margin-top: 0;
+}
+.progress {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.progress small {
+  font-weight: 600;
+}
+progress {
+  appearance: none;
+  width: 220px;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+progress::-webkit-progress-bar {
+  background: var(--clay);
+}
+progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.parts a {
+  padding: 7px 16px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.parts a:hover {
+  background: var(--raised);
+}
+.parts a[aria-current] {
+  font-weight: 800;
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.weeks > div {
+  min-width: 0;
+}
+.weeks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr);
+  gap: 20px;
+  align-items: start;
+}
+.week-list,
+.week-items,
+.nearest > .panel {
+  min-width: 0;
+  padding: 14px 16px;
+}
+.week-list ol {
+  list-style: none;
+}
+.week-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.week-list button:hover {
+  background: var(--raised);
+}
+.week-list [aria-current="true"] {
+  font-weight: 800;
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.week-list small {
+  color: var(--mute);
+  font-weight: 600;
+}
+.week-items .heading h2 {
+  font-size: 22px;
+  line-height: 27px;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.week-items .note {
+  padding-bottom: 8px;
+}
+.row.still:hover {
+  background: none;
+}
+.row:disabled {
+  cursor: default;
+}
+.nearest {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+.button[aria-disabled="true"] {
+  color: var(--mute);
+  cursor: default;
 }
 
 /* Settings: one sheet, each part with its name on the left. */
@@ -1468,8 +1620,18 @@ details[open]::details-content {
 @media (width < 1000px) {
   .boxes,
   .units,
-  .feed {
+  .feed,
+  .weeks,
+  .nearest {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* A long semester does not push its weeks out of sight. */
+  .week-list ol {
+    max-height: 232px;
+    overflow: auto;
+  }
+  .week-list button:focus-visible {
+    outline-offset: -3px;
   }
   .reader {
     position: relative;
@@ -1501,6 +1663,14 @@ details[open]::details-content {
   }
   .side nav {
     padding-top: 12px;
+  }
+  /* The units side by side, by their codes. */
+  .side nav ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .side nav li span {
+    display: none;
   }
   main {
     padding: 10px 12px 24px;

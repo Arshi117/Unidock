@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { read, unread } from '../core/reading';
-import type { Answer } from './gate';
+import type { Answer, MoodleRequest } from './gate';
 import {
   createMoodle,
   readCall,
@@ -12,6 +12,7 @@ import {
   COURSES,
   callAnswer,
   callFailure,
+  contents,
   essay,
   essayWork,
   gradesPage,
@@ -612,6 +613,126 @@ describe('the assignments and quizzes of a unit', () => {
       'signedOut',
     );
   });
+});
+
+describe('what stands in a unit', () => {
+  const at = (
+    cmid: number,
+    section: number,
+    more: Partial<MadeUpActivity> = {},
+  ): MadeUpActivity => ({
+    unitId: 101,
+    cmid,
+    module: 'page',
+    name: `Item ${cmid}`,
+    section,
+    ...more,
+  });
+  const ask = async (moodle: Partial<MadeUpMoodle>) => {
+    const { gate, requests } = madeUpGate({
+      userId: 7,
+      courses: [],
+      events: [],
+      ...moodle,
+    });
+    const result = await createMoodle(gate).unitWork(
+      { accountId: 7, sesskey: 'madeUpKey1', timeZone: 'Australia/Melbourne' },
+      101,
+    );
+    return { found: result.ok ? result.value : undefined, requests };
+  };
+  const answer = (change: (json: Record<string, unknown[]>) => void) => {
+    const json = JSON.parse(contents([at(1, 0), at(2, 1)]));
+    change(json);
+    return (request: MoodleRequest) =>
+      'call' in request && request.call === 'core_courseformat_get_state'
+        ? callAnswer(JSON.stringify(json))
+        : undefined;
+  };
+
+  test('is read section by section, in Moodle’s order, without another request', async () => {
+    const { found, requests } = await ask({
+      activities: [
+        at(5, 1, { module: 'resource', completion: 1 }),
+        at(3, 0),
+        at(4, 1, { completion: 0 }),
+      ],
+      sections: [
+        { unitId: 101, number: 0, title: 'Start &amp; plan', summary: 'Hi' },
+        { unitId: 101, number: 2, current: true },
+      ],
+    });
+    expect(found?.material).toEqual([
+      {
+        id: 9000,
+        number: 0,
+        title: 'Start & plan',
+        hasText: true,
+        pieces: [
+          {
+            id: 'moodle:3',
+            name: 'Item 3',
+            module: 'page',
+            open: true,
+            tracked: false,
+            done: false,
+          },
+        ],
+      },
+      {
+        id: 9001,
+        number: 1,
+        title: 'Week 1',
+        pieces: [
+          expect.objectContaining({
+            id: 'moodle:5',
+            module: 'resource',
+            tracked: true,
+            done: true,
+          }),
+          expect.objectContaining({
+            id: 'moodle:4',
+            tracked: true,
+            done: false,
+          }),
+        ],
+      },
+      { id: 9002, number: 2, title: 'Week 2', current: true, pieces: [] },
+    ]);
+    // The contents and the marks, as before there were pages of units.
+    expect(requests).toHaveLength(2);
+  });
+
+  test('a restricted item is named and not open, a hidden one is never named', async () => {
+    const { found } = await ask({
+      activities: [
+        at(1, 1, { closed: true }),
+        at(2, 1, { hidden: true, name: 'Secret' }),
+      ],
+    });
+    expect(found?.material?.[0]?.pieces).toEqual([
+      expect.objectContaining({ id: 'moodle:1', open: false }),
+    ]);
+    expect(JSON.stringify(found?.material)).not.toContain('Secret');
+  });
+
+  test('no sections at all is an answer', async () => {
+    const { found } = await ask({ activities: [] });
+    expect(found).toMatchObject({ complete: true, material: [] });
+  });
+
+  test.each<[string, (json: Record<string, unknown[]>) => void]>([
+    ['without sections', (json) => delete json.section],
+    ['with another kind of section', (json) => json.section?.push({ id: 5 })],
+    ['with an item that stands in no section', (json) => json.section?.pop()],
+  ])(
+    'an answer %s gives no material, and the deadlines go on',
+    async (_, change) => {
+      const { found } = await ask({ instead: answer(change) });
+      expect(found).toMatchObject({ complete: true });
+      expect(found).not.toHaveProperty('material');
+    },
+  );
 });
 
 describe('dates as Moodle writes them', () => {

@@ -3,14 +3,16 @@ import type { Announcements } from '../../src/core/announcements';
 import type { Tick } from '../../src/core/deadlines';
 import { readSettings } from '../../src/core/settings';
 import { pointInTime } from '../../src/core/time';
-import type { Move } from '../../src/core/units';
+import type { Move, UnitKey } from '../../src/core/units';
 import { App } from '../../src/pages/App';
+import type { UnitPage } from '../../src/store/material';
 import type { Overview } from '../../src/store/moodle';
 import '../../src/pages/app.css';
 import { isNight, setNight } from '../../src/pages/theme';
 import {
   NEWS_SCREENS,
   NOW,
+  ONE_SCREENS,
   SCREENS,
   type ScreenName,
   SETTINGS_SCREENS,
@@ -38,6 +40,7 @@ const overview = () =>
     ...NEWS_SCREENS,
     ...TODAY_SCREENS,
     ...SETTINGS_SCREENS,
+    ...ONE_SCREENS,
   })[screen](moves, ticks);
 let showAgain = (_: Overview) => {};
 
@@ -76,9 +79,16 @@ const show = () =>
         );
         return () => {};
       }}
+      watchOne={(key, show) => {
+        const saved = overview();
+        const one: Partial<Record<UnitKey, UnitPage>> =
+          saved && 'one' in saved ? (saved.one as object) : {};
+        show(one[key]);
+        return () => {};
+      }}
       send={async (command) => {
         sent.push(command.type);
-        if (screen === 'fault' && command.type !== 'opened')
+        if (/fault/i.test(screen) && command.type !== 'opened')
           throw new Error('made up');
         if (command.type === 'moveUnit')
           moves.push({ id: command.unit, to: command.to, at: NOW });

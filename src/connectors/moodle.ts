@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import type { Forum, Found, NewsLine } from '../core/announcements';
 import type { FoundDate, Item, Progress, Unit } from '../core/deadlines';
 import type { MonthFound, UnitWork } from '../core/jobs';
+import type { Piece, Section } from '../core/material';
 import { type Read, type Reason, read, unread } from '../core/reading';
 import { fromUnixSeconds, isZone, type Month } from '../core/time';
 import { unitCode } from '../university/monash';
@@ -139,7 +140,9 @@ export function createMoodle(gate: Gate): Moodle {
         // off one is noticed, and a list of nothing is not asked for.
         if (
           inUnit.ok &&
-          !inUnit.value.some((entry) => entry.module === kind && entry.open)
+          !inUnit.value.entries.some(
+            (entry) => entry.module === kind && entry.open,
+          )
         )
           continue;
         const lines = await list(session, kind, unitId);
@@ -159,17 +162,20 @@ export function createMoodle(gate: Gate): Moodle {
       return read({
         ...joinWork(
           unitId,
-          inUnit.ok ? inUnit.value : undefined,
+          inUnit.ok ? inUnit.value.entries : undefined,
           lists,
           complete,
         ),
+        ...(inUnit.ok && inUnit.value.sections
+          ? { material: inUnit.value.sections }
+          : {}),
         ...(marks.ok ? { marked: new Set([...marks.value].map(itemId)) } : {}),
       });
     },
     async announcementForum(session, unitId) {
       const inUnit = await contents(session, unitId);
       if (!inUnit.ok) return inUnit;
-      const forums = inUnit.value.filter(
+      const forums = inUnit.value.entries.filter(
         (entry) => entry.module === 'forum' && entry.open,
       );
       if (forums.length === 0) return read({ at: 'nowhere' });
@@ -298,10 +304,16 @@ export function readUnits(answer: Read<unknown>): Read<Unit[]> {
     : unread('changed');
 }
 
+/** Moodle writes the same number now as a number and now as a text. */
+const AnyId = v.pipe(
+  v.union([v.number(), v.string()]),
+  v.transform(Number),
+  Id,
+);
 const Contents = v.object({
   cm: v.array(
     v.object({
-      id: v.pipe(v.union([v.number(), v.string()]), v.transform(Number), Id),
+      id: AnyId,
       name: v.string(),
       module: v.string(),
       uservisible: v.boolean(),
@@ -328,15 +340,40 @@ type Entry = Readonly<{
   section?: number;
 }>;
 
+const Sections = v.object({
+  section: v.array(
+    v.object({
+      id: AnyId,
+      section: v.pipe(v.number(), v.integer(), v.minValue(0)),
+      title: v.string(),
+      cmlist: v.array(AnyId),
+      current: v.optional(v.boolean()),
+      hassummary: v.optional(v.boolean()),
+    }),
+  ),
+});
+
+type Contained = Readonly<{
+  entries: Entry[];
+  /** Missing when the items were understood, but not where each one stands. */
+  sections?: Section[];
+}>;
+
 /** Everything that stands on the page of a unit. */
-export function readContents(answer: Read<unknown>): Read<Entry[]> {
+export function readContents(answer: Read<unknown>): Read<Contained> {
   if (!answer.ok) return answer;
-  const parsed = v.safeParse(
-    Contents,
-    typeof answer.value === 'string' ? parseJson(answer.value) : undefined,
-  );
-  if (!parsed.success) return unread('changed');
-  return read(
+  const json =
+    typeof answer.value === 'string' ? parseJson(answer.value) : undefined;
+  const entries = readEntries(json);
+  if (!entries) return unread('changed');
+  const sections = readSections(json, entries);
+  return read({ entries, ...(sections ? { sections } : {}) });
+}
+
+function readEntries(json: unknown): Entry[] | undefined {
+  const parsed = v.safeParse(Contents, json);
+  if (!parsed.success) return undefined;
+  return (
     parsed.output.cm
       // The rest is hidden from the student on Moodle too.
       .filter((entry) => entry.uservisible || entry.hascmrestrictions)
@@ -353,11 +390,53 @@ export function readContents(answer: Read<unknown>): Read<Entry[]> {
         ...(entry.sectionnumber === undefined
           ? {}
           : { section: entry.sectionnumber }),
-      })),
+      }))
   );
 }
 
-const itemId = (cmid: number) => `moodle:${cmid}`;
+/**
+ * The sections with their items, in Moodle's order. An item that stands in none
+ * of them would vanish in silence, so then nothing is given back (H-03).
+ */
+function readSections(
+  json: unknown,
+  entries: readonly Entry[],
+): Section[] | undefined {
+  const parsed = v.safeParse(Sections, json);
+  if (!parsed.success) return undefined;
+  const left = new Map(entries.map((entry) => [entry.cmid, entry]));
+  const sections = parsed.output.section
+    .toSorted((a, b) => a.section - b.section)
+    .map(({ id, section, title, cmlist, current, hassummary }): Section => {
+      const pieces: Piece[] = [];
+      for (const cmid of cmlist) {
+        const entry = left.get(cmid);
+        // Hidden from the student, so it is not among the entries.
+        if (!entry) continue;
+        left.delete(cmid);
+        const { name, module, open, isTracked, done } = entry;
+        pieces.push({
+          id: itemId(cmid),
+          name,
+          module,
+          open,
+          tracked: isTracked,
+          done,
+        });
+      }
+      return {
+        id,
+        number: section,
+        title: plain(title),
+        ...(current ? { current } : {}),
+        ...(hassummary ? { hasText: true } : {}),
+        pieces,
+      };
+    });
+  return left.size === 0 ? sections : undefined;
+}
+
+const itemId = (cmid: number) => `moodle:${cmid}` as const;
 const itemPath = (module: string, cmid: number) =>
   `/mod/${module}/view.php?id=${cmid}`;
 

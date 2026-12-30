@@ -9,6 +9,7 @@ import {
   suddenlyEmpty,
   type Unit,
 } from './deadlines';
+import type { Section } from './material';
 import type { Reason } from './reading';
 import { type Month, type PointInTime, pointInTime } from './time';
 import { edUnit, type Moves } from './units';
@@ -38,6 +39,8 @@ export type UnitWork = Readonly<{
    * Missing when the unit's contents could not be read.
    */
   tracked?: ReadonlyMap<string, boolean>;
+  /** All that stands in the unit. Missing when that could not be read. */
+  material?: readonly Section[];
 }>;
 
 type Tried = Readonly<{
@@ -218,7 +221,13 @@ export type Gathered = Readonly<{
   units: SavedUnit[];
   items: Item[];
   dates: FoundDate[];
+  /** Of each unit whose sections were read. */
+  material: readonly UnitSections[];
   read: LastRead;
+}>;
+export type UnitSections = Readonly<{
+  unitId: number;
+  sections: readonly Section[];
 }>;
 
 /**
@@ -232,12 +241,24 @@ export function gather(
   at: PointInTime,
 ): Gathered | Reason {
   const months = jobs.filter(isMonth);
-  const units = jobs.filter(isUnit);
   for (const job of months) if (!job.found) return job.reason ?? 'unreachable';
-  const silent = units.filter(
-    (job) => !job.found && job.reason === 'unreachable',
+  const silent = jobs.filter(
+    (job) => isUnit(job) && !job.found && job.reason === 'unreachable',
   );
   if (silent.length > 1) return 'unreachable';
+  return {
+    ...together(jobs, at),
+    read: { at, ...covered(months.map((job) => job.month)) },
+  };
+}
+
+/** The records of these jobs, each once. */
+export function together(
+  jobs: readonly Job[],
+  at: PointInTime,
+): Omit<Gathered, 'read'> {
+  const months = jobs.filter(isMonth);
+  const units = jobs.filter(isUnit);
 
   // The unit list wins over what the calendar says about a course, and a
   // unit's lists over what it says about an item. The dates of both stay,
@@ -285,6 +306,8 @@ export function gather(
       };
     }),
     dates: [...dateById.values()],
-    read: { at, ...covered(months.map((job) => job.month)) },
+    material: units.flatMap(({ unit, found }) =>
+      found?.material ? { unitId: unit.id, sections: found.material } : [],
+    ),
   };
 }

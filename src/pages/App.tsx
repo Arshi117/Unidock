@@ -9,7 +9,9 @@ import type { NewsFilter, Announcements as Saved } from '../core/announcements';
 import type { Command } from '../core/commands';
 import { isRunning } from '../core/schedule';
 import { type Settings as Chosen, isLapsed, zonesOf } from '../core/settings';
+import { edUnit, type SortedUnit, type UnitKey } from '../core/units';
 import { watchAnnouncements } from '../store/announcements';
+import { watchUnit } from '../store/material';
 import type { Overview } from '../store/moodle';
 import { MOODLE_START } from '../university/monash';
 import { Announcements, NewsFilters, NewsLoading } from './Announcements';
@@ -24,6 +26,7 @@ import { isEdLoading, PAGES, type PageName, SidePanel } from './SidePanel';
 import { Today } from './Today';
 import { fill, type Texts, texts } from './texts';
 import { isNight, turnTo } from './theme';
+import { isPart, type Part, Unit } from './Unit';
 import { Units } from './Units';
 
 type Props = {
@@ -39,17 +42,32 @@ type Props = {
     show: (saved: Saved | undefined) => void,
     fail: () => void,
   ) => () => void;
+  /** The same for all of one unit. */
+  watchOne?: typeof watchUnit;
 };
 
+type Place = Readonly<{ page: PageName; unit?: UnitKey; part?: Part }>;
+
 /** The page the address names; the first one when it names none. */
-const usePage = (): PageName =>
-  useSyncExternalStore(
+function usePlace(): Place {
+  const hash = useSyncExternalStore(
     (changed) => {
       window.addEventListener('hashchange', changed);
       return () => window.removeEventListener('hashchange', changed);
     },
-    () => PAGES.find((name) => location.hash === `#${name}`) ?? PAGES[0],
+    () => location.hash,
   );
+  const [, unit, part] =
+    /^#unit\/((?:moodle|ed):[1-9]\d*)(?:\/(\w+))?$/.exec(hash) ?? [];
+  // One that is not there leads to all that are.
+  if (unit)
+    return {
+      page: 'units',
+      unit: unit as UnitKey,
+      part: isPart(part) ? part : 'materials',
+    };
+  return { page: PAGES.find((name) => hash === `#${name}`) ?? PAGES[0] };
+}
 
 export function App({
   settings,
@@ -57,6 +75,7 @@ export function App({
   watch,
   send,
   watchNews = watchAnnouncements,
+  watchOne = watchUnit,
 }: Props) {
   const [overview, setOverview] = useState<Overview | 'failed'>();
   /** Undefined until the store has answered. */
@@ -66,10 +85,9 @@ export function App({
   /** Which was the last try when a press failed. A later one makes it old. */
   const [faultAfter, setFaultAfter] = useState<number>();
   const [unitId, setUnitId] = useState<number>();
-  const page = usePage();
+  const { page, unit: asked, part = 'materials' } = usePlace();
   const main = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const shownPage = useRef(page);
   const online = useOnline();
   const now = useNow();
   const night = isNight(now);
@@ -87,24 +105,36 @@ export function App({
   );
   useEffect(() => turnTo(night), [night]);
   useEffect(feelPresses, []);
-  const name = {
+  const saved = overview === 'failed' ? undefined : overview;
+  const { lists, units } = saved ?? {};
+  const isAsked = ({ id, onEd }: SortedUnit) =>
+    id === asked || (onEd !== undefined && edUnit(onEd) === asked);
+  const isOver = units?.completed.some(isAsked) ?? false;
+  const unit =
+    units && asked && [...units.semester, ...units.completed].find(isAsked);
+  const here = unit?.id ?? page;
+  /** What was asked for: a unit is found only once the units are read. */
+  const place = asked ?? page;
+  const shownPlace = useRef(place);
+  const pageName = {
     today: t.today,
     deadlines: t.deadlines,
     announcements: t.announcements,
     units: t.manageUnits,
     settings: t.settings,
   }[page];
+  const name = unit ? unit.code : pageName;
   useEffect(() => {
     document.documentElement.lang = language;
     document.title = `${name} · Unidock`;
   }, [language, name]);
   // On another page the keyboard starts at its title.
   useEffect(() => {
-    if (shownPage.current === page) return;
-    shownPage.current = page;
+    if (shownPlace.current === place) return;
+    shownPlace.current = place;
     main.current?.scrollTo({ top: 0 });
     title.current?.focus();
-  }, [page]);
+  }, [place]);
 
   const opened = useRef(false);
   // Back from signing in, back online, or just opened: read, if it is time.
@@ -119,7 +149,6 @@ export function App({
     return () => document.removeEventListener('visibilitychange', look);
   }, [send, online]);
 
-  const saved = overview === 'failed' ? undefined : overview;
   const updating = pressed || (saved !== undefined && isRunning(saved, now));
   const lastTry = saved?.lastTry?.at ?? 0;
 
@@ -162,7 +191,6 @@ export function App({
       send({ type: 'changeSetting', name: 'kept', value: '' }).catch(() => {});
   }, [lapsed, send]);
 
-  const { lists, units } = saved ?? {};
   // A unit that has left the lists does not stay chosen.
   const chosen =
     lists &&
@@ -183,7 +211,7 @@ export function App({
     <LookProvider value={look}>
       <div className="ground" aria-hidden="true" />
       <SidePanel
-        page={page}
+        page={here}
         overview={saved}
         updating={updating}
         syncNow={syncNow}
@@ -192,6 +220,7 @@ export function App({
         <div className="top">
           <h1 ref={title} className={hasDate ? 'date' : ''} tabIndex={-1}>
             {hasDate ? look.write.title(now) : name}
+            {unit && <span> {unit.name}</span>}
           </h1>
           {page === 'deadlines' && lists && (
             <UnitFilter lists={lists} unitId={chosen} choose={setUnitId} />
@@ -265,6 +294,21 @@ export function App({
               )}
             </>
           )
+        ) : unit ? (
+          <Unit
+            key={unit.id}
+            unit={unit}
+            isOver={isOver}
+            part={part}
+            watch={watchOne}
+            fail={() => setOverview('failed')}
+            timeZone={zones.shown}
+            failedSince={saved?.newsFailed?.since}
+            updating={updating && online}
+            syncAll={syncNow}
+            send={send}
+            title={title}
+          />
         ) : page === 'units' && units ? (
           <Units units={units} send={send} title={title} />
         ) : lists ? (

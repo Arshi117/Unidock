@@ -11,6 +11,7 @@ import { ED_FILES } from '../../src/core/announcements';
 import {
   NEWS_SCREENS,
   NOW,
+  ONE_SCREENS,
   SCREENS,
   type ScreenName,
   SETTINGS_SCREENS,
@@ -33,7 +34,11 @@ beforeAll(async () => {
     configFile: false,
     logLevel: 'error',
     oxc: { jsx: { runtime: 'automatic' } },
-    build: { outDir: '../../output/screens', emptyOutDir: true },
+    build: {
+      // Parts that run at the same time (-t) each need a place of their own.
+      outDir: `../../output/screens${import.meta.env.SCREENS_PART ?? ''}`,
+      emptyOutDir: true,
+    },
   } as const;
   await build(page);
   server = await preview({
@@ -70,7 +75,13 @@ type Way = Readonly<{
   height?: number;
   calm?: boolean;
   /** The page, when it is not the one that belongs to the state. */
-  at?: 'today' | 'deadlines' | 'announcements' | 'units' | 'settings';
+  at?:
+    | 'today'
+    | 'deadlines'
+    | 'announcements'
+    | 'units'
+    | 'settings'
+    | `unit/${string}`;
 }>;
 
 async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
@@ -100,15 +111,17 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   const asked = new URLSearchParams({ screen, language, zone, chosen });
   const at =
     way.at ??
-    (screen in UNIT_SCREENS
-      ? 'units'
-      : screen in NEWS_SCREENS
-        ? 'announcements'
-        : screen in SETTINGS_SCREENS
-          ? 'settings'
-          : screen in TODAY_SCREENS
-            ? 'today'
-            : 'deadlines');
+    (screen in ONE_SCREENS
+      ? `unit/${screen === 'unitOnlyOnEd' ? 'ed:903' : 'moodle:1'}`
+      : screen in UNIT_SCREENS
+        ? 'units'
+        : screen in NEWS_SCREENS
+          ? 'announcements'
+          : screen in SETTINGS_SCREENS
+            ? 'settings'
+            : screen in TODAY_SCREENS
+              ? 'today'
+              : 'deadlines');
   await page.goto(`${address}?${asked}#${at}`);
   await page.locator('h1').waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -199,6 +212,7 @@ const NAMES = Object.keys({
   ...NEWS_SCREENS,
   ...TODAY_SCREENS,
   ...SETTINGS_SCREENS,
+  ...ONE_SCREENS,
 }) as ScreenName[];
 /** States that Today shares with Deadlines, and shows in its own way. */
 const ON_TODAY = [
@@ -269,7 +283,11 @@ async function faintOnGlass(page: Page) {
       const { color, fontSize, fontWeight } = getComputedStyle(element);
       const size = Number.parseFloat(fontSize);
       const large = size >= 24 || (size >= 18.66 && Number(fontWeight) >= 700);
-      const { x, y, width, height } = box;
+      // A name that is cut off ends where its line does, not where it would.
+      const line = element.getBoundingClientRect();
+      const isCut = getComputedStyle(element).textOverflow === 'ellipsis';
+      const { x, y, height } = box;
+      const width = isCut ? Math.min(box.right, line.right) - x : box.width;
       const text = node.textContent.trim();
       found.push({ text, color, least: large ? 3 : 4.5, x, y, width, height });
     }
@@ -342,6 +360,9 @@ describe.concurrent('every state', () => {
     ...NAMES.map((name): [ScreenName, Way] => [name, {}]),
     ...ON_TODAY.map((name): [ScreenName, Way] => [name, { at: 'today' }]),
     ['todayFull', { chosen: 'Europe/London' }],
+    ['unit', { at: 'unit/moodle:1/announcements' }],
+    ['unit', { at: 'unit/moodle:1/deadlines' }],
+    ['unitOnlyOnEd', { at: 'unit/ed:903/deadlines' }],
   ];
   for (const [name, way] of states)
     for (const look of LOOKS) {
@@ -388,6 +409,8 @@ describe.concurrent('every state', () => {
       'settings',
       'todayFull',
       'todayPartly',
+      'unit',
+      'unitCompleted',
     ] as const)
       test(`${state}: fits into a window of ${width} px`, async ({ open }) => {
         const page = await open(state, { width, height: 720 });
@@ -1428,6 +1451,228 @@ describe.concurrent('Manage units', () => {
   });
 });
 
+describe.concurrent('the page of a unit', () => {
+  const weeks = (page: Page) =>
+    page.getByRole('list', { name: 'Weeks' }).getByRole('button');
+  const items = (page: Page) => page.locator('.week-items li');
+  const parts = (page: Page) =>
+    page.getByRole('navigation', { name: 'Parts of this unit' });
+  const lines = async (page: Page) =>
+    (await items(page).allInnerTexts()).map((text) =>
+      text.replace(/\s*\(opens in a new tab\)/, '').split('\n'),
+    );
+  const sent = (page: Page) =>
+    page.evaluate(() => (window as unknown as { sent: string[] }).sent);
+
+  test('the menu names the units of this semester and leads to each', async ({
+    open,
+  }) => {
+    const page = await open('unit', { at: 'today' });
+    const menu = page.getByRole('navigation', { name: 'Main' });
+    const link = menu.getByRole('link', { name: 'ABC1001 Coastal Biology' });
+    expect(await menu.locator('li b').allTextContents()).toHaveLength(9);
+    await link.press('Enter');
+    await page.locator('h1:focus', { hasText: 'ABC1001' }).waitFor();
+    expect(await page.title()).toBe('ABC1001 · Unidock');
+    expect(await menu.locator('[aria-current]').innerText()).toContain(
+      'ABC1001',
+    );
+    await parts(page).getByRole('link', { name: 'Deadlines' }).press('Enter');
+    await page.locator('main h2', { hasText: 'Next week' }).waitFor();
+    // Another part of the same page: the keyboard stays where it was.
+    expect(await focused(page)).toBe('Deadlines');
+  });
+
+  test('it opens on the week that Moodle marks, the latest on top', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    const names = await weeks(page).locator('> span').allTextContents();
+    expect([names[0], names[1], names.at(-1)]).toEqual([
+      'Week 11',
+      'Week 10: Estuaries',
+      'Start here',
+    ]);
+    // Nothing stands in it.
+    expect(names).not.toContain('Week 12');
+    expect(await page.locator('.week-items h2').innerText()).toBe(
+      'Week 10: Estuaries',
+    );
+    expect(await page.locator('.progress').innerText()).toBe('18 of 23 done');
+    await weeks(page).filter({ hasText: 'Week 7' }).press('Enter');
+    expect(await lines(page)).toEqual([
+      ['Reading for week 7', 'Page, Done on Moodle'],
+      ['Weekly quiz 7', 'Quiz, Done on Moodle'],
+    ]);
+    expect(await focused(page)).toContain('Week 7');
+  });
+
+  test('each item says what it is and how it stands, and opens on Moodle', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    const said = await lines(page);
+    expect(said.slice(0, 8)).toEqual([
+      ['Read these before the lab.', 'Text'],
+      ['How an estuary fills', 'Page, Done on Moodle'],
+      ['Slides 10', 'File, Not done yet'],
+      ['Field photos', 'Folder'],
+      ['Tide table', 'Link'],
+      ['Learning Capture', 'Tool'],
+      ['Weekly notes', 'Assignment, Not done yet'],
+      ['Practice package', 'Activity'],
+    ]);
+    expect(said.at(-1)).toEqual(['Old lab plan', 'Page, No longer on Moodle']);
+    const link = items(page).getByRole('link');
+    expect(await link.nth(2).getAttribute('href')).toMatch(
+      /^https:\/\/learning\.monash\.edu\/mod\/resource\/view\.php\?id=\d+$/,
+    );
+    // There is nothing to open of one that is gone, or not open yet.
+    expect(await link.count()).toBe(9);
+    await weeks(page).filter({ hasText: 'Week 11' }).click();
+    expect(await lines(page)).toEqual([
+      ['Weekly quiz 11', 'Quiz, Not open to you on Moodle yet'],
+    ]);
+    expect(await link.count()).toBe(0);
+  });
+
+  test('the ways to both sites, and that lessons are not read yet', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    const to = (name: RegExp) =>
+      page.locator('main').getByRole('link', { name }).getAttribute('href');
+    expect(await to(/^Open on Ed/)).toBe('https://edstem.org/au/courses/901');
+    expect(await to(/^Open lessons on Ed/)).toBe(
+      'https://edstem.org/au/courses/901/lessons',
+    );
+    expect(await page.locator('main').innerText()).toContain(
+      'Unidock does not read Ed lessons yet.',
+    );
+    expect(await page.locator('.nearest').innerText()).toMatch(
+      /Next deadline\nWeekly quiz 10[\s\S]*Newest announcement\nBoats leave/,
+    );
+  });
+
+  test('its parts hold only what is of this unit', async ({ open }) => {
+    const news = await open('unit', { at: 'unit/moodle:1/announcements' });
+    expect(await news.locator('.notice .unit').allTextContents()).toEqual([
+      'ABC1001',
+      'ABC1001',
+    ]);
+    const due = await open('unit', { at: 'unit/moodle:1/deadlines' });
+    const said = await due.locator('main').innerText();
+    expect(said).toContain('Weekly quiz 10');
+    expect(said).not.toContain('Flood map report');
+  });
+
+  test('what was not read is never shown as nothing there', async ({
+    open,
+  }) => {
+    const says = async (screen: ScreenName) =>
+      (await open(screen)).locator('main').innerText();
+    expect(await says('unitNotRead')).toContain(
+      'The material of this unit has not been read yet.',
+    );
+    const loading = await open('unitLoading');
+    expect(await loading.locator('main [aria-busy=true]').count()).toBe(1);
+    expect(await says('unitOld')).toContain(
+      'could not be read in the last update. It is shown as it was yesterday 21:14.',
+    );
+    expect(await says('unitEmpty')).toContain(
+      'There is no material on Moodle yet',
+    );
+    for (const screen of ['unitSignedOut', 'unitCannotRead'] as const) {
+      const said = await says(screen);
+      expect(said).toContain('Showing data from');
+      expect(said).toContain('How an estuary fills');
+    }
+  });
+
+  test('a unit that is only on Ed says so in each part', async ({ open }) => {
+    const page = await open('unitOnlyOnEd');
+    const main = page.locator('main');
+    expect(await main.innerText()).toContain('This unit is only on Ed.');
+    expect(await main.innerText()).not.toMatch(/has not been read|Moodle/);
+    await parts(page).getByRole('link', { name: 'Deadlines' }).click();
+    await page.getByText('does not read dates on Ed yet').waitFor();
+    await parts(page).getByRole('link', { name: 'Announcements' }).click();
+    await page.getByRole('heading', { name: 'Tutors wanted' }).waitFor();
+  });
+
+  test('without a network only words are left of the links', async ({
+    open,
+  }) => {
+    const page = await open('unitCompleted');
+    await page.context().setOffline(true);
+    await page.getByText('Needs a connection').first().waitFor();
+    expect(await page.locator('main a[target]').count()).toBe(0);
+    expect(await lines(page)).toHaveLength(10);
+    expect(await button(page, 'Sync now').last().isDisabled()).toBe(true);
+    // It moves without one.
+    await button(page, 'Move back').click();
+    await button(page, 'Move to Completed').waitFor();
+  });
+
+  test('a completed unit says when it was read, and is read alone on a press', async ({
+    open,
+  }) => {
+    const page = await open('unitCompleted');
+    const main = page.locator('main');
+    expect(await main.innerText()).toContain(
+      'Completed, updated 09:38. It no longer updates by itself.',
+    );
+    expect(await main.locator('.nearest').count()).toBe(0);
+    await main.getByRole('button', { name: 'Sync now' }).press('Enter');
+    await page.getByText('ABC1001 is up to date').waitFor();
+    expect(await sent(page)).toEqual(['opened', 'syncUnit']);
+    expect(await focused(page)).toBe('Sync now');
+  });
+
+  test('moved, it changes its group, and the title has the focus', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    await button(page, 'Move to Completed').press('Enter');
+    await page.getByText('It no longer updates by itself.').waitFor();
+    expect(await focused(page)).toContain('ABC1001');
+    const menu = page.getByRole('navigation', { name: 'Main' });
+    expect(await menu.innerText()).not.toContain('ABC1001');
+    await page.getByRole('link', { name: 'Manage units' }).click();
+    await page.getByRole('link', { name: /^ABC1001/ }).click();
+    await button(page, 'Move back').press('Enter');
+    await button(page, 'Move to Completed').waitFor();
+  });
+
+  test('a press that failed is said, and all stays', async ({ open }) => {
+    const page = await open('unitFault');
+    await page
+      .locator('main')
+      .getByRole('button', { name: 'Sync now' })
+      .click();
+    await page.getByText('ABC1001 could not be read completely').waitFor();
+    expect(await lines(page)).toHaveLength(10);
+    await button(page, 'Move back').click();
+    await page.getByText('ABC1001 could not be moved').waitFor();
+    expect(await button(page, 'Move back').count()).toBe(1);
+  });
+
+  test('an address of no unit leads to all units, and another account sees none', async ({
+    open,
+  }) => {
+    const page = await open('unit', { at: 'unit/moodle:77' });
+    expect(await page.locator('h1').innerText()).toBe('Manage units');
+    const other = await open('otherAccount', { at: 'unit/moodle:1' });
+    expect(await other.locator('main').innerText()).not.toContain('ABC1001');
+  });
+
+  test('in one column a chosen week is brought into view', async ({ open }) => {
+    const page = await open('unit', { width: 640, height: 720 });
+    await weeks(page).filter({ hasText: 'Week 9' }).click();
+    expect(await focused(page)).toBe('Week 9');
+  });
+});
+
 describe.concurrent('Settings', () => {
   const chosen = (page: Page) =>
     page.locator('.choice [aria-pressed=true]').allInnerTexts();
@@ -1451,9 +1696,12 @@ describe.concurrent('Settings', () => {
         (name) => document.title === `${name} · Unidock`,
         to,
       );
-      expect(await page.locator('.side').innerText()).not.toMatch(
-        /(?!Moodle|Ed)\b[A-Za-z]{2,}/,
-      );
+      const units = await page.locator('.side li').allInnerTexts();
+      const side = await page.locator('.side').innerText();
+      // The names of the units are not Unidock's own.
+      expect(
+        units.reduce((left, unit) => left.replace(unit, ''), side),
+      ).not.toMatch(/(?!Moodle|Ed)\b[A-Za-z]{2,}/);
     }
     // Titles from Moodle and Ed stay as they are.
     await page.getByRole('link', { name: '截止日期', exact: true }).click();
@@ -1864,7 +2112,10 @@ describe.concurrent('Announcements', () => {
   }) => {
     const failed = await open('newsUnread');
     expect(
-      await failed.getByRole('link', { name: 'ABC1006' }).getAttribute('href'),
+      await failed
+        .locator('main')
+        .getByRole('link', { name: 'ABC1006' })
+        .getAttribute('href'),
     ).toBe('https://learning.monash.edu/course/view.php?id=6');
   });
 

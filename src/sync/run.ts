@@ -4,6 +4,7 @@ import {
   type Forum,
   type Found,
   type NewsLine,
+  type SavedCourse,
   toRead,
 } from '../core/announcements';
 import {
@@ -16,6 +17,8 @@ import {
   openJobs,
   openNews,
   planJobs,
+  planNews,
+  together,
   unitOfJob,
 } from '../core/jobs';
 import type { Read, Reason, SyncOutcome } from '../core/reading';
@@ -42,10 +45,13 @@ import {
   isUnitWaiting,
   newsUnderWay,
   noteFailure,
+  noteSignedOut,
+  readAlone,
   readBefore,
   readJobs,
   readMoves,
   readNewsJobs,
+  saveAlone,
   saveJobs,
   saveRead,
 } from '../store/moodle';
@@ -89,6 +95,64 @@ export async function sync(parts: SyncParts): Promise<SyncOutcome | 'paused'> {
     await beginNews(database, pointInTime(now().getTime()));
   }
   return readNews(parts, started);
+}
+
+/**
+ * Reads one completed unit alone, because the student pressed "Sync now" in it
+ * (P-18): what stands in it, its deadlines and its announcements. Nothing is
+ * asked about another unit, and a sync that is under way is left as it is.
+ */
+export async function syncUnit(
+  parts: SyncParts,
+  unitId: number,
+): Promise<SyncOutcome> {
+  const { moodle, database, now, online } = parts;
+  const started = now().getTime();
+  const at = pointInTime(started);
+  const fail = async (reason: Reason) => {
+    if (reason === 'signedOut') await noteSignedOut(database, at);
+    return reason;
+  };
+  if (!online()) return 'offline';
+  const { unit, before } = await readAlone(database, unitId);
+  if (!unit) throw new Error('This is no unit that can be read');
+  const session = await moodle.whoIsSignedIn();
+  if (!session.ok) return fail(session.reason);
+  const { accountId } = session.value;
+  if (!(await checkAccount(database, accountId))) return 'otherAccount';
+
+  const { lists: _, ...asked } = unit;
+  let jobs = planJobs([], [asked]);
+  for (;;) {
+    const [open] = openJobs(jobs, before);
+    if (!open) break;
+    jobs = [await doJob(open, moodle, session.value)];
+    const [{ reason } = {}] = jobs;
+    if (reason === 'signedOut' || reason === 'tooMany') return fail(reason);
+  }
+  const [job] = jobs;
+  if (!job?.found) return job?.reason ?? 'unreachable';
+  const saved = await saveAlone(database, {
+    accountId,
+    unitId,
+    at,
+    ...together(jobs, at),
+  });
+  if (saved === 'otherAccount') return saved;
+
+  let news = planNews([unitId]);
+  for (;;) {
+    const [open] = openNews(news);
+    if (!open) break;
+    const read = await readUnitNews(open, session.value, parts, at, started);
+    news = [read];
+    if (read.reason === 'signedOut' || read.reason === 'tooMany')
+      return fail(read.reason);
+    // Out of time. What was read is saved, and the next press goes on.
+    if (read.tries === open.tries) return 'unreachable';
+  }
+  const reason = news[0]?.found ? undefined : news[0]?.reason;
+  return reason ?? saved;
 }
 
 /**
@@ -432,14 +496,38 @@ async function readEd(
 }
 
 /**
+ * The same for the announcements of one completed unit on Ed. A sign-in that
+ * has ended is not renewed for it: the next sync does that.
+ */
+export async function syncEdUnit(
+  parts: Pick<EdParts, 'ed' | 'signIn' | keyof SyncParts>,
+  courseId: number,
+): Promise<SyncOutcome> {
+  const { ed, signIn, database, now, online } = parts;
+  if (!online()) return 'offline';
+  const course = await database.courses.get(courseId);
+  if (!course) throw new Error('This is no course that can be read');
+  const token = await signIn.read();
+  if (!token) return 'signedOut';
+  const account = await ed.account(token);
+  if (!account.ok) return account.reason;
+  const { accountId } = await readEdState(database);
+  if (account.value.accountId !== accountId) return 'otherAccount';
+  const at = pointInTime(now().getTime());
+  return (await readAnnouncements(token, parts, at, course)) ?? 'done';
+}
+
+/**
  * Reads the announcements of one course after another and saves each at once.
  * What failed gets a second try at the end (P-21). Gives back why not all were
  * read. One is enough: its silence would look like "no announcements".
  */
 async function readAnnouncements(
   token: string,
-  { ed, database, now, online }: EdParts,
+  { ed, database, now, online }: Pick<EdParts, 'ed' | keyof SyncParts>,
   at: PointInTime,
+  /** Only this one, also when it is completed. */
+  alone?: SavedCourse,
 ): Promise<Exclude<SyncOutcome, 'done'> | undefined> {
   const chosen = async () =>
     coursesToRead(
@@ -449,12 +537,12 @@ async function readAnnouncements(
     );
   /** One that is completed during the sync is not asked for from then on. */
   const isOver = async ({ id }: EdCourse) =>
-    (await readMoves(database)).get(edUnit(id))?.to === 'completed';
-  let open = await chosen();
+    !alone && (await readMoves(database)).get(edUnit(id))?.to === 'completed';
+  let open = alone ? [alone] : await chosen();
   let reason: Reason | undefined;
   let silent = 0;
   for (const _ of ['first try', 'second try']) {
-    const failed: EdCourse[] = [];
+    const failed: SavedCourse[] = [];
     for (const course of open) {
       if (now().getTime() - at >= RUN_ENDS_AFTER) return 'unreachable';
       if (await isOver(course)) continue;

@@ -4,7 +4,7 @@ import type { Group, SortedUnit, UnitKey } from '../core/units';
 import type { Overview } from '../store/moodle';
 import { Heading } from './Deadlines';
 import { useLook } from './look';
-import { Panel } from './parts';
+import { Panel, unitAddress } from './parts';
 import { fill } from './texts';
 
 type Props = {
@@ -110,7 +110,9 @@ function Name({ unit, dated }: { unit: SortedUnit; dated: boolean }) {
         : t.onMoodle;
   return (
     <span>
-      <b>{unit.code}</b> {unit.name}
+      <a href={unitAddress(unit.id)}>
+        <b>{unit.code}</b> {unit.name}
+      </a>
       <small>{where}</small>
       {dated && unit.updated !== undefined && (
         <small>{fill(t.updated, { time: write.since(unit.updated) })}</small>
