@@ -3,6 +3,7 @@ import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { createEd } from '../connectors/ed';
 import { type MadeUpEd, madeUpEdGate, TOKEN } from '../connectors/ed.fixture';
+import type { MoodleRequest } from '../connectors/gate';
 import { createMoodle } from '../connectors/moodle';
 import {
   COURSES,
@@ -11,19 +12,22 @@ import {
   contents,
   essay,
   essayWork,
+  itemPage,
   type MadeUpActivity,
   type MadeUpMoodle,
   madeUpGate,
   quiz,
   quizWork,
 } from '../connectors/moodle.fixture';
+import { notRead } from '../core/material';
 import { pointInTime } from '../core/time';
 import type { Group, UnitKey } from '../core/units';
 import { type Database, openDatabase } from '../store/database';
 import { moveAnyUnit } from '../store/ed';
-import { findSites, readUnit } from '../store/material';
+import { findSites, readShelf, readUnit } from '../store/material';
 import { beginOrGoOn, readOverview, saveJobs, saveRead } from '../store/moodle';
 import {
+  readItem,
   type SyncParts,
   syncEd,
   syncEdUnit,
@@ -379,5 +383,299 @@ describe('a unit on Ed', () => {
     });
     expect(await news('moodle:101')).toEqual(['ed:5']);
     expect(await material('ed:9001')).toEqual(await material());
+  });
+});
+
+describe('the texts of a unit', () => {
+  /** Moodle keeps no track of it, unless `more` says so. */
+  const page = (
+    cmid: number,
+    more: Partial<MadeUpActivity> = {},
+  ): MadeUpActivity => ({
+    unitId: 101,
+    cmid,
+    module: 'page',
+    name: `Item ${cmid}`,
+    text: `<p>Text ${cmid}</p>`,
+    ...more,
+  });
+  /** One of each way of completion, a folder and a text between them. */
+  const SHELF: MadeUpActivity[] = [
+    page(11),
+    page(12, { completion: 0, way: 'manual' }),
+    page(13, { completion: 0, way: 'viewing' }),
+    page(14, { completion: 0, way: 'strange' }),
+    // The two places say different things.
+    page(15, { completion: 0 }),
+    page(16, { way: 'manual' }),
+    page(17, { completion: 1, way: 'viewing' }),
+    page(18, { module: 'folder', files: ['a.pdf'] }),
+    page(19, { module: 'label', inWeek: '<p>Between</p>' }),
+    item(20, { module: 'quiz' }),
+  ];
+  const opened = (requests: MoodleRequest[]) =>
+    requests.flatMap((one) => ('text' in one ? [one.cmid] : [])).sort();
+  const weeks = (requests: MoodleRequest[]) =>
+    requests.flatMap((one) => ('weekOf' in one ? [one.week] : []));
+  const texts = async () =>
+    Object.fromEntries(
+      (await database.texts.toArray()).map(({ id, html, files }) => [
+        id.slice(7),
+        html?.replace(/<[^>]+>/g, '') ?? files?.map(({ name }) => name).join(),
+      ]),
+    );
+
+  test('a whole sync opens no item that viewing ticks, or may tick', async () => {
+    const { outcome, requests } = await sync(SHELF);
+    expect(outcome).toBe('done');
+    expect(opened(requests)).toEqual([11, 12, 18]);
+    expect(await texts()).toEqual({
+      11: 'Text 11',
+      12: 'Text 12',
+      18: 'a.pdf',
+    });
+    expect((await readOverview(database)).running).toBeUndefined();
+    expect(await database.materialJobs.count()).toBe(0);
+  });
+
+  test('a second sync reads none again, until one is new or a week has passed', async () => {
+    await sync(SHELF);
+    const again = await sync(SHELF);
+    expect([weeks(again.requests), opened(again.requests)]).toEqual([[], []]);
+    const more = await sync([...SHELF, page(21)]);
+    expect([weeks(more.requests), opened(more.requests)]).toEqual([[1], [21]]);
+    clock += 7 * DAY;
+    const later = await sync([...SHELF, page(21)]);
+    expect(opened(later.requests)).toEqual([11, 12, 18, 21]);
+  });
+
+  test('one that viewing ticks from now on is not opened a second time', async () => {
+    await sync(SHELF);
+    clock += 7 * DAY;
+    const { requests } = await sync([
+      page(11, { way: 'viewing', completion: 0 }),
+      page(12, { completion: 0, way: 'viewing' }),
+    ]);
+    expect(opened(requests)).toEqual([]);
+    expect(await texts()).toMatchObject({ 11: 'Text 11', 12: 'Text 12' });
+  });
+
+  test('the student’s press opens it, and nothing else', async () => {
+    await sync(SHELF);
+    const { outcome, requests } = await run(
+      (parts) => readItem(parts, 101, 'moodle:13'),
+      SHELF,
+    );
+    expect(outcome).toBe('done');
+    expect(requests).toEqual([
+      { page: 'dashboard' },
+      { text: 'page', cmid: 13 },
+    ]);
+    expect(await texts()).toMatchObject({ 13: 'Text 13' });
+    // Not even a press opens what is no text, not there, closed or gone.
+    await sync([page(22, { closed: true }), ...SHELF.slice(1)]);
+    const open = async (id: string) => {
+      const before: MoodleRequest[] = [];
+      const pressed = run((parts) => readItem(parts, 101, id), SHELF, {
+        instead: (request) => {
+          before.push(request);
+          return undefined;
+        },
+      });
+      await expect(pressed).rejects.toThrow('can be opened');
+      expect(before).toEqual([]);
+    };
+    for (const id of ['20', '99', '22', '11']) await open(`moodle:${id}`);
+  });
+
+  test('a press that fails, or under another account, changes nothing', async () => {
+    await sync(SHELF);
+    const press = async (more: Partial<MadeUpMoodle>, online = true) => {
+      const { outcome } = await run(
+        (parts) => readItem(parts, 101, 'moodle:11'),
+        [page(11, { text: 'Other' })],
+        more,
+        online,
+      );
+      return outcome;
+    };
+    expect(await press({}, false)).toBe('offline');
+    expect(await press({ userId: 0 })).toBe('signedOut');
+    expect(await press({ userId: 8 })).toBe('otherAccount');
+    expect(await texts()).toMatchObject({ 11: 'Text 11' });
+  });
+
+  test('stopped by the browser, it goes on with what is left', async () => {
+    let first = true;
+    const slow: Partial<MadeUpMoodle> = {
+      instead: (request) => {
+        // The run is over after four minutes.
+        if ('text' in request && first) clock += 5 * MINUTE;
+        if ('text' in request) first = false;
+        return undefined;
+      },
+    };
+    const one = await sync(SHELF, slow);
+    expect(one.outcome).toBe('paused');
+    expect((await readOverview(database)).running).toBeDefined();
+    const two = await sync(SHELF);
+    expect(two.outcome).toBe('done');
+    // Neither the deadlines nor the weeks are read again.
+    expect(two.requests.some((r) => 'list' in r || 'weekOf' in r)).toBe(false);
+    expect([...opened(one.requests), ...opened(two.requests)].sort()).toEqual([
+      11, 12, 18,
+    ]);
+    expect(Object.keys(await texts())).toEqual(['11', '12', '18']);
+  });
+
+  test('signed out in the middle: it is said, and the next sync goes on', async () => {
+    // Moodle sends every page to its sign-in, also the one that says who it is.
+    let isOut = false;
+    const out = await sync(SHELF, {
+      instead: (request) => {
+        if ('text' in request) isOut = true;
+        if (!isOut) return undefined;
+        return 'call' in request
+          ? callFailure('servicerequireslogin')
+          : { kind: 'redirect' };
+      },
+    });
+    expect(out.outcome).toBe('signedOut');
+    expect((await readOverview(database)).lastTry?.outcome).toBe('signedOut');
+    expect(await texts()).toEqual({});
+    expect(opened((await sync(SHELF)).requests)).toEqual([11, 12, 18]);
+  });
+
+  test('another account in the middle saves nothing of theirs', async () => {
+    await sync(SHELF, {
+      instead: (request) =>
+        'text' in request
+          ? {
+              kind: 'text',
+              status: 200,
+              text: itemPage({ ...page(request.cmid), text: 'Theirs' }, 8),
+            }
+          : undefined,
+    });
+    expect(await texts()).toEqual({});
+  });
+
+  test('a changed page is tried twice, leaves the old text, and is named after three syncs', async () => {
+    await sync(SHELF);
+    const broken: Partial<MadeUpMoodle> = {
+      instead: (request) =>
+        'text' in request && request.cmid === 11
+          ? {
+              kind: 'text',
+              status: 200,
+              text: itemPage(page(11)).replace('generalbox', 'newbox'),
+            }
+          : undefined,
+    };
+    clock += 7 * DAY;
+    const names = async () => {
+      const shelf = await readShelf(database, 101);
+      return shelf && notRead(shelf).map(({ name }) => name);
+    };
+    const first = await sync(SHELF, broken);
+    expect(first.outcome).toBe('done');
+    expect(opened(first.requests)).toEqual([11, 11, 12, 18]);
+    await sync(SHELF, broken);
+    expect(await names()).toEqual([]);
+    await sync(SHELF, broken);
+    expect(await names()).toEqual(['Item 11']);
+    expect(await texts()).toMatchObject({ 11: 'Text 11' });
+    await sync(SHELF);
+    expect(await names()).toEqual([]);
+  });
+
+  test('one that never answers is named too, and the others are read', async () => {
+    const silent: Partial<MadeUpMoodle> = {
+      instead: (request) =>
+        'text' in request && request.cmid === 11 ? { kind: 'none' } : undefined,
+    };
+    for (const _ of [1, 2, 3])
+      expect((await sync(SHELF, silent)).outcome).toBe('done');
+    const shelf = await readShelf(database, 101);
+    expect(shelf && notRead(shelf)).toMatchObject([{ name: 'Item 11' }]);
+    expect(await texts()).toMatchObject({ 12: 'Text 12', 18: 'a.pdf' });
+    // Alone, it does not stop the others either.
+    await move('completed');
+    clock += 8 * DAY;
+    const { outcome, requests } = await alone(SHELF, silent);
+    expect(outcome).toBe('done');
+    expect(opened(requests)).toEqual([11, 11, 12, 18]);
+  });
+
+  test('an item missing on the page of its week is not read, and is named later', async () => {
+    const shy = [page(11, { notInWeek: true }), item(20, { module: 'quiz' })];
+    for (const _ of [1, 2, 3])
+      expect(opened((await sync(shy)).requests)).toEqual([]);
+    const shelf = await readShelf(database, 101);
+    expect(shelf && notRead(shelf)).toMatchObject([{ name: 'Item 11' }]);
+  });
+
+  test('a completed unit is left out, and read whole on its own press', async () => {
+    await sync(SHELF);
+    await move('completed');
+    clock += 8 * DAY;
+    expect(weeks((await sync(SHELF)).requests)).toEqual([]);
+    const { outcome, requests } = await alone(SHELF);
+    expect(outcome).toBe('done');
+    expect(weeks(requests)).toEqual([1]);
+    expect(opened(requests)).toEqual([11, 12, 18]);
+  });
+
+  test('left for half an hour, it starts over, and what was left does not hide the deadlines', async () => {
+    /** The time is up at the first request of this kind. */
+    const upAt = (kind: 'text' | 'list'): Partial<MadeUpMoodle> => {
+      let first = true;
+      return {
+        instead: (request) => {
+          if (kind in request && first) {
+            first = false;
+            clock += 5 * MINUTE;
+          }
+          return undefined;
+        },
+      };
+    };
+    const all = [essayWork, ...SHELF];
+    expect((await sync(all, upAt('text'))).outcome).toBe('paused');
+    clock += 31 * MINUTE;
+    const again = await sync(all, upAt('list'));
+    expect(again.outcome).toBe('paused');
+    expect(opened(again.requests)).toEqual([]);
+    expect((await sync(all)).outcome).toBe('done');
+    expect(await deadlines()).not.toEqual([]);
+    expect(Object.keys(await texts())).toEqual(['11', '12', '18']);
+  });
+
+  test('moved to Completed while its texts are read, it is not asked for any more', async () => {
+    let moved: Promise<unknown> | undefined;
+    const { outcome, requests } = await run(
+      (parts) =>
+        syncMoodle({
+          ...parts,
+          moodle: {
+            ...parts.moodle,
+            week: async (...asked) => {
+              moved ??= moveAnyUnit(
+                database,
+                'moodle:101',
+                'completed',
+                pointInTime(clock),
+              );
+              await moved;
+              return parts.moodle.week(...asked);
+            },
+          },
+        }),
+      // Three weeks: two are asked for at once, the third is left.
+      [...SHELF, page(31, { section: 2 }), page(32, { section: 3 })],
+    );
+    expect(outcome).toBe('done');
+    expect(weeks(requests).length).toBeLessThan(3);
+    expect(opened(requests)).toEqual([]);
   });
 });

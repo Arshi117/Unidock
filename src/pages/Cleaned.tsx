@@ -113,11 +113,13 @@ function clean(html: string, where: Place) {
       picture.replaceWith(line(name, from.href, from.host));
     else picture.replaceWith(line(name, link, opensOn));
   }
-  for (const way of page.body.querySelectorAll('a'))
-    way.setAttribute(
-      'href',
-      address(way.getAttribute('href'), link)?.href ?? '',
-    );
+  for (const way of page.body.querySelectorAll('a')) {
+    // One that folds a part open leads nowhere: here every part is open.
+    const to = way.matches('[data-toggle], [data-bs-toggle]')
+      ? null
+      : way.getAttribute('href');
+    way.setAttribute('href', address(to, link)?.href ?? '');
+  }
 
   const cleaned = DOMPurify.sanitize(page.body, {
     ALLOWED_TAGS: TAGS,

@@ -15,6 +15,7 @@ import {
   SCREENS,
   type ScreenName,
   SETTINGS_SCREENS,
+  TEXTS_AT,
   TODAY_SCREENS,
   UNIT_SCREENS,
 } from './made-up';
@@ -363,6 +364,7 @@ describe.concurrent('every state', () => {
     ['unit', { at: 'unit/moodle:1/announcements' }],
     ['unit', { at: 'unit/moodle:1/deadlines' }],
     ['unitOnlyOnEd', { at: 'unit/ed:903/deadlines' }],
+    ...Object.values(TEXTS_AT).map((at): [ScreenName, Way] => ['unit', { at }]),
   ];
   for (const [name, way] of states)
     for (const look of LOOKS) {
@@ -416,6 +418,16 @@ describe.concurrent('every state', () => {
         const page = await open(state, { width, height: 720 });
         expect(await wide(page)).toBe(false);
       });
+
+  for (const width of [900, 320])
+    test(`a text page fits into a window of ${width} px`, async ({ open }) => {
+      const page = await open('unit', {
+        width,
+        height: 720,
+        at: TEXTS_AT.read,
+      });
+      expect(await wide(page)).toBe(false);
+    });
 
   test('"Undo" fits into a narrow window', async ({ open }) => {
     const page = await open('ticked', { width: 320, height: 720 });
@@ -1454,11 +1466,13 @@ describe.concurrent('Manage units', () => {
 describe.concurrent('the page of a unit', () => {
   const weeks = (page: Page) =>
     page.getByRole('list', { name: 'Weeks' }).getByRole('button');
-  const items = (page: Page) => page.locator('.week-items li');
+  /** Without the texts that stand between them. */
+  const items = (page: Page) =>
+    page.locator('.week-items > ul > li:has(> .row)');
   const parts = (page: Page) =>
     page.getByRole('navigation', { name: 'Parts of this unit' });
   const lines = async (page: Page) =>
-    (await items(page).allInnerTexts()).map((text) =>
+    (await items(page).locator('> .row').allInnerTexts()).map((text) =>
       text.replace(/\s*\(opens in a new tab\)/, '').split('\n'),
     );
   const sent = (page: Page) =>
@@ -1493,12 +1507,13 @@ describe.concurrent('the page of a unit', () => {
       'Week 10: Estuaries',
       'Start here',
     ]);
-    // Nothing stands in it.
+    // Nothing stands in it, and this one stands on the page of its week.
     expect(names).not.toContain('Week 12');
+    expect(names).not.toContain('Lab: the salt wedge');
     expect(await page.locator('.week-items h2').innerText()).toBe(
       'Week 10: Estuaries',
     );
-    expect(await page.locator('.progress').innerText()).toBe('18 of 23 done');
+    expect(await page.locator('.progress').innerText()).toBe('18 of 24 done');
     await weeks(page).filter({ hasText: 'Week 7' }).press('Enter');
     expect(await lines(page)).toEqual([
       ['Reading for week 7', 'Page, Done on Moodle'],
@@ -1512,8 +1527,7 @@ describe.concurrent('the page of a unit', () => {
   }) => {
     const page = await open('unit');
     const said = await lines(page);
-    expect(said.slice(0, 8)).toEqual([
-      ['Read these before the lab.', 'Text'],
+    expect(said.slice(0, 7)).toEqual([
       ['How an estuary fills', 'Page, Done on Moodle'],
       ['Slides 10', 'File, Not done yet'],
       ['Field photos', 'Folder'],
@@ -1522,18 +1536,192 @@ describe.concurrent('the page of a unit', () => {
       ['Weekly notes', 'Assignment, Not done yet'],
       ['Practice package', 'Activity'],
     ]);
-    expect(said.at(-1)).toEqual(['Old lab plan', 'Page, No longer on Moodle']);
-    const link = items(page).getByRole('link');
-    expect(await link.nth(2).getAttribute('href')).toMatch(
+    expect(said.slice(8)).toEqual([
+      ['Old lab plan', 'Page, No longer on Moodle'],
+      [
+        'Safety on the mudflats',
+        'Page, Not done yet, Opens when you view it, because viewing counts on Moodle',
+      ],
+      ['Boat list', 'Page'],
+      ['Lab questions', 'Quiz'],
+    ]);
+    const link = items(page).locator('> a');
+    expect(await link.nth(1).getAttribute('href')).toMatch(
       /^https:\/\/learning\.monash\.edu\/mod\/resource\/view\.php\?id=\d+$/,
     );
-    // There is nothing to open of one that is gone, or not open yet.
-    expect(await link.count()).toBe(9);
+    expect(await link.nth(0).getAttribute('href')).toBe(`#${TEXTS_AT.read}`);
     await weeks(page).filter({ hasText: 'Week 11' }).click();
     expect(await lines(page)).toEqual([
       ['Weekly quiz 11', 'Quiz, Not open to you on Moodle yet'],
     ]);
+    // There is nothing to open of one that is not open yet.
     expect(await link.count()).toBe(0);
+  });
+
+  test('a week shows the text between its items, and those inside it', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    const all = page.locator('.week-items');
+    expect(await all.innerText()).toMatch(
+      /This week the tide does the teaching\.\s+Read these before the lab\. Bring boots[\s\S]*Slides 10[\s\S]*Pages 4 to 9 are for the lab\.[\s\S]*Lab: the salt wedge\s+What to bring\s+Boots\s+A notebook\s+Lab questions/,
+    );
+    expect(await all.locator('h3').allTextContents()).toEqual([
+      'Lab: the salt wedge',
+    ]);
+    // What is said about an item stands right below it.
+    const [row, words] = await Promise.all(
+      ['Slides 10', 'Pages 4 to 9 are for the lab.'].map((text) =>
+        all.getByText(text).boundingBox(),
+      ),
+    );
+    const gap = (words?.y ?? 0) - (row?.y ?? 0);
+    expect(gap).toBeGreaterThan(20);
+    expect(gap).toBeLessThan(80);
+    // A header that folds its part open is words here, not a way.
+    expect(await all.getByRole('link', { name: 'What to bring' }).count()).toBe(
+      0,
+    );
+    expect(
+      await all.getByRole('link', { name: /^boots/ }).getAttribute('href'),
+    ).toBe('https://learning.monash.edu/mod/page/view.php?id=9');
+  });
+
+  test('a text page opens inside Unidock by keyboard, and the way back leads to its row', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    await items(page)
+      .getByRole('link', { name: /^How an estuary/ })
+      .press('Enter');
+    const viewer = page.locator('.viewer');
+    await viewer.waitFor();
+    expect(await focused(page)).toBe('How an estuary fills');
+    // The press read it anew.
+    await viewer.getByText('Read just now.').waitFor();
+    expect(await sent(page)).toEqual(['opened', 'readItem']);
+    await viewer
+      .getByRole('link', { name: 'Back to Week 10: Estuaries' })
+      .press('Enter');
+    await page.locator('.week-items').waitFor();
+    expect(await focused(page)).toContain('How an estuary fills');
+  });
+
+  test('it shows the text with its pictures, and names what it cannot show', async ({
+    open,
+  }) => {
+    const page = await open('unit', { at: TEXTS_AT.read });
+    const viewer = page.locator('.viewer');
+    const said = await viewer.innerText();
+    expect(said).toMatch(/Read 09:38[\s\S]*Salt below, fresh above/);
+    expect(said).toMatch(/Tide film Opens on Moodle/);
+    expect(await viewer.locator('iframe, script, form').count()).toBe(0);
+    expect(await viewer.locator('td').allTextContents()).toEqual([
+      'High',
+      '31',
+    ]);
+    // The address alone reads nothing: that might count as viewed.
+    expect(await sent(page)).toEqual(['opened']);
+  });
+
+  test('one that viewing ticks waits for a press, also when its address is opened', async ({
+    open,
+  }) => {
+    const page = await open('unit', { at: TEXTS_AT.waiting });
+    const viewer = page.locator('.viewer');
+    expect(await viewer.innerText()).toContain(
+      'Opens when you view it, because viewing counts on Moodle',
+    );
+    await page.reload();
+    await viewer.waitFor();
+    expect(await sent(page)).toEqual(['opened']);
+    await button(page, 'View it now').press('Enter');
+    await viewer.getByText('Read just now.').waitFor();
+    expect(await sent(page)).toEqual(['opened', 'readItem']);
+  });
+
+  test('each state of a text is said: not read, on its way, failed, gone', async ({
+    open,
+  }) => {
+    const page = await open('unit', { at: TEXTS_AT.notRead });
+    expect(await page.locator('.viewer').innerText()).toContain(
+      'This has not been read yet.',
+    );
+    const slow = await open('unitReading', { at: TEXTS_AT.notRead });
+    await button(slow, 'Read it now').click();
+    await slow.locator('.viewer [aria-busy=true]').waitFor();
+    const old = await open('unitReading');
+    await old.getByRole('link', { name: /^How an estuary/ }).click();
+    const viewer = old.locator('.viewer');
+    expect(await viewer.innerText()).toMatch(
+      /Read 09:38, Updating…[\s\S]*Salt below/,
+    );
+    const failed = await open('unitFault', { at: TEXTS_AT.notRead });
+    await button(failed, 'Read it now').click();
+    await failed.getByText('This could not be read just now.').waitFor();
+    expect(await button(failed, 'Try again').count()).toBe(1);
+    const gone = await open('unit', { at: TEXTS_AT.gone });
+    const said = await gone.locator('.viewer').innerText();
+    expect(said).toMatch(/No longer on Moodle[\s\S]*Meet at the pier/);
+    expect(said).not.toContain('Open on Moodle');
+  });
+
+  test('with the network off a saved text still opens, and the others say why not', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    await page.context().setOffline(true);
+    await page.getByText('Needs a connection').first().waitFor();
+    await items(page)
+      .getByRole('link', { name: /^How an estuary/ })
+      .click();
+    const viewer = page.locator('.viewer');
+    await viewer.getByText('Salt below, fresh above').waitFor();
+    // Nothing was asked for, and the picture is named.
+    expect(await sent(page)).toEqual(['opened']);
+    await viewer.getByText('The salt wedge').waitFor();
+    await page.goBack();
+    await items(page)
+      .getByRole('link', { name: /^Boat list/ })
+      .click();
+    await viewer.getByText('Needs a connection').waitFor();
+    expect(await button(page, 'Read it now').isDisabled()).toBe(true);
+  });
+
+  test('a folder opens in place and lists its files, each on Moodle', async ({
+    open,
+  }) => {
+    const page = await open('unitFault');
+    const folder = page.getByRole('button', { name: /^Field photos/ });
+    expect(await folder.getAttribute('aria-expanded')).toBe('false');
+    await folder.press('Enter');
+    expect(await folder.getAttribute('aria-expanded')).toBe('true');
+    // A new try failed: what was saved stays, and that is said.
+    await page.getByText('It is shown as it was 09:38').waitFor();
+    const files = page.locator('.files li a');
+    expect(await files.locator('b').allTextContents()).toEqual([
+      'Site A / mud.jpg',
+      'Site A / reeds.jpg',
+      'map.pdf',
+    ]);
+    expect(await files.first().getAttribute('href')).toMatch(
+      /^https:\/\/learning\.monash\.edu\/pluginfile\.php\//,
+    );
+    await folder.press('Enter');
+    expect(await files.count()).toBe(0);
+  });
+
+  test('what could not be read in three syncs is named, with the ways there', async ({
+    open,
+  }) => {
+    const page = await open('unitMissed');
+    const banner = page.locator('main .banner', { hasText: 'could not be' });
+    expect(await banner.innerText()).toMatch(
+      /^2 items could not be read: Read these before the lab\.[\s\S]*Boat list/,
+    );
+    expect(await banner.getByRole('link').count()).toBe(2);
+    await banner.getByRole('button', { name: 'Sync now' }).click();
+    expect(await sent(page)).toEqual(['opened', 'syncNow']);
   });
 
   test('the ways to both sites, and that lessons are not read yet', async ({
@@ -1607,7 +1795,7 @@ describe.concurrent('the page of a unit', () => {
     await page.context().setOffline(true);
     await page.getByText('Needs a connection').first().waitFor();
     expect(await page.locator('main a[target]').count()).toBe(0);
-    expect(await lines(page)).toHaveLength(10);
+    expect(await lines(page)).toHaveLength(12);
     expect(await button(page, 'Sync now').last().isDisabled()).toBe(true);
     // It moves without one.
     await button(page, 'Move back').click();
@@ -1651,7 +1839,7 @@ describe.concurrent('the page of a unit', () => {
       .getByRole('button', { name: 'Sync now' })
       .click();
     await page.getByText('ABC1001 could not be read completely').waitFor();
-    expect(await lines(page)).toHaveLength(10);
+    expect(await lines(page)).toHaveLength(12);
     await button(page, 'Move back').click();
     await page.getByText('ABC1001 could not be moved').waitFor();
     expect(await button(page, 'Move back').count()).toBe(1);

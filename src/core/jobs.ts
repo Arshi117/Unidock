@@ -9,7 +9,7 @@ import {
   suddenlyEmpty,
   type Unit,
 } from './deadlines';
-import type { Section } from './material';
+import type { Ask, Section } from './material';
 import type { Reason } from './reading';
 import { type Month, type PointInTime, pointInTime } from './time';
 import { edUnit, type Moves } from './units';
@@ -66,18 +66,48 @@ export type NewsJob = Tried & Readonly<{ newsOf: number; found?: true }>;
  */
 export type Job = DeadlineJob | NewsJob;
 
+/**
+ * One page of material, the last part of a sync (D-08). What to ask for is
+ * computed from what is saved, so a job only says how often it was tried.
+ */
+export type MaterialJob = Tried &
+  Readonly<{
+    /** When its sync began. One of an older sync counts for nothing. */
+    at: PointInTime;
+    ask: Ask;
+    found?: true;
+  }>;
+export const planMaterial = (
+  asks: readonly Ask[],
+  at: PointInTime,
+): MaterialJob[] =>
+  asks.map((ask) => ({
+    id: [ask.unitId, ask.week, ...(ask.item ? [ask.item.id] : [])].join('/'),
+    tries: 0,
+    at,
+    ask,
+  }));
+
 const isMonth = (job: Job): job is MonthJob => 'month' in job;
 const isUnit = (job: Job): job is UnitJob => 'unit' in job;
 export const isNews = (job: Job): job is NewsJob => 'newsOf' in job;
 /** The unit a job asks about. */
-export const unitOfJob = (job: Job) =>
-  isNews(job) ? job.newsOf : isUnit(job) ? job.unit.id : undefined;
+export const unitOfJob = (job: Job | MaterialJob) =>
+  'ask' in job
+    ? job.ask.unitId
+    : isNews(job)
+      ? job.newsOf
+      : isUnit(job)
+        ? job.unit.id
+        : undefined;
 
 export const planNews = (unitIds: readonly number[]): NewsJob[] =>
   unitIds.map((newsOf) => ({ id: `news:${newsOf}`, tries: 0, newsOf }));
 
 /** Each once, then a second try for what failed (P-21). */
-export function openNews(jobs: readonly NewsJob[]): NewsJob[] {
+export function openNews<J extends NewsJob | MaterialJob>(
+  jobs: readonly J[],
+): J[] {
   const untried = jobs.filter((job) => job.tries === 0);
   return untried.length > 0
     ? untried

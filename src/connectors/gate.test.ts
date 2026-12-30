@@ -50,6 +50,20 @@ test('a list is asked for by the number of its unit or forum', async () => {
   ]);
 });
 
+test('a week, a text page and a folder are asked for by their number', async () => {
+  const { gate, sent } = recording(() => new Response(''));
+  await gate({ weekOf: 101, week: 0 });
+  await gate({ weekOf: 101, week: 5 });
+  await gate({ text: 'page', cmid: 11 });
+  await gate({ text: 'folder', cmid: 12 });
+  expect(sent.map(({ url, init }) => [init.method, url])).toEqual([
+    ['GET', 'https://learning.monash.edu/course/view.php?id=101'],
+    ['GET', 'https://learning.monash.edu/course/view.php?id=101&section=5'],
+    ['GET', 'https://learning.monash.edu/mod/page/view.php?id=11'],
+    ['GET', 'https://learning.monash.edu/mod/folder/view.php?id=12'],
+  ]);
+});
+
 test('the browser is called before every request, so it does not stop us', async () => {
   const { gate, history } = recording(() => new Response(''));
   await gate({ page: 'dashboard' });
@@ -83,6 +97,13 @@ test.each([
   { list: 'assign', unitId: '1&action=grading' },
   { forumId: '51&mark=read', pageNumber: 0 },
   { forumId: 51, pageNumber: -1 },
+  { weekOf: '101&edit=1', week: 1 },
+  { weekOf: 101, week: '1&edit=1' },
+  { weekOf: 101, week: -1 },
+  { text: 'quiz', cmid: 11 },
+  { text: 'toString', cmid: 11 },
+  { text: 'page', cmid: '11&forceview=1' },
+  { text: 'page', cmid: 0 },
   { call: 'mod_forum_set_subscription_state', args: {}, sesskey: 'k' },
   {
     call: 'core_completion_update_activity_completion_status_manually',

@@ -74,6 +74,17 @@ export type MadeUpActivity = {
   /** Hidden from the student on Moodle too. */
   hidden?: boolean;
   section?: number;
+  /** What the page of its week shows of it, and how it says it is completed. */
+  inWeek?: string;
+  way?: 'manual' | 'viewing' | 'strange';
+  /** Named in the unit, but missing on the page of its week. */
+  notInWeek?: boolean;
+  /** The text of a text page. */
+  text?: string;
+  /** The files of a folder, with their path in it. */
+  files?: string[];
+  /** The folder lies open on the page of its week. */
+  isOpenThere?: boolean;
 };
 
 /** The same two, with the dates as Moodle writes them in Melbourne's time. */
@@ -236,6 +247,8 @@ export type MadeUpSection = {
   current?: boolean;
   /** It has a text of its own. */
   summary?: string;
+  /** The section on whose page it stands. */
+  page?: number;
 };
 
 /**
@@ -265,6 +278,7 @@ export const contents = (
           .filter(({ section = 1 }) => section === number)
           .map(({ cmid }) => String(cmid)),
         visible: true,
+        sectionurl: `https://learning.monash.edu/course/view.php?id=1${made?.page || number ? `&section=${made?.page ?? number}` : ''}#section-${number}`,
         current: made?.current ?? false,
       };
     }),
@@ -281,6 +295,65 @@ export const contents = (
         : { completionstate: completion, isoverallcomplete: completion > 0 }),
     })),
   });
+
+const folderTree = ({ cmid, files = [] }: MadeUpActivity) => {
+  const links = files.map(
+    (path) =>
+      `<li><span class="fp-filename-icon"><a href="https://learning.monash.edu/pluginfile.php/${cmid}/mod_folder/content/0/${path.split('/').map(encodeURIComponent).join('/')}?forcedownload=1"><span class="fp-icon"><img src="https://learning.monash.edu/theme/image.php/f/pdf" alt=""></span><span class="fp-filename">${path}</span></a></span></li>`,
+  );
+  return `<div class="box generalbox foldertree"><div id="folder_tree0" class="filemanager"><ul><li><div class="fp-filename-icon"><a href="#"><span class="fp-filename">Top</span></a></div><ul>${links.join('')}</ul></li></ul></div></div>`;
+};
+
+const COMPLETION = {
+  manual: (cmid: number) =>
+    `<button class="btn" data-action="toggle-manual-completion" data-toggletype="manual:mark-done" data-cmid="${cmid}">Mark as done</button>`,
+  viewing: () =>
+    '<div data-region="completionrequirements"><button>To do</button><div class="completion-dialog"><strong>You must</strong><div role="list"><div role="listitem"><div><i></i><span class="sr-only">To do</span></div><span>View</span></div></div></div></div>',
+  strange: () => '<div class="completion-dialog"><p>Something new</p></div>',
+};
+
+/** The page of one week: a section, and those that stand on its page. */
+export function weekPage(
+  week: number,
+  activities: MadeUpActivity[],
+  sections: MadeUpSection[] = [],
+  userId = 7,
+): string {
+  const pageOf = (number: number) =>
+    sections.find((one) => one.number === number)?.page ?? number;
+  const numbers = [
+    ...new Set([
+      week,
+      ...activities.map(({ section = 1 }) => section),
+      ...sections.map(({ number }) => number),
+    ]),
+  ].filter((number) => pageOf(number) === week);
+  const item = (one: MadeUpActivity) => {
+    const place = one.isOpenThere ? folderTree(one) : one.inWeek;
+    return `<li class="activity activity-wrapper ${one.module} modtype_${one.module} hasinfo" id="module-${one.cmid}" data-for="cmitem" data-id="${one.cmid}"><div class="activity-item" data-activityname="${one.name}"><div class="activity-grid"><div class="activityname">${one.name}</div>${one.way ? `<div data-region="activity-information"><div data-region="completion-info">${COMPLETION[one.way](one.cmid)}</div></div>` : ''}${place === undefined ? '' : `<div class="activity-altcontent text-break"><div class="no-overflow">${place}</div></div>`}</div></div></li>`;
+  };
+  const section = (number: number) => {
+    const summary = sections.find((one) => one.number === number)?.summary;
+    const inside = activities.filter(
+      (one) => (one.section ?? 1) === number && !one.hidden && !one.notInWeek,
+    );
+    return `<li id="section-${number}" class="section course-section main" data-for="section" data-id="${9000 + number}" data-number="${number}"><h3>Week</h3>${summary ? `<div class="summarytext">${summary}</div>` : ''}<ul data-for="cmlist">${inside.map(item).join('')}</ul></li>`;
+  };
+  return page(
+    userId,
+    `<section id="region-main"><ul>${numbers.map(section).join('')}</ul></section>`,
+  ).replace('<body>', '<body class="format-mst path-course path-course-view">');
+}
+
+/** The page of a text page or a folder. */
+export const itemPage = (one: MadeUpActivity, userId = 7): string =>
+  page(
+    userId,
+    `<section id="region-main"><div role="main">${one.module === 'folder' ? folderTree(one) : `<div class="box py-3 generalbox center clearfix"><div class="no-overflow">${one.text ?? ''}</div></div><div class="modified">Last modified: long ago</div>`}</div></section>`,
+  ).replace(
+    '<body>',
+    `<body class="path-mod path-mod-${one.module} cmid-${one.cmid}">`,
+  );
 
 const TITLES = {
   assign: ['Section', 'Assignments', 'Due date', 'Submission', 'Grade'],
@@ -438,6 +511,24 @@ export function madeUpGate(moodle: MadeUpMoodle) {
           !one.hidden,
       );
       return text(listPage(request.list, inList, { userId: moodle.userId }));
+    }
+    if ('weekOf' in request) {
+      if (!moodle.userId) return { kind: 'redirect' };
+      const isIn = (one: { unitId: number }) => one.unitId === request.weekOf;
+      return text(
+        weekPage(
+          request.week,
+          activities.filter(isIn),
+          moodle.sections?.filter(isIn),
+          moodle.userId,
+        ),
+      );
+    }
+    if ('text' in request) {
+      const one = activities.find(({ cmid }) => cmid === request.cmid);
+      return moodle.userId && one && !one.closed && !one.hidden
+        ? text(itemPage(one, moodle.userId))
+        : { kind: 'redirect' };
     }
     if ('forumId' in request) {
       const forum = forums.find((one) => one.id === request.forumId);

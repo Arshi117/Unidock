@@ -87,6 +87,14 @@ test('a setting is changed only by its name and to a value it can have', () => {
     expect(readCommand({ ...change, ...wrong })).toBeUndefined();
 });
 
+test('an item is opened only by its number on Moodle, in a unit', () => {
+  const open = { type: 'readItem', unit: 'moodle:101', item: 'moodle:11' };
+  expect(readCommand({ ...open, more: 1 })).toEqual(open);
+  for (const item of [undefined, 11, 'moodle:0', 'ed:11', 'moodle:11&x=1'])
+    expect(readCommand({ ...open, item })).toBeUndefined();
+  expect(readCommand({ ...open, unit: 'boats' })).toBeUndefined();
+});
+
 test('one unit is read alone only by its key', () => {
   const alone = { type: 'syncUnit', unit: 'moodle:101' };
   expect(readCommand({ ...alone, more: 1 })).toEqual(alone);

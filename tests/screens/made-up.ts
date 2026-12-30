@@ -12,7 +12,13 @@ import {
   type Tick,
   unreadUnits,
 } from '../../src/core/deadlines';
-import type { Material, SavedPiece } from '../../src/core/material';
+import type {
+  Material,
+  Part,
+  SavedPiece,
+  SavedText,
+  Shelf,
+} from '../../src/core/material';
 import type { SyncOutcome } from '../../src/core/reading';
 import { type PointInTime, pointInTime } from '../../src/core/time';
 import {
@@ -713,7 +719,16 @@ const MATERIAL: Material = {
           'A_file_with_a_name_that_is_so_long_that_it_never_ends_and_has_no_space_in_it_at_all.docx',
         ),
         piece('page', 'Old lab plan', { ...DONE_THERE, gone: true }),
+        piece('page', 'Safety on the mudflats', OPEN_THERE),
+        piece('page', 'Boat list'),
       ],
+    },
+    {
+      id: 14,
+      number: 13,
+      title: 'Lab: the salt wedge',
+      page: 10,
+      pieces: [piece('cms', 'Lab intro'), piece('quiz', 'Lab questions')],
     },
     {
       id: 12,
@@ -723,6 +738,114 @@ const MATERIAL: Material = {
     },
     { id: 13, number: 12, title: 'Week 12', pieces: [] },
   ],
+};
+
+const idOf = (name: string) => {
+  const found = MATERIAL.sections
+    .flatMap((section) => section.pieces)
+    .find((one) => one.name === name);
+  if (!found) throw new Error(`No item is called ${name}`);
+  return found.id;
+};
+const textAt = (name: string) =>
+  `unit/moodle:1/text/${idOf(name).slice('moodle:'.length)}` as const;
+/** Where the text pages are: read, gone, waiting for the student, not read. */
+export const TEXTS_AT = {
+  read: textAt('How an estuary fills'),
+  gone: textAt('Old lab plan'),
+  waiting: textAt('Safety on the mudflats'),
+  notRead: textAt('Boat list'),
+} as const;
+
+const savedText = (name: string, more: Partial<SavedText>): SavedText => ({
+  id: idOf(name),
+  unit: moodleUnit(1),
+  name,
+  readAt: READ,
+  ...more,
+});
+/** What was read of the pages of Coastal Biology. */
+const SHELF: Pick<Shelf, 'weeks' | 'texts'> = {
+  weeks: new Map([
+    [
+      10,
+      {
+        id: '1/10',
+        unit: moodleUnit(1),
+        number: 10,
+        readAt: READ,
+        texts: { 10: '<p>This week the tide does the <b>teaching</b>.</p>' },
+        parts: Object.fromEntries(
+          (
+            [
+              [
+                'Read these before the lab.',
+                {
+                  way: 'none',
+                  html: '<p>Read these before the lab. Bring <a href="/mod/page/view.php?id=9">boots</a>.</p>',
+                },
+              ],
+              ['How an estuary fills', { way: 'manual' }],
+              [
+                'Slides 10',
+                { way: 'manual', html: '<p>Pages 4 to 9 are for the lab.</p>' },
+              ],
+              ['Field photos', { way: 'none' }],
+              ['Safety on the mudflats', { way: 'viewing' }],
+              ['Boat list', { way: 'none' }],
+              [
+                'Lab intro',
+                {
+                  way: 'none',
+                  html: '<style>.x{color:red}</style><div class="card"><a data-toggle="collapse" href="#part">What to bring</a><div id="part"><ul><li>Boots</li><li>A notebook</li></ul></div></div>',
+                },
+              ],
+            ] as [string, Part][]
+          ).map(([name, part]) => [idOf(name), part]),
+        ),
+      },
+    ],
+  ]),
+  texts: new Map(
+    [
+      savedText('How an estuary fills', {
+        html: `<h3>Salt below, fresh above</h3><p>The river flows out <i>over</i> the sea.</p><p><img src="${MOODLE_FILE}" alt="The salt wedge"></p><iframe title="Tide film" src="https://example.com/film"></iframe><table><tr><th>Tide</th><th>Salt</th></tr><tr><td>High</td><td>31</td></tr></table>`,
+      }),
+      savedText('Old lab plan', { html: '<p>Meet at the pier.</p>' }),
+      savedText('Field photos', {
+        files: ['Site A / mud.jpg', 'Site A / reeds.jpg', 'map.pdf'].map(
+          (name, n) => ({
+            name,
+            link: `https://learning.monash.edu/pluginfile.php/2/mod_folder/content/0/${n}?forcedownload=1`,
+          }),
+        ),
+      }),
+    ].map((text) => [text.id, text]),
+  ),
+};
+/** The page once the student has opened these items. */
+export const afterReading = (
+  page: UnitPage,
+  opened: ReadonlySet<string>,
+): UnitPage => {
+  const { shelf } = page;
+  if (!shelf) return page;
+  const texts = new Map(shelf.texts);
+  for (const one of shelf.sections.flatMap(({ pieces }) => pieces))
+    if (opened.has(one.id))
+      texts.set(
+        one.id,
+        savedText(one.name, { html: '<p>Read just now.</p>', readAt: NOW }),
+      );
+  return { ...page, shelf: { ...shelf, texts } };
+};
+const missed = (page: UnitPage): UnitPage => {
+  const { shelf } = page;
+  const saved = shelf?.weeks.get(10);
+  if (!shelf || !saved) return page;
+  const ids = [idOf('Read these before the lab.'), idOf('Boat list')];
+  const week = { ...saved, missed: { times: 3, ids } };
+  return { ...page, shelf: { ...shelf, weeks: new Map([[10, week]]) } };
 };
 
 /** Coastal Biology, on Moodle and on Ed, which its semester says. */
@@ -754,13 +877,20 @@ const one =
       ...(lists ? { deadlines: lists } : {}),
       news: { ...NONE, rows: NEWS.filter(({ unit }) => unit === 'ABC1001') },
     };
+    const { material } = page(usual);
+    const shelf = material && {
+      ...SHELF,
+      unitId: 1,
+      sections: material.sections,
+    };
     return {
       ...overview({ ...ON_BOTH, ...change, moves: [...before, ...moves] }),
       ...(running ? { running } : {}),
-      one: { 'moodle:1': page(usual) },
+      one: { 'moodle:1': page({ ...usual, ...(shelf ? { shelf } : {}) }) },
     };
   };
-const noMaterial = ({ material: _, ...page }: UnitPage): UnitPage => page;
+const noMaterial = ({ material: _, shelf: __, ...page }: UnitPage): UnitPage =>
+  page;
 const material = (change: Partial<Material>) => (page: UnitPage) => ({
   ...page,
   material: { ...MATERIAL, ...change },
@@ -778,6 +908,10 @@ export const ONE_SCREENS = {
   unitCannotRead: one({ outcome: 'changed', readAt: YESTERDAY }),
   unitCompleted: one({ moves: inCompleted(1) }),
   unitFault: one({ moves: inCompleted(1) }),
+  /** A press on a text is on its way, and stays so. */
+  unitReading: one(),
+  /** Some of it could not be read in three syncs (G-09). */
+  unitMissed: one({}, missed),
   unitOnlyOnEd: () => ({
     ...one()(),
     one: {

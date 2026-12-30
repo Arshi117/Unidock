@@ -13,14 +13,17 @@ import {
   type DeadlineJob,
   gather,
   type Job,
+  type MaterialJob,
   type NewsJob,
   openJobs,
   openNews,
   planJobs,
+  planMaterial,
   planNews,
   together,
   unitOfJob,
 } from '../core/jobs';
+import { type Ask, isText, materialToRead, piecesOf } from '../core/material';
 import type { Read, Reason, SyncOutcome } from '../core/reading';
 import { isRunningOut } from '../core/schedule';
 import { monthsAround, type PointInTime, pointInTime } from '../core/time';
@@ -37,6 +40,17 @@ import {
   readEdState,
   saveCourses,
 } from '../store/ed';
+import {
+  beginMaterial,
+  endMaterial,
+  materialUnderWay,
+  noteMissed,
+  readAsks,
+  readMaterialJobs,
+  readShelf,
+  saveText,
+  saveWeek,
+} from '../store/material';
 import {
   beginNews,
   beginOrGoOn,
@@ -80,13 +94,16 @@ export type SyncParts = Readonly<{
 }>;
 
 /**
- * One sync: the deadlines, then the announcements, so that trouble with those
- * leaves the deadlines alone (S-05). When a unit was moved back too late to be
- * in it, a second one follows, so that the unit is read at once (P-18).
+ * One sync: the deadlines, then the announcements, then the material, so that
+ * trouble with one leaves those before it alone (S-05, D-08). When a unit was
+ * moved back too late to be in it, a second one follows, so that the unit is
+ * read at once (P-18).
  */
 export async function sync(parts: SyncParts): Promise<SyncOutcome | 'paused'> {
-  const { database, now } = parts;
+  const { database, now, online } = parts;
   const started = now().getTime();
+  if (await materialUnderWay(database, pointInTime(started)))
+    return readMaterial(parts, started);
   if (!(await newsUnderWay(database, pointInTime(started)))) {
     let outcome = await syncOnce(parts, started);
     if (outcome === 'done' && (await isUnitWaiting(database)))
@@ -94,7 +111,125 @@ export async function sync(parts: SyncParts): Promise<SyncOutcome | 'paused'> {
     if (outcome !== 'done') return outcome;
     await beginNews(database, pointInTime(now().getTime()));
   }
-  return readNews(parts, started);
+  const outcome = await readNews(parts, started);
+  if (outcome !== 'done' || !online()) return outcome;
+  if (!(await beginMaterial(database, pointInTime(now().getTime()))))
+    return outcome;
+  return readMaterial(parts, started);
+}
+
+/**
+ * Reads the pages of the weeks, then the texts that viewing does not tick. Each
+ * is saved as it arrives. What is left is computed from what is saved, so this
+ * goes on wherever it was stopped.
+ */
+async function readMaterial(
+  parts: SyncParts,
+  started: number,
+): Promise<'done' | 'signedOut' | 'otherAccount' | 'paused'> {
+  const { moodle, database, now, online } = parts;
+  const at = await materialUnderWay(database, pointInTime(now().getTime()));
+  if (at === undefined) return 'done';
+  const end = async (outcome: 'done' | 'signedOut' | 'otherAccount') => {
+    await endMaterial(database, at, outcome);
+    return outcome;
+  };
+  if (!online()) return end('done');
+  const session = await moodle.whoIsSignedIn();
+  if (!session.ok)
+    return end(session.reason === 'signedOut' ? 'signedOut' : 'done');
+  if (!(await checkAccount(database, session.value.accountId)))
+    return end('otherAccount');
+  for (;;) {
+    const open = stillAsked(
+      await readAsks(database, at),
+      await readMaterialJobs(database, at),
+      at,
+    );
+    if (open.length === 0) return end('done');
+    const stopped = await work(
+      open,
+      parts,
+      started,
+      (job) => readPiece(job, session.value, parts),
+      (job) => database.materialJobs.put(job),
+    );
+    if (stopped === 'paused') return stopped;
+    if (stopped) return end(stopped === 'signedOut' ? stopped : 'done');
+  }
+}
+
+/**
+ * What to try next: only what is asked for right now. A page that was read, or
+ * whose unit was completed meanwhile, is not, whatever its job says.
+ */
+function stillAsked(
+  asks: readonly Ask[],
+  tried: readonly MaterialJob[],
+  at: PointInTime,
+): MaterialJob[] {
+  const known = new Map(tried.map((job) => [job.id, job]));
+  return openNews(
+    planMaterial(asks, at).map((job) => known.get(job.id) ?? job),
+  );
+}
+
+/** Going on makes no sense, and no page is to blame. */
+const isOfSite = (reason: Reason) =>
+  reason === 'signedOut' || reason === 'tooMany';
+
+/** One try at one page. What fails twice is noted (P-21). */
+async function readPiece(
+  { reason: _, ...job }: MaterialJob,
+  session: Session,
+  { moodle, database, online }: SyncParts,
+): Promise<MaterialJob> {
+  const { at, ask } = job;
+  const { unitId, week, item } = ask;
+  const tries = job.tries + 1;
+  let reason: Reason | undefined;
+  if (item) {
+    const text = await moodle.text(session, unitId, item);
+    if (!text.ok) reason = text.reason;
+    else if (!(await saveText(database, unitId, item, text.value, at)))
+      reason = 'changed';
+  } else {
+    const found = await moodle.week(session, unitId, week);
+    if (!found.ok) reason = found.reason;
+    // What is missing on it is noted with it.
+    else await saveWeek(database, ask, found.value, at);
+  }
+  if (!reason) return { ...job, tries, found: true };
+  // Trouble of the whole site says nothing about this page.
+  const isOwn = !isOfSite(reason) && online();
+  if (isOwn && tries > 1) await noteMissed(database, ask);
+  return { ...job, tries, reason };
+}
+
+/**
+ * Reads one text page or folder now, because the student opened it. This is
+ * the only way to one that Moodle ticks when it is viewed (P-15 rule 4).
+ */
+export async function readItem(
+  { moodle, database, now, online }: SyncParts,
+  unitId: number,
+  id: string,
+): Promise<SyncOutcome> {
+  const shelf = await readShelf(database, unitId);
+  const piece = piecesOf(shelf?.sections ?? []).find((one) => one.id === id);
+  if (!piece?.open || piece.gone || !isText(piece))
+    throw new Error('This is no text that can be opened');
+  if (!online()) return 'offline';
+  const session = await moodle.whoIsSignedIn();
+  if (!session.ok) return session.reason;
+  if (!(await checkAccount(database, session.value.accountId)))
+    return 'otherAccount';
+  const text = await moodle.text(session.value, unitId, piece);
+  if (!text.ok) return text.reason;
+  const at = pointInTime(now().getTime());
+  return (await saveText(database, unitId, piece, text.value, at))
+    ? 'done'
+    : 'changed';
 }
 
 /**
@@ -152,7 +287,37 @@ export async function syncUnit(
     if (read.tries === open.tries) return 'unreachable';
   }
   const reason = news[0]?.found ? undefined : news[0]?.reason;
-  return reason ?? saved;
+  const stopped = await readMaterialAlone(parts, session.value, unitId, at);
+  if (stopped === 'signedOut' || stopped === 'tooMany') return fail(stopped);
+  return reason ?? stopped ?? saved;
+}
+
+/**
+ * The material of this one unit. Its jobs are not saved: when it is stopped,
+ * the next press reads only what is left.
+ */
+async function readMaterialAlone(
+  parts: SyncParts,
+  session: Session,
+  unitId: number,
+  at: PointInTime,
+): Promise<Reason | undefined> {
+  const { database, now, online } = parts;
+  const jobs = new Map<string, MaterialJob>();
+  let silent = 0;
+  for (;;) {
+    const shelf = await readShelf(database, unitId);
+    const asks: Ask[] = shelf ? materialToRead(shelf, at) : [];
+    const [open] = stillAsked(asks, [...jobs.values()], at);
+    if (!open) return undefined;
+    if (now().getTime() - at >= RUN_ENDS_AFTER) return 'unreachable';
+    const done = await readPiece(open, session, parts);
+    jobs.set(done.id, done);
+    silent = done.reason === 'unreachable' ? silent + 1 : 0;
+    if (done.reason && isOfSite(done.reason)) return done.reason;
+    if (silent >= SILENT_IN_A_ROW || (silent > 0 && !online()))
+      return 'unreachable';
+  }
 }
 
 /**
@@ -186,8 +351,12 @@ async function readNews(
       ),
     );
     if (open.length === 0) return end('done');
-    const stopped = await work(open, parts, started, (job) =>
-      readUnitNews(job, session.value, parts, at, started),
+    const stopped = await work(
+      open,
+      parts,
+      started,
+      (job) => readUnitNews(job, session.value, parts, at, started),
+      (job) => saveJobs(database, [job]),
     );
     if (stopped === 'paused') return stopped;
     if (stopped) return end(stopped === 'signedOut' ? stopped : 'done');
@@ -333,8 +502,12 @@ async function syncOnce(
   for (;;) {
     const open = openJobs(await jobsOfThisSemester(database), before);
     if (open.length === 0) break;
-    const stopped = await work(open, parts, started, (job) =>
-      doJob(job, moodle, session.value),
+    const stopped = await work(
+      open,
+      parts,
+      started,
+      (job) => doJob(job, moodle, session.value),
+      (job) => saveJobs(database, [job]),
     );
     if (stopped === 'paused') return stopped;
     if (stopped) return fail(stopped);
@@ -350,7 +523,7 @@ async function syncOnce(
 }
 
 /** A unit that is completed during a sync is not asked for from then on. */
-const isOver = async (job: Job, database: Database) => {
+const isOver = async (job: Job | MaterialJob, database: Database) => {
   const unitId = unitOfJob(job);
   return unitId !== undefined && isCompleted(await readMoves(database), unitId);
 };
@@ -373,11 +546,12 @@ const monthsToRead = (today: Date) =>
  * Does the jobs in order, two at a time, and saves each result at once. Gives
  * back why it stopped early: the time is up, or going on makes no sense.
  */
-async function work<J extends Job>(
+async function work<J extends Job | MaterialJob>(
   jobs: readonly J[],
   { database, now, online }: SyncParts,
   started: number,
-  doOne: (job: J) => Promise<Job>,
+  doOne: (job: J) => Promise<J>,
+  save: (job: J) => Promise<unknown>,
 ): Promise<Reason | 'offline' | 'paused' | undefined> {
   let stopped: Reason | 'offline' | 'paused' | undefined;
   let silent = 0;
@@ -391,7 +565,7 @@ async function work<J extends Job>(
       }
       if (await isOver(job, database)) continue;
       const done = await doOne(job);
-      await saveJobs(database, [done]);
+      await save(done);
       const { reason } = done;
       silent = reason === 'unreachable' ? silent + 1 : 0;
       if (reason === 'signedOut' || reason === 'tooMany') stopped ??= reason;

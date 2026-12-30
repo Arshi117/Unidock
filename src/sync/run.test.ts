@@ -82,7 +82,9 @@ test('a sync reads account, units, twelve months and the lists that have somethi
         ? `${r.list} ${r.unitId}`
         : 'call' in r
           ? r.call
-          : 'forum',
+          : 'weekOf' in r
+            ? `week ${r.week} of ${r.weekOf}`
+            : 'forum',
   );
   expect(asked.slice(0, 14)).toEqual([
     'dashboard',
@@ -90,16 +92,20 @@ test('a sync reads account, units, twelve months and the lists that have somethi
     ...Array(12).fill('core_calendar_get_calendar_monthly_view'),
   ]);
   // Three units with their marks, two of them with one kind of work, then the
-  // two with a unit code for their announcements. Which of two requests at the
-  // same time comes first does not matter.
+  // two with a unit code for their announcements, then the weeks of those with
+  // something in them. Which of two requests at the same time comes first does
+  // not matter.
   expect(asked.slice(14).sort()).toEqual([
     'assign 101',
     ...Array(5).fill('core_courseformat_get_state'),
+    'dashboard',
     'dashboard',
     'grades 101',
     'grades 102',
     'grades 103',
     'quiz 102',
+    'week 1 of 101',
+    'week 1 of 102',
   ]);
   const months = requests.flatMap((r) =>
     'call' in r && r.args.year ? [`${r.args.year}-${r.args.month}`] : [],

@@ -2,13 +2,26 @@ import { describe, expect, test } from 'vitest';
 import {
   latestFirst,
   type Material,
+  materialToRead,
+  mayRead,
+  missOnce,
+  notRead,
   opensOn,
   type Piece,
+  piecesOf,
   progressOf,
   type SavedSection,
+  type SavedText,
+  type SavedWeek,
   type Section,
+  type Shelf,
+  signOf,
+  textToKeep,
   toKeep,
   unitProgress,
+  type Way,
+  weeksOf,
+  weekToKeep,
 } from './material';
 import { pointInTime } from './time';
 
@@ -184,4 +197,224 @@ test('progress counts only what Moodle tracks and still has', () => {
     all: 6,
   });
   expect(unitProgress([])).toEqual({ done: 0, all: 0 });
+});
+
+describe('the weeks of a unit whose sections lie in one another', () => {
+  const sections: SavedSection[] = [
+    week(0, [piece(1)]),
+    week(5, []),
+    week(6, [piece(2)], { page: 5, current: true }),
+    week(7, [piece(3)], { page: 5 }),
+    week(8, [piece(4)]),
+  ];
+
+  test('what stands on one page is one week, under the name of its section', () => {
+    expect(
+      latestFirst(sections).map((one) => [
+        one.title,
+        one.sections.map(({ number }) => number),
+      ]),
+    ).toEqual([
+      [week(8, []).title, [8]],
+      [week(5, []).title, [5, 6, 7]],
+      [week(0, []).title, [0]],
+    ]);
+    expect(opensOn(latestFirst(sections))?.number).toBe(5);
+  });
+
+  test('one whose own section is gone keeps the name of the first inside', () => {
+    expect(weeksOf([week(6, [piece(2)], { page: 5 })])).toMatchObject([
+      { number: 5, title: week(6, []).title },
+    ]);
+  });
+});
+
+describe('what the background may read', () => {
+  const ways: (Way | undefined)[] = [
+    'none',
+    'manual',
+    'viewing',
+    'unknown',
+    undefined,
+  ];
+  const allowed = (more: Partial<Piece>) =>
+    ways.filter((way) => mayRead(piece(1, more), way && { way }));
+
+  test('only what viewing surely does not tick, where both places agree', () => {
+    expect(allowed({})).toEqual(['none']);
+    expect(allowed({ tracked: true })).toEqual(['manual']);
+    // Done already: the rule is the same.
+    expect(allowed({ tracked: true, done: true })).toEqual(['manual']);
+    expect(allowed({ module: 'folder' })).toEqual(['none']);
+  });
+
+  test('nothing that is closed, and no other kind of item', () => {
+    expect(allowed({ open: false })).toEqual([]);
+    for (const module of ['quiz', 'assign', 'resource', 'url', 'forum', 'lti'])
+      expect(allowed({ module })).toEqual([]);
+  });
+});
+
+describe('what a sync still has to read', () => {
+  const DAYS = 24;
+  const sections = [week(1, [piece(1), piece(2, { module: 'quiz' })])];
+  const [one] = weeksOf(sections);
+  if (!one) throw new Error('no week');
+  const savedWeek = (hours: number, way: Way = 'none'): SavedWeek =>
+    weekToKeep(
+      101,
+      one,
+      {
+        parts: { 'moodle:1': { way }, 'moodle:2': { way: 'none' } },
+        texts: {},
+      },
+      undefined,
+      at(hours),
+    );
+  const savedText = (hours: number, more: Partial<SavedText> = {}) => ({
+    ...textToKeep(
+      'moodle:101',
+      piece(1),
+      { html: '<p>Words</p>' },
+      undefined,
+      at(hours),
+    ).text,
+    ...more,
+  });
+  const shelf = (
+    saved?: SavedWeek,
+    text?: SavedText,
+    inside: SavedSection[] = sections,
+  ): Shelf => ({
+    unitId: 101,
+    sections: inside,
+    weeks: new Map(saved ? [[1, saved]] : []),
+    texts: new Map(text ? [[text.id, text]] : []),
+  });
+  const asks = (given: Shelf, hours: number) =>
+    materialToRead(given, at(hours)).map(({ week, item }) =>
+      item ? `text ${item.id}` : `week ${week}`,
+    );
+
+  test('first the week, and its text only once that was read in this sync', () => {
+    expect(asks(shelf(), 5)).toEqual(['week 1']);
+    // Read before, but who knows what it says now.
+    expect(asks(shelf(savedWeek(4)), 5)).toEqual(['week 1']);
+    expect(asks(shelf(savedWeek(5)), 5)).toEqual(['text moodle:1']);
+    expect(asks(shelf(savedWeek(5), savedText(5)), 5)).toEqual([]);
+  });
+
+  test('nothing for a week when nothing changed, then all of it again', () => {
+    const read = shelf(savedWeek(0), savedText(0));
+    expect(asks(read, 1)).toEqual([]);
+    expect(asks(read, 7 * DAYS - 1)).toEqual([]);
+    expect(asks(read, 7 * DAYS)).toEqual(['week 1']);
+    expect(asks(shelf(savedWeek(7 * DAYS), savedText(0)), 7 * DAYS)).toEqual([
+      'text moodle:1',
+    ]);
+  });
+
+  test('one that viewing ticks is never asked for, however old', () => {
+    for (const way of ['viewing', 'unknown'] as const) {
+      expect(asks(shelf(savedWeek(5, way)), 5)).toEqual([]);
+      expect(asks(shelf(savedWeek(5, way), savedText(0)), 5)).toEqual([]);
+      expect(asks(shelf(savedWeek(0, way)), 1)).toEqual([]);
+    }
+  });
+
+  test('a new name, a new item or a new completion asks again', () => {
+    const read = [savedWeek(0), savedText(0)] as const;
+    const with1 = (more: Partial<Piece>) =>
+      asks(shelf(...read, [week(1, [piece(1, more), piece(2)])]), 1);
+    expect(with1({ name: 'New' })).toEqual(['week 1']);
+    expect(with1({ tracked: true })).toEqual(['week 1']);
+    expect(
+      asks(shelf(...read, [week(1, [...piecesOf(one.sections), piece(3)])]), 1),
+    ).toEqual(['week 1']);
+    const renamed = shelf(savedWeek(1), savedText(0, { name: 'Old' }));
+    expect(asks(renamed, 1)).toEqual(['text moodle:1']);
+  });
+
+  test('what was missed is asked for in every sync', () => {
+    expect(asks(shelf(missOnce(savedWeek(0)), savedText(0)), 1)).toEqual([
+      'week 1',
+    ]);
+    expect(asks(shelf(savedWeek(0), missOnce(savedText(0))), 1)).toEqual([
+      'week 1',
+    ]);
+  });
+
+  test('nothing of what is gone, closed or empty', () => {
+    const none = (...pieces: SavedSection['pieces'][number][]) =>
+      asks(shelf(undefined, undefined, [{ ...week(1, []), pieces }]), 1);
+    expect(none({ ...piece(1), gone: true })).toEqual([]);
+    expect(none(piece(1, { open: false }))).toEqual([]);
+    expect(none()).toEqual([]);
+  });
+
+  test('a text or an item missing on the page is noted, and what was known stays', () => {
+    const [full] = weeksOf([
+      week(1, [
+        piece(1),
+        piece(3, { module: 'label' }),
+        piece(2, { module: 'quiz' }),
+      ]),
+    ]);
+    if (!full) throw new Error('no week');
+    const good = {
+      'moodle:1': { way: 'none' as const },
+      'moodle:3': { way: 'none' as const, html: 'Words' },
+    };
+    const first = weekToKeep(
+      101,
+      full,
+      { parts: good, texts: {} },
+      undefined,
+      at(1),
+    );
+    expect(first.missed).toBeUndefined();
+    const next = weekToKeep(
+      101,
+      full,
+      { parts: { 'moodle:3': { way: 'none' } }, texts: {} },
+      first,
+      at(2),
+    );
+    expect(next.missed).toEqual({ times: 1, ids: ['moodle:1', 'moodle:3'] });
+    // How it is completed is not known any more.
+    expect(next.parts['moodle:1']).toEqual({ way: 'unknown' });
+  });
+
+  test('a text that is suddenly empty is believed only after a day', () => {
+    const empty = { html: '' };
+    const before = savedText(0);
+    const doubted = textToKeep('moodle:101', piece(1), empty, before, at(1));
+    expect(doubted.isBelieved).toBe(false);
+    expect(doubted.text.html).toBe('<p>Words</p>');
+    const later = (hours: number) =>
+      textToKeep('moodle:101', piece(1), empty, doubted.text, at(hours));
+    expect(later(24).isBelieved).toBe(false);
+    expect(later(25)).toMatchObject({ isBelieved: true, text: { html: '' } });
+  });
+
+  test('what was missed three times is named, not sooner', () => {
+    const missed = (times: number, saved: SavedWeek | SavedText) =>
+      Array.from({ length: times }).reduce<typeof saved>(
+        (now) => missOnce(now),
+        saved,
+      );
+    const names = (given: Shelf) => notRead(given).map(({ name }) => name);
+    const wk = (times: number) => missed(times, savedWeek(0)) as SavedWeek;
+    const tx = (times: number) => missed(times, savedText(0)) as SavedText;
+    expect(names(shelf(wk(2), tx(2)))).toEqual([]);
+    expect(names(shelf(wk(3)))).toEqual([week(1, []).title]);
+    expect(names(shelf(savedWeek(0), tx(3)))).toEqual(['Item 1']);
+  });
+
+  test('the sign of a week does not follow what is done', () => {
+    const [done] = weeksOf([
+      week(1, [piece(1, { done: true }), piece(2, { module: 'quiz' })]),
+    ]);
+    expect(done && signOf(done)).toBe(signOf(one));
+  });
 });

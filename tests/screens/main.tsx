@@ -10,6 +10,7 @@ import type { Overview } from '../../src/store/moodle';
 import '../../src/pages/app.css';
 import { isNight, setNight } from '../../src/pages/theme';
 import {
+  afterReading,
   NEWS_SCREENS,
   NOW,
   ONE_SCREENS,
@@ -43,6 +44,9 @@ const overview = () =>
     ...ONE_SCREENS,
   })[screen](moves, ticks);
 let showAgain = (_: Overview) => {};
+/** The texts the student has opened, and how the page learns of it. */
+const opened = new Set<string>();
+let showOne = () => {};
 
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
@@ -83,13 +87,22 @@ const show = () =>
         const saved = overview();
         const one: Partial<Record<UnitKey, UnitPage>> =
           saved && 'one' in saved ? (saved.one as object) : {};
-        show(one[key]);
+        showOne = () => {
+          const page = one[key];
+          show(page && afterReading(page, opened));
+        };
+        showOne();
         return () => {};
       }}
       send={async (command) => {
         sent.push(command.type);
         if (/fault/i.test(screen) && command.type !== 'opened')
           throw new Error('made up');
+        if (command.type === 'readItem') {
+          if (screen === 'unitReading') return new Promise(() => {});
+          opened.add(command.item);
+          return showOne();
+        }
         if (command.type === 'moveUnit')
           moves.push({ id: command.unit, to: command.to, at: NOW });
         else if (command.type === 'markDone')

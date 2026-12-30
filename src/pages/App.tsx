@@ -7,6 +7,7 @@ import {
 } from 'react';
 import type { NewsFilter, Announcements as Saved } from '../core/announcements';
 import type { Command } from '../core/commands';
+import type { Piece } from '../core/material';
 import { isRunning } from '../core/schedule';
 import { type Settings as Chosen, isLapsed, zonesOf } from '../core/settings';
 import { edUnit, type SortedUnit, type UnitKey } from '../core/units';
@@ -46,7 +47,13 @@ type Props = {
   watchOne?: typeof watchUnit;
 };
 
-type Place = Readonly<{ page: PageName; unit?: UnitKey; part?: Part }>;
+type Place = Readonly<{
+  page: PageName;
+  unit?: UnitKey;
+  part?: Part;
+  /** The text page that is open in the materials. */
+  item?: Piece['id'];
+}>;
 
 /** The page the address names; the first one when it names none. */
 function usePlace(): Place {
@@ -57,14 +64,17 @@ function usePlace(): Place {
     },
     () => location.hash,
   );
-  const [, unit, part] =
-    /^#unit\/((?:moodle|ed):[1-9]\d*)(?:\/(\w+))?$/.exec(hash) ?? [];
+  const [, unit, part, , cmid] =
+    /^#unit\/((?:moodle|ed):[1-9]\d*)(?:\/(\w+)|\/(text)\/([1-9]\d*))?$/.exec(
+      hash,
+    ) ?? [];
   // One that is not there leads to all that are.
   if (unit)
     return {
       page: 'units',
       unit: unit as UnitKey,
       part: isPart(part) ? part : 'materials',
+      ...(cmid ? { item: `moodle:${Number(cmid)}` } : {}),
     };
   return { page: PAGES.find((name) => hash === `#${name}`) ?? PAGES[0] };
 }
@@ -85,7 +95,7 @@ export function App({
   /** Which was the last try when a press failed. A later one makes it old. */
   const [faultAfter, setFaultAfter] = useState<number>();
   const [unitId, setUnitId] = useState<number>();
-  const { page, unit: asked, part = 'materials' } = usePlace();
+  const { page, unit: asked, part = 'materials', item } = usePlace();
   const main = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const online = useOnline();
@@ -300,6 +310,7 @@ export function App({
             unit={unit}
             isOver={isOver}
             part={part}
+            item={item}
             watch={watchOne}
             fail={() => setOverview('failed')}
             timeZone={zones.shown}

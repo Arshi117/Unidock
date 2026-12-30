@@ -41,11 +41,14 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
     'items',
     'jobs',
     'material',
+    'materialJobs',
     'moves',
     'settings',
     'sites',
+    'texts',
     'ticks',
     'units',
+    'weeks',
   ]);
   now.close();
 });

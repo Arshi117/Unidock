@@ -24,6 +24,12 @@ const LISTS = {
   grades: '/grade/report/user/index.php',
 } as const;
 
+/** Items whose content Unidock shows. */
+const TEXTS = {
+  page: '/mod/page/view.php',
+  folder: '/mod/folder/view.php',
+} as const;
+
 const CALLS = [
   'core_course_get_enrolled_courses_by_timeline_classification',
   'core_calendar_get_calendar_monthly_view',
@@ -38,6 +44,13 @@ export type MoodleCall = (typeof CALLS)[number];
 export type MoodleRequest =
   | { readonly page: MoodlePage }
   | { readonly list: keyof typeof LISTS; readonly unitId: number }
+  /** The page of one week in a unit. 0 is the one without a number. */
+  | { readonly weekOf: number; readonly week: number }
+  /**
+   * The page of one item, which may tick it as viewed. material.ts says when
+   * that may be asked for (P-15 rule 4).
+   */
+  | { readonly text: keyof typeof TEXTS; readonly cmid: number }
   /**
    * One page of the list in the announcement forum. moodle-announcements.ts
    * says which forum that is; no other one is asked for (N-05).
@@ -123,6 +136,23 @@ function build(request: MoodleRequest | EdRequest): [URL, RequestInit] {
     if (!Number.isSafeInteger(request.unitId)) throw refused('unit');
     const url = new URL(LISTS[request.list], MOODLE_ORIGIN);
     url.searchParams.set('id', String(request.unitId));
+    return [url, { method: 'GET' }];
+  }
+  if ('weekOf' in request) {
+    const { weekOf, week } = request;
+    if (!Number.isSafeInteger(weekOf) || weekOf < 1) throw refused('unit');
+    if (!Number.isSafeInteger(week) || week < 0) throw refused('week');
+    const url = new URL('/course/view.php', MOODLE_ORIGIN);
+    url.searchParams.set('id', String(weekOf));
+    if (week > 0) url.searchParams.set('section', String(week));
+    return [url, { method: 'GET' }];
+  }
+  if ('text' in request) {
+    const { text, cmid } = request;
+    if (!Object.hasOwn(TEXTS, text)) throw refused(text);
+    if (!Number.isSafeInteger(cmid) || cmid < 1) throw refused('item');
+    const url = new URL(TEXTS[text], MOODLE_ORIGIN);
+    url.searchParams.set('id', String(cmid));
     return [url, { method: 'GET' }];
   }
   if ('forumId' in request) {

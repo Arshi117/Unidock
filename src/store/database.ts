@@ -11,8 +11,8 @@ import type {
   SavedUnit,
   Tick,
 } from '../core/deadlines';
-import type { Job } from '../core/jobs';
-import type { Material } from '../core/material';
+import type { Job, MaterialJob } from '../core/jobs';
+import type { Material, SavedText, SavedWeek } from '../core/material';
 import type { SyncOutcome } from '../core/reading';
 import type { Renewal } from '../core/schedule';
 import type { SavedSetting } from '../core/settings';
@@ -99,6 +99,12 @@ export type Database = Dexie & {
   feeds: EntityTable<Feed, 'id'>;
   /** The sections of each unit with their items. */
   material: EntityTable<Material, 'id'>;
+  /** What stands on the page of each week, with the texts between the items. */
+  weeks: EntityTable<SavedWeek, 'id'>;
+  /** The content of text pages and folders. */
+  texts: EntityTable<SavedText, 'id'>;
+  /** The same as `jobs`, for the last part of a sync. */
+  materialJobs: EntityTable<MaterialJob, 'id'>;
 };
 
 /**
@@ -131,6 +137,9 @@ export async function openDatabase(): Promise<Database> {
   database.version(8).stores({ ticks: 'id' });
   database.version(9).stores({ settings: 'id' });
   database.version(10).stores({ material: 'id' });
+  database
+    .version(11)
+    .stores({ weeks: 'id, unit', texts: 'id, unit', materialJobs: 'id' });
   await database.open();
   return database;
 }

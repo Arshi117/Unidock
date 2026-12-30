@@ -34,6 +34,12 @@ export type Command =
   | { readonly type: 'lookedAt' }
   /** The same inside a completed unit: this one alone (P-18). */
   | { readonly type: 'syncUnit'; readonly unit: UnitKey }
+  /** The student opened a text page or a folder: read it now (P-15). */
+  | {
+      readonly type: 'readItem';
+      readonly unit: UnitKey;
+      readonly item: `moodle:${number}`;
+    }
   /** The student moved a unit to the other group (A-15). */
   | {
       readonly type: 'moveUnit';
@@ -56,7 +62,7 @@ const isUnitKey = (value: unknown): value is UnitKey =>
   typeof value === 'string' && /^(moodle|ed):[1-9]\d*$/.test(value);
 const isGroup = (value: unknown): value is Group =>
   value === 'semester' || value === 'completed';
-const isItem = (value: unknown): value is string =>
+const isItem = (value: unknown): value is `moodle:${number}` =>
   typeof value === 'string' && /^moodle:[1-9]\d*$/.test(value);
 
 /** A message from a page, or undefined when it is not one of the commands. */
@@ -80,6 +86,13 @@ export function readCommand(message: unknown): Command | undefined {
     if (!('name' in message) || !('value' in message)) return undefined;
     const change = readChange(message.name, message.value);
     return change && { type: 'changeSetting', ...change };
+  }
+  if (message.type === 'readItem') {
+    if (!('unit' in message) || !('item' in message)) return undefined;
+    const { unit, item } = message;
+    return isUnitKey(unit) && isItem(item)
+      ? { type: 'readItem', unit, item }
+      : undefined;
   }
   if (message.type === 'syncUnit')
     return 'unit' in message && isUnitKey(message.unit)

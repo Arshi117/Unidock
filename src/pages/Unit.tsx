@@ -1,4 +1,5 @@
 import {
+  Fragment,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -10,25 +11,37 @@ import { inBoxes } from '../core/boxes';
 import type { Command } from '../core/commands';
 import type { DeadlineLists } from '../core/deadlines';
 import {
+  hasAnything,
+  isBetween,
+  isText,
+  itemPath,
   latestFirst,
   type Material,
+  notRead,
   opensOn,
+  type Piece,
+  piecesOf,
   progressOf,
   type SavedPiece,
   type SavedSection,
+  type Shelf,
   unitProgress,
+  type Week,
+  weekPath,
 } from '../core/material';
 import type { PointInTime } from '../core/time';
 import type { Group, SortedUnit } from '../core/units';
 import type { UnitPage, watchUnit } from '../store/material';
-import { ED_START } from '../university/monash';
+import { ED_START, MOODLE_ORIGIN } from '../university/monash';
 import { Announcements, NAMES } from './Announcements';
+import { Cleaned } from './Cleaned';
 import { Deadlines, Heading, ListRow, Marking, useMarking } from './Deadlines';
 import type { DrawingName } from './drawings';
 import { Ink } from './ink';
 import { useLook } from './look';
 import { MoodleLink, Panel, unitAddress } from './parts';
 import { fill, type Texts } from './texts';
+import { type Content, Files, isWaiting, Viewer } from './Viewer';
 
 /** The parts of a unit, by the end of their address (S-06). */
 const PARTS = ['materials', 'announcements', 'deadlines'] as const;
@@ -41,6 +54,8 @@ type Props = {
   /** The student moved it to "Completed" (P-18). */
   isOver: boolean;
   part: Part;
+  /** The text page that is open in the materials. */
+  item: Piece['id'] | undefined;
   watch: typeof watchUnit;
   /** The store cannot be read. */
   fail: () => void;
@@ -62,6 +77,7 @@ export function Unit({
   unit,
   isOver,
   part,
+  item,
   watch,
   fail,
   timeZone,
@@ -76,6 +92,11 @@ export function Unit({
   const [pressed, setPressed] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
   const [news, setNews] = useState<string>();
+  /** What the student has pressed on, and how that went. */
+  const [reads, setReads] = useState<
+    ReadonlyMap<string, 'reading' | 'failed' | undefined>
+  >(new Map());
+  const [chosen, setChosen] = useState<number>();
   const failed = useRef(fail);
   failed.current = fail;
   useEffect(
@@ -117,6 +138,27 @@ export function Unit({
     );
     setPressed(false);
   };
+
+  /** The student's own press on a text page or a folder. */
+  const read = async ({ id }: SavedPiece) => {
+    if (!online || reads.get(id) === 'reading') return;
+    const note = (state: 'reading' | 'failed' | undefined) =>
+      setReads((before) => new Map(before).set(id, state));
+    note('reading');
+    try {
+      await send({ type: 'readItem', unit: unit.id, item: id });
+      note(undefined);
+    } catch {
+      note('failed');
+    }
+  };
+  /** Which one was open last: the way back leads to its row. */
+  const seen = useRef<Piece['id'] | undefined>(undefined);
+  useEffect(() => {
+    if (item) seen.current = item;
+    else if (seen.current)
+      document.getElementById(rowId(seen.current))?.focus();
+  }, [item]);
 
   const onMoodle = unit.on.includes('moodle');
   const { done, all } = unitProgress(page?.material?.sections ?? []);
@@ -186,6 +228,13 @@ export function Unit({
             timeZone={timeZone}
             send={send}
             title={title}
+            item={item}
+            seen={seen.current}
+            reads={reads}
+            read={read}
+            chosen={chosen}
+            choose={setChosen}
+            syncNow={isOver ? syncOne : syncAll}
           />
         ) : part === 'announcements' ? (
           <Announcements
@@ -215,6 +264,7 @@ export function Unit({
   );
 }
 
+const rowId = (item: Piece['id']) => `item-${item}`;
 const moodlePath = ({ id }: SortedUnit) =>
   `/course/view.php?id=${id.slice('moodle:'.length)}`;
 const edPath = (course: number) => `${ED_START}courses/${course}`;
@@ -263,18 +313,32 @@ const NOTHING: DeadlineLists = {
   suggested: [],
 };
 
+/** What the parts of the materials need of what the page knows. */
+type Reading = Readonly<{
+  reads: ReadonlyMap<string, 'reading' | 'failed' | undefined>;
+  read: (piece: SavedPiece) => void;
+  /** The ID of the week that the student chose. */
+  chosen: number | undefined;
+  choose: (week: number) => void;
+  seen: Piece['id'] | undefined;
+}>;
+
 function Materials({
   unit,
-  page: { material, deadlines, news },
+  page: { material, shelf, deadlines, news },
   isOver,
   updating,
   timeZone,
   send,
   title,
+  item,
+  syncNow,
+  ...reading
 }: Pick<
   Props,
-  'unit' | 'isOver' | 'updating' | 'timeZone' | 'send' | 'title'
-> & { page: UnitPage }) {
+  'unit' | 'isOver' | 'updating' | 'timeZone' | 'send' | 'title' | 'item'
+> &
+  Reading & { page: UnitPage; syncNow: () => void }) {
   const { t, now, write } = useLook();
   const { mark, news: said } = useMarking(deadlines ?? NOTHING, send, title);
   const next =
@@ -285,6 +349,22 @@ function Materials({
     material !== undefined &&
     unit.updated !== undefined &&
     material.readAt < unit.updated;
+  const weeks = latestFirst(material?.sections ?? []);
+  const isIn = (id: Piece['id'] | undefined) => (week: Week) =>
+    piecesOf(week.sections).some((piece) => piece.id === id);
+  const week = weeks.find(isIn(item));
+  const piece = week && piecesOf(week.sections).find(({ id }) => id === item);
+  if (week && piece?.module === 'page')
+    return (
+      <Viewer
+        content={contentOf(piece, week, shelf, reading)}
+        back={
+          <a className="button" href={unitAddress(unit.id, 'materials')}>
+            {fill(t.backTo, { week: week.title || t.materials })}
+          </a>
+        }
+      />
+    );
   const nearest = (next || newest) && (
     <div className="nearest">
       {next && (
@@ -325,6 +405,7 @@ function Materials({
           </p>
         )}
       </div>
+      {shelf && <NotRead shelf={shelf} updating={updating} syncNow={syncNow} />}
       {unit.onEd !== undefined && (
         <div className="banner quiet">
           <span>
@@ -337,7 +418,15 @@ function Materials({
         </div>
       )}
       {material ? (
-        <Weeks unit={unit} material={material}>
+        <Weeks
+          unit={unit}
+          material={material}
+          shelf={shelf}
+          weeks={weeks}
+          // Back from a text that the address had opened: its own week.
+          first={weeks.find(isIn(reading.seen)) ?? opensOn(weeks)}
+          reading={reading}
+        >
           {nearest}
         </Weeks>
       ) : onMoodle && updating ? (
@@ -362,23 +451,82 @@ function Materials({
   );
 }
 
+/** What was not read in three syncs in a row, by name (G-09). */
+function NotRead({
+  shelf,
+  updating,
+  syncNow,
+}: {
+  shelf: Shelf;
+  updating: boolean;
+  syncNow: () => void;
+}) {
+  const { t, online } = useLook();
+  const missed = notRead(shelf);
+  if (missed.length === 0) return null;
+  return (
+    <div className="banner">
+      <span>
+        {missed.length === 1
+          ? t.itemNotRead
+          : fill(t.itemsNotRead, { n: missed.length })}{' '}
+        {missed.map(({ id, name, path }, n) => (
+          <span key={id}>
+            {n > 0 && t.comma}
+            <MoodleLink path={path}>{name || t.noName}</MoodleLink>
+          </span>
+        ))}
+      </span>
+      <button
+        type="button"
+        className="button"
+        disabled={!online}
+        aria-disabled={updating}
+        onClick={syncNow}
+      >
+        {updating ? t.updating : t.syncNow}
+      </button>
+    </div>
+  );
+}
+
+const contentOf = (
+  piece: SavedPiece,
+  week: Week,
+  shelf: Shelf | undefined,
+  { reads, read }: Pick<Reading, 'reads' | 'read'>,
+): Content => ({
+  piece,
+  part: shelf?.weeks.get(week.number)?.parts[piece.id],
+  saved: shelf?.texts.get(piece.id),
+  state: reads.get(piece.id),
+  read: () => read(piece),
+});
+
 /** The weeks on the left, and what stands in the chosen one on the right. */
 function Weeks({
   unit,
   material,
+  shelf,
+  weeks,
+  first,
+  reading,
   children,
 }: {
   unit: SortedUnit;
   material: Material;
+  shelf: Shelf | undefined;
+  weeks: readonly Week[];
+  /** The one to show until the student chooses. */
+  first: Week | undefined;
+  reading: Reading;
   /** Stands below the chosen week. */
   children: ReactNode;
 }) {
   const { t, online } = useLook();
-  const [chosen, setChosen] = useState<number>();
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
-  const weeks = latestFirst(material.sections);
-  const open = weeks.find((week) => week.id === chosen) ?? opensOn(weeks);
+  const open = weeks.find((week) => week.id === reading.chosen) ?? first;
   if (!open)
     return (
       <>
@@ -388,10 +536,53 @@ function Weeks({
         {children}
       </>
     );
-  const choose = (week: SavedSection) => {
-    setChosen(week.id);
+  const choose = (week: Week) => {
+    reading.choose(week.id);
     // In one column the week stands below the list, maybe out of sight.
     if (matchMedia('(width < 1000px)').matches) heading.current?.focus();
+  };
+  const path = weekPath(Number(material.id.split(':')[1]), open.number);
+  const saved = shelf?.weeks.get(open.number);
+  /** What a teacher wrote on the page of this week. */
+  const written = (html: string) => (
+    <Cleaned html={html} link={`${MOODLE_ORIGIN}${path}`} site="Moodle" />
+  );
+  const inside = (section: SavedSection) => {
+    const text = saved?.texts[section.number];
+    return (
+      <>
+        {text ? (
+          <div className="between">{written(text)}</div>
+        ) : (
+          section.hasText && (
+            <p className="note">
+              {t.hasText}{' '}
+              <MoodleLink path={`${path}#section-${section.number}`}>
+                {t.openOnMoodle}
+              </MoodleLink>
+            </p>
+          )
+        )}
+        <ul aria-labelledby={`${id}-${section.id}`}>
+          {section.pieces.map((piece) => {
+            const content = contentOf(piece, open, shelf, reading);
+            const html = content.part?.html;
+            if (html && isBetween(piece))
+              return (
+                <li key={piece.id} className="between">
+                  {written(html)}
+                </li>
+              );
+            return (
+              <li key={piece.id}>
+                <Item unit={unit} content={content} weekLink={path} />
+                {html && <div className="described">{written(html)}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    );
   };
   return (
     <div className="weeks">
@@ -405,7 +596,7 @@ function Weeks({
                 onClick={() => choose(week)}
               >
                 <span>{week.title || t.noTitle}</span>
-                <Share pieces={week.pieces} />
+                <Share pieces={piecesOf(week.sections)} />
               </button>
             </li>
           ))}
@@ -415,26 +606,19 @@ function Weeks({
         {' '}
         <Panel className="week-items">
           <div className="heading">
-            <h2 ref={heading} id={id} tabIndex={-1}>
+            <h2 ref={heading} id={`${id}-${open.id}`} tabIndex={-1}>
               {open.title || t.noTitle}
             </h2>
             {!online && <span>{t.needsConnection}</span>}
           </div>
-          {open.hasText && (
-            <p className="note">
-              {t.hasText}{' '}
-              <MoodleLink path={`${moodlePath(unit)}#section-${open.number}`}>
-                {t.openOnMoodle}
-              </MoodleLink>
-            </p>
-          )}
-          <ul aria-labelledby={id}>
-            {open.pieces.map((piece) => (
-              <li key={piece.id}>
-                <Item piece={piece} />
-              </li>
-            ))}
-          </ul>
+          {open.sections.filter(hasAnything).map((section) => (
+            <Fragment key={section.id}>
+              {section.id !== open.id && (
+                <h3 id={`${id}-${section.id}`}>{section.title || t.noTitle}</h3>
+              )}
+              {inside(section)}
+            </Fragment>
+          ))}
         </Panel>
         {children}
       </div>
@@ -470,10 +654,22 @@ const KINDS: Record<string, readonly [DrawingName, keyof Texts]> = {
   lti: ['tool', 'tool'],
   forum: ['letter', 'forum'],
   label: ['page', 'textPart'],
+  // Monash's own kind of text between the items.
+  cms: ['page', 'textPart'],
 };
 
-function Item({ piece }: { piece: SavedPiece }) {
+function Item({
+  unit,
+  content,
+  weekLink,
+}: {
+  unit: SortedUnit;
+  content: Content;
+  weekLink: string;
+}) {
   const { t } = useLook();
+  const [isOpen, setIsOpen] = useState(false);
+  const { piece, part, saved, read } = content;
   const { id, name, module, open, tracked, done, gone } = piece;
   const [drawing, kind] = KINDS[module] ?? ['page', 'activity'];
   const isDone = done && !gone;
@@ -486,19 +682,59 @@ function Item({ piece }: { piece: SavedPiece }) {
         : tracked
           ? t.notDoneYet
           : '';
+  const waits = isText(piece) && isWaiting(content);
   const words = (
     <>
       <span className={`icon ${isDone ? 'handedIn' : ''}`} aria-hidden="true">
         <Ink name={isDone ? 'tick' : drawing} />
       </span>
       <b>{name || t.noName}</b>
-      <small>{[t[kind], state].filter(Boolean).join(t.comma)}</small>
+      <small>
+        {[t[kind], state, waits && t.viewingCounts]
+          .filter(Boolean)
+          .join(t.comma)}
+      </small>
     </>
   );
   const className = isDone || gone || !open ? 'row off' : 'row';
-  // Moodle has no page for what is gone or not open yet.
-  if (gone || !open) return <div className={`${className} still`}>{words}</div>;
-  const path = `/mod/${module}/view.php?id=${id.slice('moodle:'.length)}`;
+  const canOpen = open && !gone;
+  /** What was read of one that is gone or closed can still be opened. */
+  const isKept = isText(piece) && saved?.readAt !== undefined;
+  if (!canOpen && !isKept)
+    return <div className={`${className} still`}>{words}</div>;
+  if (module === 'page')
+    return (
+      <a
+        id={rowId(id)}
+        className={className}
+        href={unitAddress(unit.id, `text/${id.slice('moodle:'.length)}`)}
+        onClick={() => canOpen && read()}
+      >
+        {words}
+      </a>
+    );
+  if (module === 'folder')
+    return (
+      <>
+        <button
+          type="button"
+          className={className}
+          aria-expanded={isOpen}
+          onClick={() => {
+            // Its files may stand on the page of the week already.
+            if (!isOpen && canOpen && !part?.files) read();
+            setIsOpen(!isOpen);
+          }}
+        >
+          {words}
+        </button>
+        {isOpen && <Files content={content} />}
+      </>
+    );
+  // A text between the items has no page of its own.
+  const path = isBetween(piece)
+    ? `${weekLink}#module-${id.slice('moodle:'.length)}`
+    : itemPath(piece);
   return (
     <MoodleLink path={path} className={className}>
       {words}

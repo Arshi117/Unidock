@@ -1,7 +1,23 @@
 import { liveQuery } from 'dexie';
 import { type Announcements, listAnnouncements } from '../core/announcements';
 import { type DeadlineLists, deadlineLists } from '../core/deadlines';
-import type { Material } from '../core/material';
+import { planMaterial } from '../core/jobs';
+import {
+  type Ask,
+  type Material,
+  materialToRead,
+  missOnce,
+  type SavedText,
+  type SavedWeek,
+  type Shelf,
+  type TextFound,
+  textToKeep,
+  type WeekFound,
+  weeksOf,
+  weekToKeep,
+} from '../core/material';
+import { isRunning } from '../core/schedule';
+import type { PointInTime } from '../core/time';
 import {
   edUnit,
   findUnit,
@@ -14,6 +30,7 @@ import {
   defined,
   edState,
   openDatabase,
+  type SiteState,
   siteState,
 } from './database';
 import { readMoves } from './moodle';
@@ -22,6 +39,8 @@ import { readMoves } from './moodle';
 export type UnitPage = Readonly<{
   /** Missing until it was read once; always for a unit that is only on Ed. */
   material?: Material;
+  /** Its number on Moodle, which the ways there need. */
+  shelf?: Shelf;
   /** The same for its deadlines. */
   deadlines?: DeadlineLists;
   news: Announcements;
@@ -79,15 +98,18 @@ export async function readUnit(
       .toArray(),
   };
   const ids = own.items.map(({ id }) => id);
-  const [dates, ticks, material, announcements, feeds] = await Promise.all([
-    database.dates.filter(({ itemId }) => ids.includes(itemId)).toArray(),
-    database.ticks.bulkGet(ids),
-    unit && database.material.get(moodleUnit(unit.id)),
-    database.announcements.where('unit').anyOf(keys).toArray(),
-    database.feeds.bulkGet(keys),
-  ]);
+  const [dates, ticks, material, announcements, feeds, shelf] =
+    await Promise.all([
+      database.dates.filter(({ itemId }) => ids.includes(itemId)).toArray(),
+      database.ticks.bulkGet(ids),
+      unit && database.material.get(moodleUnit(unit.id)),
+      database.announcements.where('unit').anyOf(keys).toArray(),
+      database.feeds.bulkGet(keys),
+      unit && readShelf(database, unit.id),
+    ]);
   return {
     ...(material ? { material } : {}),
+    ...(shelf ? { shelf } : {}),
     ...(last && unit?.lists
       ? {
           deadlines: deadlineLists(
@@ -140,6 +162,8 @@ export function watchUnit(
           database.announcements,
           database.feeds,
           database.material,
+          database.weeks,
+          database.texts,
         ],
         () => readUnit(database, key),
       ),
@@ -154,4 +178,161 @@ export function watchUnit(
       () => {},
     );
   };
+}
+
+/** All that is saved of the material of one unit, once it was read. */
+export async function readShelf(
+  database: Database,
+  unitId: number,
+): Promise<Shelf | undefined> {
+  const unit = moodleUnit(unitId);
+  const [material, weeks, texts] = await Promise.all([
+    database.material.get(unit),
+    database.weeks.where('unit').equals(unit).toArray(),
+    database.texts.where('unit').equals(unit).toArray(),
+  ]);
+  return (
+    material && {
+      unitId,
+      sections: material.sections,
+      weeks: new Map(weeks.map((week) => [week.number, week])),
+      texts: new Map(texts.map((text) => [text.id, text])),
+    }
+  );
+}
+
+/** What a sync that began at `at` still has to read, of units it may read. */
+export async function readAsks(
+  database: Database,
+  at: PointInTime,
+): Promise<Ask[]> {
+  const moves = await readMoves(database);
+  const asks: Ask[] = [];
+  for (const { id } of await database.units.orderBy('id').toArray()) {
+    if (moves.get(moodleUnit(id))?.to === 'completed') continue;
+    const shelf = await readShelf(database, id);
+    if (shelf) asks.push(...materialToRead(shelf, at));
+  }
+  return asks;
+}
+
+/** The jobs of the sync that began at `at`, and no others. */
+export const readMaterialJobs = async (database: Database, at: PointInTime) =>
+  (await database.materialJobs.toArray()).filter((job) => job.at === at);
+
+/** When the material that is being read began, if a sync was there. */
+export async function materialUnderWay(
+  database: Database,
+  now: PointInTime,
+): Promise<PointInTime | undefined> {
+  const state = await siteState(database);
+  if (state.running === undefined || !isRunning(state, now)) return undefined;
+  const jobs = await readMaterialJobs(database, state.running);
+  return jobs.length > 0 ? state.running : undefined;
+}
+
+/**
+ * Begins the last part of a sync, unless there is nothing to read. Until
+ * `endMaterial` the sync counts as under way, so it goes on when the browser
+ * stops it (D-08).
+ */
+export async function beginMaterial(
+  database: Database,
+  at: PointInTime,
+): Promise<boolean> {
+  const jobs = planMaterial(await readAsks(database, at), at);
+  if (jobs.length === 0) return false;
+  const { sites, materialJobs } = database;
+  await database.transaction('rw', [sites, materialJobs], async () => {
+    await materialJobs.clear();
+    await materialJobs.bulkPut(jobs);
+    const begun: SiteState = { ...(await siteState(database)), running: at };
+    await sites.put(begun);
+  });
+  return true;
+}
+
+/** Ends the sync. A sign-out concerns all of Moodle. */
+export function endMaterial(
+  database: Database,
+  at: PointInTime,
+  outcome: 'done' | 'signedOut' | 'otherAccount',
+): Promise<void> {
+  const { sites, materialJobs } = database;
+  return database.transaction('rw', [sites, materialJobs], async () => {
+    await materialJobs.clear();
+    await sites.put(
+      defined({
+        ...(await siteState(database)),
+        running: undefined,
+        ...(outcome === 'done' ? {} : { lastTry: { at, outcome } }),
+      }),
+    );
+  });
+}
+
+const findWeek = (shelf: Shelf | undefined, number: number) =>
+  shelf && weeksOf(shelf.sections).find((week) => week.number === number);
+
+/** Saves the page of a week, and notes what is missing on it. */
+export function saveWeek(
+  database: Database,
+  { unitId, week: number }: Ask,
+  found: WeekFound,
+  at: PointInTime,
+): Promise<void> {
+  const { material, weeks, texts } = database;
+  return database.transaction('rw', [material, weeks, texts], async () => {
+    const shelf = await readShelf(database, unitId);
+    const week = findWeek(shelf, number);
+    // The unit was read anew meanwhile, and no longer has this week.
+    if (!week) return;
+    await weeks.put(
+      weekToKeep(unitId, week, found, shelf?.weeks.get(number), at),
+    );
+  });
+}
+
+/** Saves a text. False when it is suddenly empty, so that is not believed. */
+export function saveText(
+  database: Database,
+  unitId: number,
+  item: NonNullable<Ask['item']>,
+  found: TextFound,
+  at: PointInTime,
+): Promise<boolean> {
+  return database.transaction('rw', database.texts, async () => {
+    const saved = await database.texts.get(item.id);
+    const { text, isBelieved } = textToKeep(
+      moodleUnit(unitId),
+      item,
+      found,
+      saved,
+      at,
+    );
+    await database.texts.put(text);
+    return isBelieved;
+  });
+}
+
+/** Notes what could not be read in this sync, after its second try (P-21). */
+export function noteMissed(database: Database, ask: Ask): Promise<void> {
+  const { unitId, week, item } = ask;
+  const unit = moodleUnit(unitId);
+  const { weeks, texts } = database;
+  return database.transaction('rw', [weeks, texts], async () => {
+    if (item) {
+      const none: SavedText = { id: item.id, unit };
+      await texts.put(missOnce((await texts.get(item.id)) ?? none));
+      return;
+    }
+    const none: SavedWeek = {
+      id: `${unitId}/${week}`,
+      unit,
+      number: week,
+      parts: {},
+      texts: {},
+    };
+    await weeks.put(missOnce((await weeks.get(none.id)) ?? none));
+  });
 }

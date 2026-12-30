@@ -38,7 +38,7 @@
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
 | .1 | The page of a unit, week by week | P0 | a unit in the menu opens; every item stands in its week, with what is done | nothing | built 2026-12-30 |
-| .2 | Moodle's texts are read in Unidock | P0 | text stands in the weeks; a page opens inside Unidock; a folder opens in place | .1 | not started |
+| .2 | Moodle's texts are read in Unidock | P0 | text stands in the weeks; a page opens inside Unidock; a folder opens in place | .1 | built 2026-12-30 |
 | .3 | Moodle's PDFs open in Unidock | P1 | a press on the slides shows them, without a Moodle tab | .2; the look, and D-22 if it needs one | not started |
 | .4 | Ed lessons are read in Unidock | P0 | a lesson opens with its slides on the left and the page on the right | .2 | not started |
 
@@ -82,7 +82,7 @@
 
 ## .2 · Moodle's texts are read in Unidock
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-30, after one look at a real section page and a real text page (structure only). Checked with made-up data in the tests and in the installed Edge. Not checked: the loaded extension and a real sync; a text beside Moodle's own page; how Monash's pages mark an item that Moodle ticks by viewing, and a folder's page, which both come from Moodle's public source; the page of the opening section, whose address has no number.
 2. **Waits for**: .1. First of all, with the owner's yes: a look at one real section page and one real text page, for their structure only.
 3. **Files**: new `src/connectors/moodle-material.ts`, `src/pages/Viewer.tsx`, with tests. Changed: `src/connectors/` (`gate`, `moodle`, `moodle.fixture`), `src/core/` (`material`, `jobs`, `commands`), `src/store/` (`database`, `material`), `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/pages/` (`App`, `Unit`, `Cleaned`, `parts`, `drawings`, texts, styles), their tests, `tests/screens/`.
 4. **Change** (S-06, S-07, P-05, P-12, P-14, P-15 rule 4, P-21, D-07, D-08, D-13):
@@ -159,5 +159,8 @@
 
 ## Found on the way
 
-- Moodle can put sections inside sections. How the data call names them is not known, so each stands as a section of its own, and the item that leads to it is a row like any other. The look before .2 can settle it.
+- Moodle can put sections inside sections. Seen in the look before .2: at Monash one page holds a week with all sections inside it, so a week is one row on the left, and the sections inside it are headings on the right.
+- A unit can have over 30 section pages. Reading each in every sync would be hundreds of requests every half hour, so a section page is read when its items changed, when something on it was missed, and otherwise once a week, like the texts. An edited text between two items can thus be up to a week old; opening the unit does not read it anew.
+- A way of completion is recognised by Moodle's English words. In another language of Moodle, an item with conditions counts as "not known" and waits for the student.
+- The background does not read an item when the data call and the section page disagree on whether Moodle keeps track of it.
 - All screen tests in three browsers at once use up the memory of this computer. In two they take four minutes, as in one; see [validation](../agents/validation.md).

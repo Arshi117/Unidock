@@ -29,6 +29,7 @@ import { markDone } from '../store/ticks';
 import type { OpenBehind } from '../sync/renew';
 import {
   type EdSignInKeeper,
+  readItem,
   sync,
   syncEd,
   syncEdUnit,
@@ -265,6 +266,27 @@ export default defineBackground(() => {
       throw new Error(`The unit was not read: ${outcomes.join(', ')}`);
   };
 
+  /**
+   * One text that the student opened. It does not wait for a sync that is under
+   * way, which may take minutes: it saves one record in one step.
+   */
+  const readItemNow = async (unit: UnitKey, item: string) => {
+    const saved = await database;
+    const { unitId } = await findSites(saved, unit);
+    if (unitId === undefined) throw new Error('This unit is not on Moodle');
+    const outcome = await readItem(
+      {
+        moodle,
+        database: saved,
+        now: () => new Date(),
+        online: () => navigator.onLine,
+      },
+      unitId,
+      item,
+    );
+    if (outcome !== 'done') throw new Error(`Not read: ${outcome}`);
+  };
+
   /** Ed has a new sign-in, or none any more: look at once who that is. */
   const takeEdSignIn = async ({ token }: EdSignIn) => {
     await closed;
@@ -298,6 +320,8 @@ export default defineBackground(() => {
   const obey = async (command: Command) => {
     if (command.type === 'syncNow') await all(syncNow(), syncEdNow());
     else if (command.type === 'syncUnit') await syncUnitNow(command.unit);
+    else if (command.type === 'readItem')
+      await readItemNow(command.unit, command.item);
     else if (command.type === 'opened') await syncBothIfDue(true);
     else if (command.type === 'lookedAt') await syncBothIfDue();
     else if (command.type === 'markDone') {

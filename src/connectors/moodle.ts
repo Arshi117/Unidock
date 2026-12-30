@@ -2,10 +2,10 @@ import * as v from 'valibot';
 import type { Forum, Found, NewsLine } from '../core/announcements';
 import type { FoundDate, Item, Progress, Unit } from '../core/deadlines';
 import type { MonthFound, UnitWork } from '../core/jobs';
-import type { Piece, Section } from '../core/material';
+import type { Piece, Section, TextFound, WeekFound } from '../core/material';
 import { type Read, type Reason, read, unread } from '../core/reading';
 import { fromUnixSeconds, isZone, type Month } from '../core/time';
-import { unitCode } from '../university/monash';
+import { MOODLE_ORIGIN, unitCode } from '../university/monash';
 import type { Answer, Gate, MoodleCall, MoodleRequest } from './gate';
 import {
   type ForumPage,
@@ -15,6 +15,7 @@ import {
 } from './moodle-announcements';
 import { readMarks } from './moodle-grades';
 import { type Line, type ListKind, pageNumber, readList } from './moodle-lists';
+import { readFolderPage, readTextPage, readWeek } from './moodle-material';
 
 /**
  * Who is signed in. The key belongs to one signed-in session: when somebody
@@ -52,6 +53,18 @@ export interface Moodle {
     line: NewsLine,
     tracked: boolean,
   ): Promise<Read<Found>>;
+  /** What stands on the page of one week. Opens none of its items. */
+  week(
+    session: Session,
+    unitId: number,
+    week: number,
+  ): Promise<Read<WeekFound>>;
+  /** Opens a text page or a folder, which may tick it as viewed. */
+  text(
+    session: Session,
+    unitId: number,
+    item: Pick<Piece, 'id' | 'module'>,
+  ): Promise<Read<TextFound>>;
 }
 
 export function createMoodle(gate: Gate): Moodle {
@@ -196,6 +209,20 @@ export function createMoodle(gate: Gate): Moodle {
         sortdirection: 'ASC',
       });
       return readPost(answer, unitId, line, tracked);
+    },
+    async week(session, unitId, week) {
+      const text = await pageText(session, unitId, { weekOf: unitId, week });
+      return text.ok ? readWeek(text.value, week) : text;
+    },
+    async text(session, unitId, { id, module }) {
+      const cmid = Number(id.slice('moodle:'.length));
+      if (module !== 'page' && module !== 'folder')
+        throw new Error('This is no text that can be read');
+      const text = await pageText(session, unitId, { text: module, cmid });
+      if (!text.ok) return text;
+      return module === 'page'
+        ? readTextPage(text.value, cmid)
+        : readFolderPage(text.value, cmid);
     },
   };
 }
@@ -349,6 +376,7 @@ const Sections = v.object({
       cmlist: v.array(AnyId),
       current: v.optional(v.boolean()),
       hassummary: v.optional(v.boolean()),
+      sectionurl: v.nullish(v.string()),
     }),
   ),
 });
@@ -407,7 +435,9 @@ function readSections(
   const left = new Map(entries.map((entry) => [entry.cmid, entry]));
   const sections = parsed.output.section
     .toSorted((a, b) => a.section - b.section)
-    .map(({ id, section, title, cmlist, current, hassummary }): Section => {
+    .map((one): Section => {
+      const { id, section, title, cmlist, current, hassummary } = one;
+      const page = weekIn(one.sectionurl);
       const pieces: Piece[] = [];
       for (const cmid of cmlist) {
         const entry = left.get(cmid);
@@ -430,10 +460,23 @@ function readSections(
         title: plain(title),
         ...(current ? { current } : {}),
         ...(hassummary ? { hasText: true } : {}),
+        ...(page === undefined || page === section ? {} : { page }),
         pieces,
       };
     });
   return left.size === 0 ? sections : undefined;
+}
+
+/** The number in "/course/view.php?id=1&section=5", the way to a week. */
+function weekIn(link: string | null | undefined): number | undefined {
+  if (!link || !URL.canParse(link, MOODLE_ORIGIN)) return undefined;
+  const { origin, pathname, searchParams } = new URL(link, MOODLE_ORIGIN);
+  const week = searchParams.get('section') ?? '';
+  return origin === MOODLE_ORIGIN &&
+    pathname === '/course/view.php' &&
+    /^[1-9]\d{0,8}$/.test(week)
+    ? Number(week)
+    : undefined;
 }
 
 const itemId = (cmid: number) => `moodle:${cmid}` as const;
