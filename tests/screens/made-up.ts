@@ -2,6 +2,7 @@ import type {
   AnnouncementRow,
   Announcements,
 } from '../../src/core/announcements';
+import type { OpenedFile } from '../../src/core/commands';
 import {
   deadlineLists,
   type FoundDate,
@@ -823,6 +824,40 @@ const SHELF: Pick<Shelf, 'weeks' | 'texts'> = {
     ].map((text) => [text.id, text]),
   ),
 };
+/** Where a file is, which has to be opened anew each time. */
+export const SLIDES_AT = textAt('Slides 10');
+
+/** One page with a few words on it. */
+function madeUpPdf(): Blob {
+  const words = 'BT /F1 24 Tf 72 700 Td (Salt below, fresh above) Tj ET';
+  const parts = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+    `<</Length ${words.length}>>stream\n${words}\nendstream`,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+  ];
+  let file = '%PDF-1.4\n';
+  let places = '0000000000 65535 f \n';
+  parts.forEach((part, n) => {
+    places += `${String(file.length).padStart(10, '0')} 00000 n \n`;
+    file += `${n + 1} 0 obj${part}endobj\n`;
+  });
+  const end = `xref\n0 6\n${places}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${file.length}\n%%EOF`;
+  return new Blob([file + end], { type: 'application/pdf' });
+}
+
+/** What can become of a file that was opened. */
+export const FILES: Record<OpenedFile['kind'], OpenedFile> = {
+  pdf: { kind: 'pdf', name: 'Estuaries.pdf', blob: madeUpPdf() },
+  other: { kind: 'other', name: 'Estuaries.pptx', size: 2_480_000 },
+  tooLarge: { kind: 'tooLarge', name: 'Estuaries.pdf', size: 310_000_000 },
+  signedOut: { kind: 'signedOut' },
+  refused: { kind: 'refused' },
+  elsewhere: { kind: 'elsewhere' },
+  unreachable: { kind: 'unreachable' },
+};
+
 /** The page once the student has opened these items. */
 export const afterReading = (
   page: UnitPage,
@@ -835,7 +870,9 @@ export const afterReading = (
     if (opened.has(one.id))
       texts.set(
         one.id,
-        savedText(one.name, { html: '<p>Read just now.</p>', readAt: NOW }),
+        one.module === 'folder'
+          ? savedText(one.name, { ...texts.get(one.id), readAt: NOW })
+          : savedText(one.name, { html: '<p>Read just now.</p>', readAt: NOW }),
       );
   return { ...page, shelf: { ...shelf, texts } };
 };

@@ -31,7 +31,7 @@
 |---|---|---|---|---|---|
 | .1 | The page of a unit, week by week | P0 | a unit in the menu opens; every item stands in its week, with what is done | nothing | built 2026-12-30 |
 | .2 | Moodle's texts are read in Unidock | P0 | text stands in the weeks; a page opens inside Unidock; a folder opens in place | .1 | built 2026-12-30 |
-| .3 | Moodle's PDFs open in Unidock | P1 | a press on the slides shows them, without a Moodle tab | .2 | not started |
+| .3 | Moodle's PDFs open in Unidock | P1 | a press on the slides shows them, without a Moodle tab | .2 | built 2026-12-30 |
 | .4 | Ed lessons are read in Unidock | P0 | a lesson opens with its slides on the left and the page on the right | .2 | not started |
 | .5 | Today lists the material still to do | P1 | "Materials to do" on Today, the current week first | .4; the owner's yes to its seven points | draft with the owner |
 
@@ -90,7 +90,7 @@
 
 ## .3 · Moodle's PDFs open in Unidock
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-30. Checked with made-up data in the tests, and as the built extension in Edge and Chrome with a made-up Moodle: a sync, PDFs from both addresses and in a folder, a refused address, a download that breaks off, signed out, nothing kept. Not checked: a real PDF of Monash, which the owner opens in Chrome; whether Monash's Moodle sends a file on the way Moodle's public source does.
 2. **Waits for**: .2.
 3. **Files**: `src/connectors/gate.ts` with its test, `src/university/monash.ts`, `src/core/commands.ts` with its test, `src/entrypoints/background.ts`, `src/pages/` (`Viewer`, `Unit`, texts, styles), `wxt.config.ts`, `permissions.json`, `scripts/check_permissions.py`, `scripts/check_layers.py`, `tests/screens/`; both READMEs, for the added address.
 4. **Change** (S-07 "Moodle file", P-05, A-07, D-06, D-13, D-22):
@@ -157,3 +157,8 @@
 - A way of completion is recognised by Moodle's English words. In another language of Moodle, an item with conditions counts as "not known" and waits for the student.
 - The background does not read an item when the data call and the section page disagree on whether Moodle keeps track of it.
 - All screen tests in three browsers at once use up the memory of this computer. In two they take four minutes, as in one; see [validation](../agents/validation.md).
+- D-22 says that the page names the site a refused PDF lies on. The browser does not tell an extension where a request was sent on to, so the page says only that it is a site Unidock may not read, with "Open on Moodle". To name it, the extension would have to ask for one more permission, `webRequest`. Open for the owner.
+- Whether a file is a PDF is known only once it is opened: Moodle's list gives a name and "file". So every file opens a page in Unidock, and one that is no PDF then shows its name, size and "Download".
+- "Download" is a link to Moodle. A kind that the browser can show itself, such as a picture, opens in a new tab instead of being saved.
+- After the browser was started, its PDF viewer takes 2 to 4 seconds to draw the first PDF. Chrome's viewer shows a number of its own in place of the file's name; the name stands above it.
+- A PDF over 200 MB is not opened, only offered for download: it would fill the memory of the page.

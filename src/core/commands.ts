@@ -1,3 +1,4 @@
+import { type Piece, piecesOf, type Shelf } from './material';
 import { readChange, type SettingChange } from './settings';
 import type { Group, UnitKey } from './units';
 
@@ -24,6 +25,53 @@ export function readEdSignIn(message: unknown): EdSignIn | undefined {
     : undefined;
 }
 
+/** One file on Moodle: an item of its own, or one in a folder. */
+export type FileAsk =
+  | Readonly<{ file: 'resource'; cmid: number }>
+  | Readonly<{ file: 'folder'; link: string }>;
+
+/**
+ * What became of a file that the student opened. It goes to the page that
+ * asked and is saved nowhere (D-22). The address it came from is not in it,
+ * because it may hold a key.
+ */
+export type OpenedFile =
+  /** `blob` begins like a PDF and is typed as one. */
+  | Readonly<{ kind: 'pdf'; name?: string; blob: Blob }>
+  /** Another kind of file, or a PDF that is too large to open here. */
+  | Readonly<{ kind: 'other' | 'tooLarge'; name?: string; size?: number }>
+  | Readonly<{
+      kind:
+        | 'signedOut'
+        /** The site gave no file: it is closed to the student, or gone. */
+        | 'refused'
+        /** It lies at an address that Unidock may not read. */
+        | 'elsewhere'
+        | 'unreachable';
+    }>;
+
+/**
+ * The file to fetch, or undefined when no such file is saved as open to the
+ * student. So a page cannot have any other address fetched.
+ */
+export function fileAsked(
+  { sections, weeks, texts }: Shelf,
+  item: Piece['id'],
+  link?: string,
+): FileAsk | undefined {
+  const piece = piecesOf(sections).find(({ id }) => id === item);
+  if (!piece?.open || piece.gone) return undefined;
+  if (piece.module === 'resource' && link === undefined)
+    return { file: 'resource', cmid: Number(item.slice('moodle:'.length)) };
+  if (piece.module !== 'folder') return undefined;
+  const files = [
+    texts.get(item)?.files,
+    ...[...weeks.values()].map(({ parts }) => parts[item]?.files),
+  ].flatMap((some) => some ?? []);
+  const file = files.find((one) => one.link === link);
+  return file && { file: 'folder', link: file.link };
+}
+
 /** Everything a page can ask the background program to do (D-17). */
 export type Command =
   /** The student pressed "Sync now". */
@@ -39,6 +87,17 @@ export type Command =
       readonly type: 'readItem';
       readonly unit: UnitKey;
       readonly item: `moodle:${number}`;
+    }
+  /**
+   * The student opened a file: fetch it now (P-05, D-22). With a `link` it is
+   * one in the folder `item`. What becomes of it goes over the channel `to`.
+   */
+  | {
+      readonly type: 'openFile';
+      readonly unit: UnitKey;
+      readonly item: `moodle:${number}`;
+      readonly link?: string;
+      readonly to: string;
     }
   /** The student moved a unit to the other group (A-15). */
   | {
@@ -64,6 +123,10 @@ const isGroup = (value: unknown): value is Group =>
   value === 'semester' || value === 'completed';
 const isItem = (value: unknown): value is `moodle:${number}` =>
   typeof value === 'string' && /^moodle:[1-9]\d*$/.test(value);
+/** A name that nobody else listens to. */
+const isChannel = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(value);
 
 /** A message from a page, or undefined when it is not one of the commands. */
 export function readCommand(message: unknown): Command | undefined {
@@ -93,6 +156,15 @@ export function readCommand(message: unknown): Command | undefined {
     return isUnitKey(unit) && isItem(item)
       ? { type: 'readItem', unit, item }
       : undefined;
+  }
+  if (message.type === 'openFile') {
+    if (!('unit' in message) || !('item' in message)) return undefined;
+    const { unit, item } = message;
+    const to = 'to' in message ? message.to : undefined;
+    const link = 'link' in message ? message.link : undefined;
+    if (!isUnitKey(unit) || !isItem(item) || !isChannel(to)) return undefined;
+    if (link !== undefined && typeof link !== 'string') return undefined;
+    return { type: 'openFile', unit, item, to, ...(link && { link }) };
   }
   if (message.type === 'syncUnit')
     return 'unit' in message && isUnitKey(message.unit)

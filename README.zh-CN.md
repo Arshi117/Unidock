@@ -63,7 +63,7 @@
   | --- | --- |
   | `learning.monash.edu` | 读 Moodle |
   | `edstem.org`，以及 `edusercontent.com` 下的 Ed 文件服务器 | 读 Ed 的课、公告和文件 |
-  | `d25zr1xy094zys.cloudfront.net` | 只加载 Moodle 文字里的图片：Moodle 把图片存在那里 |
+  | `d25zr1xy094zys.cloudfront.net` | 只加载 Moodle 文字里的图片，以及你打开的、Moodle 存在那里的 PDF |
   | `echo360.net.au` | 看课程录播 |
   | `monash.au.panopto.com`、`www.youtube-nocookie.com` | 播放视频 |
 

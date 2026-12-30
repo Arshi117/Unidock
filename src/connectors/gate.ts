@@ -1,5 +1,10 @@
-import { isEdToken } from '../core/commands';
-import { ED_ORIGIN, MOODLE_ORIGIN } from '../university/monash';
+import { type FileAsk, isEdToken, type OpenedFile } from '../core/commands';
+import {
+  ED_ORIGIN,
+  MOODLE_FILE_STORE,
+  MOODLE_FILES,
+  MOODLE_ORIGIN,
+} from '../university/monash';
 
 /**
  * The one place that makes requests (D-06; invariants 1 and 5). It knows every
@@ -221,4 +226,184 @@ export function createGate(
     edIsFree = answer.then(() => wait(ED_PAUSE));
     return answer;
   };
+}
+
+/** A larger PDF is not opened here: it would fill the memory of the page. */
+export const LARGEST_FILE = 200 * 1024 * 1024;
+const LIMITS = {
+  largest: LARGEST_FILE,
+  /** A file that sends nothing for this long is given up. */
+  silence: TIMEOUT,
+  /** The browser stops the background program after five minutes at one task. */
+  whole: 4 * 60_000,
+};
+
+function fileAddress(ask: FileAsk): string {
+  if (ask.file === 'resource') {
+    if (!Number.isSafeInteger(ask.cmid) || ask.cmid < 1) throw refused('item');
+    const url = new URL('/mod/resource/view.php', MOODLE_ORIGIN);
+    url.searchParams.set('id', String(ask.cmid));
+    // Without it Moodle may answer with a page that has the file inside.
+    url.searchParams.set('redirect', '1');
+    return url.href;
+  }
+  if (ask.file !== 'folder' || !URL.canParse(ask.link)) throw refused('file');
+  const { origin, pathname } = new URL(ask.link);
+  const address = origin + pathname;
+  if (
+    !address.startsWith(MOODLE_FILES) ||
+    !/^\/pluginfile\.php\/\d+\/mod_folder\/content\/\d+\/./.test(pathname)
+  )
+    throw refused('file');
+  return address;
+}
+
+/** Why an answer from `address` holds no file, or undefined when it may. */
+function noFile(
+  { origin, pathname, href }: URL,
+  status: number,
+): 'signedOut' | 'refused' | 'elsewhere' | 'unreachable' | undefined {
+  if (origin === MOODLE_ORIGIN) {
+    if (pathname.startsWith('/login/')) return 'signedOut';
+    // One of Moodle's pages instead, such as that of the unit.
+    if (!href.startsWith(MOODLE_FILES) && status < 400) return 'refused';
+  } else if (origin !== MOODLE_FILE_STORE) return 'elsewhere';
+  if (status === 429 || status >= 500) return 'unreachable';
+  return status === 200 ? undefined : 'refused';
+}
+
+function decode(text: string): string | undefined {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The name the site gives a file. Of an address in the store it says nothing. */
+function nameOf(header: string | null, address: URL): string | undefined {
+  const [, exact] = /filename\*\s*=\s*utf-8''([^;]+)/i.exec(header ?? '') ?? [];
+  if (exact) return decode(exact.trim());
+  const [, quoted, bare] =
+    /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(header ?? '') ?? [];
+  const said = quoted ?? bare?.trim();
+  if (said) {
+    // Its bytes come as one letter each, but Moodle writes UTF-8.
+    const bytes = Uint8Array.from(said, (letter) => letter.charCodeAt(0));
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      return said;
+    }
+  }
+  if (address.origin !== MOODLE_ORIGIN) return undefined;
+  return decode(address.pathname.split('/').at(-1) ?? '') || undefined;
+}
+
+/** A PDF says so at its very beginning. */
+const PDF = '%PDF-';
+const BEGINNING = 1024;
+
+/**
+ * Fetches one file that the student opened. Moodle may send the request on, so
+ * unlike everywhere else it is followed; the browser lets it reach only the
+ * addresses in the content policy, and what came from any other is refused
+ * here once more (D-22).
+ *
+ * `wasRefused` says whether the browser kept a request for this address back
+ * because of that policy. The browser does not say where it would have led.
+ */
+export function createFileGate(
+  send: typeof fetch,
+  stillHere: () => void,
+  wasRefused: (address: string) => Promise<boolean>,
+  limits: Partial<typeof LIMITS> = {},
+): (ask: FileAsk) => Promise<OpenedFile> {
+  const { largest, silence, whole } = { ...LIMITS, ...limits };
+  return async (ask) => {
+    const url = fileAddress(ask);
+    const stop = new AbortController();
+    let timer = setTimeout(() => stop.abort(), silence);
+    const end = setTimeout(() => stop.abort(), whole);
+    const goesOn = () => {
+      stillHere();
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), silence);
+    };
+    try {
+      stillHere();
+      const response = await send(url, {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+        redirect: 'follow',
+        signal: stop.signal,
+      }).catch(() => undefined);
+      if (!response)
+        return {
+          kind: (await wasRefused(url)) ? 'elsewhere' : 'unreachable',
+        };
+      return await take(response, goesOn, stop.signal, largest);
+    } catch {
+      return { kind: 'unreachable' };
+    } finally {
+      clearTimeout(timer);
+      clearTimeout(end);
+    }
+  };
+}
+
+async function take(
+  { url, status, headers, body }: Response,
+  goesOn: () => void,
+  stop: AbortSignal,
+  largest: number,
+): Promise<OpenedFile> {
+  const reader = body?.getReader();
+  const leave = () => void reader?.cancel().catch(() => {});
+  stop.addEventListener('abort', leave);
+
+  const address = new URL(url);
+  const why = noFile(address, status);
+  if (why) {
+    leave();
+    return { kind: why };
+  }
+  const name = nameOf(headers.get('content-disposition'), address);
+  const length = headers.get('content-length');
+  // Of a packed file it is the size of the package.
+  const size =
+    length && !headers.has('content-encoding') ? Number(length) : undefined;
+  const known = { ...(name && { name }), ...(size && { size }) };
+
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  let held = 0;
+  let isPdf = false;
+  for (;;) {
+    const { done, value } = (await reader?.read()) ?? { done: true };
+    // One that is left ends like one that is whole.
+    if (stop.aborted) throw new Error('No more of the file came');
+    if (value) {
+      goesOn();
+      parts.push(value);
+      held += value.length;
+    }
+    if (!isPdf && (done || held >= BEGINNING)) {
+      const beginning = await new Blob(parts).slice(0, BEGINNING).text();
+      isPdf = beginning.includes(PDF);
+      if (!isPdf) {
+        leave();
+        return { kind: 'other', ...known };
+      }
+    }
+    if (isPdf && (held > largest || (size ?? 0) > largest)) {
+      leave();
+      return { kind: 'tooLarge', ...known };
+    }
+    if (done) break;
+  }
+  // Typed here, not by the site: as anything else the browser would open it as
+  // a page of the extension itself.
+  const blob = new Blob(parts, { type: 'application/pdf' });
+  return { kind: 'pdf', ...(name && { name }), blob };
 }

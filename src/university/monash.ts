@@ -9,7 +9,7 @@ export const MOODLE_START = `${MOODLE_ORIGIN}/my/`;
 export const MOODLE_FILES = `${MOODLE_ORIGIN}/pluginfile.php/`;
 
 /**
- * Where Moodle sends the browser on to for a picture: Monash's own part of a
+ * Where Moodle sends the browser on to for a file: Monash's own part of a
  * storage service, which anybody can rent another part of. So only this one
  * address is allowed, and only after Moodle has named it.
  */

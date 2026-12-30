@@ -9,7 +9,8 @@ Reads the manifest that was built, not the config, so a permission added by a
 tool or a content script counts too (invariant 4 in the architecture; D-06).
 Also checks that the extension's ID is still the one the saved data belongs to
 (D-02), that no web page may talk to Unidock (D-01), that scripts come only
-from the package, and pictures from there and the listed addresses (D-13).
+from the package, pictures from there and the listed addresses, frames from
+what is listed (D-13), and that requests reach only the listed sites (D-22).
 
 Exit code 0 when equal, 1 with the differences otherwise.
 """
@@ -57,6 +58,12 @@ def problems(manifest, allowed):
         found.append("content_security_policy: scripts must come from the package only")
     if sorted(sources(policy, "img-src") or []) != sorted(["'self'", *allowed["pictures"]]):
         found.append("content_security_policy: pictures must come from the addresses in permissions.json only")
+    if sorted(sources(policy, "frame-src") or []) != sorted(allowed["frames"]):
+        found.append("content_security_policy: frames must show what permissions.json lists only")
+    # The browser holds requests that a site sends on elsewhere to this list.
+    hosts = [host.removesuffix("/*") for host in allowed["host_permissions"]]
+    if sorted(sources(policy, "connect-src") or []) != sorted(hosts):
+        found.append("content_security_policy: requests must reach the sites in permissions.json only")
     return found
 
 

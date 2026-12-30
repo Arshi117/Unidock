@@ -83,7 +83,7 @@ an extension is installed this way.
   | --- | --- |
   | `learning.monash.edu` | Moodle |
   | `edstem.org`, and Ed's file host under `edusercontent.com` | Ed lessons, announcements and files |
-  | `d25zr1xy094zys.cloudfront.net` | pictures in Moodle's texts, only loaded: Moodle keeps them there |
+  | `d25zr1xy094zys.cloudfront.net` | pictures in Moodle's texts, and PDFs you open that Moodle keeps there; only loaded |
   | `echo360.net.au` | lecture recordings |
   | `monash.au.panopto.com`, `www.youtube-nocookie.com` | playing videos |
 

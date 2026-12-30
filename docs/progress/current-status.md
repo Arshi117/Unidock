@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2026-12-30 (UD-19, plan 5: .1 and .2 built, P-30, P-31 and D-22 approved)
+Updated: 2026-12-30 (UD-19, plan 5: .1 to .3 built, P-30, P-31 and D-22 approved)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -14,19 +14,18 @@ This records only the present, not history: at the end of a task, rewrite the af
 - Finished plans: [plan 1, deadlines first](../plans/2026-12-25-deadlines-first.md) (UD-14) and [plan 2, announcements and only this semester's units](../plans/2026-12-27-announcements.md) (UD-15). Unidock syncs every 30 minutes and on opening, compares the dates of the calendar and of each unit's lists, shows the staff announcements of Moodle and Ed, and counts on its icon what is due in the next 7 days and unread, or shows "?". Units are sorted into "This semester" and "Completed". `python3 scripts/check.py` also checks the code, the screens in Edge, the build and the permissions.
 - Finished plan: [Development plan 3: work with a mark leaves Overdue](../plans/2026-12-29-marks-and-done.md), approved and built 2026-12-29 (UD-17). After a deadline, a mark above 0 on Moodle's grade page counts as done, and the student can mark done what Moodle does not track, overdue quizzes and assignments included (P-26, P-27, D-20).
 - Finished plan: [Development plan 4: Today, two settings, and signing in again by itself](../plans/2026-12-29-today-settings-sign-in.md), approved 2026-12-29, finished 2026-12-30 (UD-18; Ed connects and renews its sign-in by itself, in a tab behind; Settings with the language, English or 简体中文, and with the time zone; Today as the first page). .1 (Moodle signs in again by itself) is dropped, because Monash asked in [experiment E11](../architecture/prototype/2026-12-30-moodle-sign-in-again.md), and Unidock asks at once instead (P-28, D-21). The screens are filled in step by step until they equal the mock.
-- Active plan: [Development plan 5: the page of a unit, its material and Ed lessons](../plans/2026-12-30-unit-material.md), approved 2026-12-30 (UD-19). Built on its branch, not signed off: a unit opens week by week (.1), Moodle's texts are read inside Unidock (.2). To come: its PDFs (.3), Ed lessons (.4), the material still to do on Today (.5, its seven points need the owner's yes).
+- Active plan: [Development plan 5: the page of a unit, its material and Ed lessons](../plans/2026-12-30-unit-material.md), approved 2026-12-30 (UD-19). Built on its branch, not signed off: a unit opens week by week (.1), Moodle's texts (.2) and PDFs (.3) are read inside Unidock. To come: Ed lessons (.4), the material still to do on Today (.5, its seven points need the owner's yes).
 - Every screen is drawn in its states in the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html), called final by the owner, in [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11), now with Unidock's own icon. The interface in Chinese is not drawn.
 
 ## Waiting on you
 
-- Plan 5: a yes to one look at an Ed lesson list and one untimed lesson, for the names of their fields (.4).
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed a done mark cannot be undone, on Moodle a read mark cannot. The "Mark read" button waits for it.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
 
 ## Next steps
 
-1. Go on with plan 5: .3, then .4 and .5.
+1. Go on with plan 5: .4, then .5.
 2. Rerun probe E6 (exam timetable) once exams are published.
 3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 

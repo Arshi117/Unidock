@@ -798,6 +798,22 @@ progress::-webkit-progress-value {
   justify-content: space-between;
   margin: 0 0 14px;
 }
+.viewer .instead .actions {
+  justify-content: start;
+  margin: 0;
+}
+.viewer .instead:not(:has(> .actions, > .bars)) {
+  padding: 0;
+}
+/* As much of the window as is left below the title. */
+.viewer iframe {
+  display: block;
+  width: 100%;
+  height: max(420px, calc(100dvh - 270px));
+  margin-top: 8px;
+  border: 0;
+  border-radius: 10px;
+}
 .viewer h2 {
   margin: 0 -6px 6px;
   padding: 2px 6px;

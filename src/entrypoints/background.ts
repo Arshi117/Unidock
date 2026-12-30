@@ -1,11 +1,13 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { createEd } from '../connectors/ed';
-import { createGate } from '../connectors/gate';
+import { createFileGate, createGate } from '../connectors/gate';
 import { createMoodle } from '../connectors/moodle';
 import {
   type Command,
   type EdSignIn,
+  fileAsked,
+  type OpenedFile,
   readCommand,
   readEdSignIn,
 } from '../core/commands';
@@ -22,8 +24,13 @@ import { badgeTitle, texts } from '../pages/texts';
 import { readAnnouncements } from '../store/announcements';
 import { openDatabase } from '../store/database';
 import { moveAnyUnit, readEdSyncState } from '../store/ed';
-import { findSites } from '../store/material';
-import { dropRun, readOverview, readSyncState } from '../store/moodle';
+import { findSites, readShelf } from '../store/material';
+import {
+  checkAccount,
+  dropRun,
+  readOverview,
+  readSyncState,
+} from '../store/moodle';
 import { changeSetting, readSavedSettings } from '../store/settings';
 import { markDone } from '../store/ticks';
 import type { OpenBehind } from '../sync/renew';
@@ -50,6 +57,20 @@ const BEHIND = 'tabBehind';
 
 const now = () => pointInTime(Date.now());
 
+/**
+ * Whether the content policy kept back the request for this address, which a
+ * site may have sent on. The browser says so in an event of its own, around
+ * the time at which the request fails.
+ */
+const keptBack = new Set<string>();
+const wasRefused = async (address: string) => {
+  for (let tries = 0; tries < 10; tries += 1) {
+    if (keptBack.delete(address)) return true;
+    await new Promise((over) => setTimeout(over, 50));
+  }
+  return false;
+};
+
 /** Waits for all, also when one fails, and then fails as well. */
 async function all(...tasks: Promise<unknown>[]) {
   for (const ended of await Promise.allSettled(tasks))
@@ -59,10 +80,10 @@ async function all(...tasks: Promise<unknown>[]) {
 // The browser starts this program for an event and stops it when idle (D-08),
 // so listeners are set at once, before anything that waits.
 export default defineBackground(() => {
-  const gate = createGate(
-    (...request) => fetch(...request),
-    () => void browser.runtime.getPlatformInfo(),
-  );
+  const send: typeof fetch = (...request) => fetch(...request);
+  const stillHere = () => void browser.runtime.getPlatformInfo();
+  const gate = createGate(send, stillHere);
+  const fileGate = createFileGate(send, stillHere, wasRefused);
   const moodle = createMoodle(gate);
   const ed = createEd(gate);
   // A failure lands in the browser's error list for Unidock; the page tells
@@ -287,6 +308,32 @@ export default defineBackground(() => {
     if (outcome !== 'done') throw new Error(`Not read: ${outcome}`);
   };
 
+  /** One file that the student opened. Nothing of it is saved (D-22). */
+  const openFile = async ({
+    unit,
+    item,
+    link,
+  }: Extract<Command, { type: 'openFile' }>): Promise<OpenedFile> => {
+    const saved = await database;
+    const { unitId } = await findSites(saved, unit);
+    const shelf =
+      unitId === undefined ? undefined : await readShelf(saved, unitId);
+    const asked = shelf && fileAsked(shelf, item, link);
+    if (!asked) throw new Error('This is no file that can be opened');
+    if (!navigator.onLine) return { kind: 'unreachable' };
+    const session = await moodle.whoIsSignedIn();
+    if (!session.ok)
+      return {
+        kind: session.reason === 'signedOut' ? 'signedOut' : 'unreachable',
+      };
+    if (!(await checkAccount(saved, session.value.accountId))) {
+      // Its page hides all that is saved.
+      await showBadge();
+      return { kind: 'refused' };
+    }
+    return fileGate(asked);
+  };
+
   /** Ed has a new sign-in, or none any more: look at once who that is. */
   const takeEdSignIn = async ({ token }: EdSignIn) => {
     await closed;
@@ -299,6 +346,9 @@ export default defineBackground(() => {
     await syncEdNow();
   };
 
+  self.addEventListener('securitypolicyviolation', ({ blockedURI }) => {
+    keptBack.add(blockedURI);
+  });
   browser.alarms.onAlarm.addListener(async ({ name }) => {
     if (name === GO_ON) {
       const state = await readSyncState(await database);
@@ -322,7 +372,12 @@ export default defineBackground(() => {
     else if (command.type === 'syncUnit') await syncUnitNow(command.unit);
     else if (command.type === 'readItem')
       await readItemNow(command.unit, command.item);
-    else if (command.type === 'opened') await syncBothIfDue(true);
+    else if (command.type === 'openFile') {
+      const opened = await openFile(command);
+      const channel = new BroadcastChannel(command.to);
+      channel.postMessage(opened);
+      channel.close();
+    } else if (command.type === 'opened') await syncBothIfDue(true);
     else if (command.type === 'lookedAt') await syncBothIfDue();
     else if (command.type === 'markDone') {
       await markDone(await database, command.item, command.done, now());

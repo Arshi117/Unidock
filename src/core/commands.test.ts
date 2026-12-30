@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest';
-import { readCommand, readEdSignIn } from './commands';
+import { describe, expect, test } from 'vitest';
+import { fileAsked, readCommand, readEdSignIn } from './commands';
+import type { SavedPiece, Shelf } from './material';
 
 test('only the listed commands are understood', () => {
   expect(readCommand({ type: 'syncNow', more: 1 })).toEqual({
@@ -93,6 +94,105 @@ test('an item is opened only by its number on Moodle, in a unit', () => {
   for (const item of [undefined, 11, 'moodle:0', 'ed:11', 'moodle:11&x=1'])
     expect(readCommand({ ...open, item })).toBeUndefined();
   expect(readCommand({ ...open, unit: 'boats' })).toBeUndefined();
+});
+
+test('a file is opened by its item, or by its address in a folder, and answered to one place', () => {
+  const to = '0b7a4c1e-6d55-4d0a-9f00-3f6f3b0c2a11';
+  const open = {
+    type: 'openFile',
+    unit: 'moodle:101',
+    item: 'moodle:12',
+    to,
+  };
+  expect(readCommand({ ...open, more: 1 })).toEqual(open);
+  const inFolder = { ...open, link: 'https://learning.monash.edu/a.pdf' };
+  expect(readCommand(inFolder)).toEqual(inFolder);
+  for (const wrong of [
+    { unit: 'boats' },
+    { item: 'moodle:0' },
+    { link: 5 },
+    { to: undefined },
+    { to: 'sync' },
+  ])
+    expect(readCommand({ ...open, ...wrong })).toBeUndefined();
+});
+
+describe('what the background may fetch for it', () => {
+  const link = 'https://learning.monash.edu/pluginfile.php/7/a.pdf';
+  const inWeek = 'https://learning.monash.edu/pluginfile.php/8/b.pdf';
+  const piece = (id: number, module: string, more = {}): SavedPiece => ({
+    id: `moodle:${id}`,
+    name: 'Made up',
+    module,
+    open: true,
+    tracked: false,
+    done: false,
+    ...more,
+  });
+  const shelf: Shelf = {
+    unitId: 101,
+    sections: [
+      {
+        id: 1,
+        number: 1,
+        title: 'Week 1',
+        pieces: [
+          piece(12, 'resource'),
+          piece(13, 'folder'),
+          piece(14, 'folder'),
+          piece(15, 'resource', { open: false }),
+          piece(16, 'resource', { gone: true }),
+          piece(17, 'page'),
+        ],
+      },
+    ],
+    weeks: new Map([
+      [
+        1,
+        {
+          id: '101/1',
+          unit: 'moodle:101',
+          number: 1,
+          texts: {},
+          parts: {
+            'moodle:14': { way: 'none', files: [{ name: 'b', link: inWeek }] },
+          },
+        },
+      ],
+    ]),
+    texts: new Map([
+      [
+        'moodle:13',
+        { id: 'moodle:13', unit: 'moodle:101', files: [{ name: 'a', link }] },
+      ],
+    ]),
+  };
+  test('is a file that stands in the unit and is open', () => {
+    expect(fileAsked(shelf, 'moodle:12')).toEqual({
+      file: 'resource',
+      cmid: 12,
+    });
+    expect(fileAsked(shelf, 'moodle:13', link)).toEqual({
+      file: 'folder',
+      link,
+    });
+    expect(fileAsked(shelf, 'moodle:14', inWeek)).toEqual({
+      file: 'folder',
+      link: inWeek,
+    });
+  });
+  test('is nothing else', () => {
+    for (const [item, at] of [
+      ['moodle:15'],
+      ['moodle:16'],
+      ['moodle:17'],
+      ['moodle:99'],
+      ['moodle:13'],
+      ['moodle:13', inWeek],
+      ['moodle:12', link],
+    ] as const)
+      expect(fileAsked(shelf, item, at)).toBeUndefined();
+  });
 });
 
 test('one unit is read alone only by its key', () => {

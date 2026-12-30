@@ -43,19 +43,25 @@ export default defineConfig({
     minimum_chrome_version: '144',
     // Must equal permissions.json; scripts/check_permissions.py compares them.
     permissions: ['unlimitedStorage', 'alarms', 'storage'],
-    host_permissions: [`${MOODLE_ORIGIN}/*`, `${ED_ORIGIN}/*`],
+    host_permissions: [
+      `${MOODLE_ORIGIN}/*`,
+      `${ED_ORIGIN}/*`,
+      `${MOODLE_FILE_STORE}/*`,
+    ],
     icons: Object.fromEntries(
       ICON_SIZES.map((size) => [size, `icon/${size}.png`]),
     ),
     action: { default_title: 'Unidock' },
     content_security_policy: {
       // Nothing from outside the package but pictures, from where Moodle and
-      // Ed keep files. The players are added by the task that shows them
-      // (D-13).
+      // Ed keep files. A frame shows only what the page itself holds: a PDF
+      // that the gate fetched (D-22). The players are added by the task that
+      // shows them (D-13).
       extension_pages:
-        // This holds for the background program too, whose gate reads both.
+        // This holds for the background program too, whose gate reads them. It
+        // also stops a request that a site sends on to any other address.
         // That no page makes requests is held by scripts/check_layers.py.
-        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN}; base-uri 'none'; form-action 'none'`,
+        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN} ${MOODLE_FILE_STORE}; frame-src blob:; base-uri 'none'; form-action 'none'`,
     },
   },
 });

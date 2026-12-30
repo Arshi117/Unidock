@@ -11,7 +11,8 @@ uses one it may not, when a folder is not in the table below, when `core` or
 makes requests (invariant 5); the background program hands `fetch` to the gate.
 The sign-in to Ed has two places (D-06): only the script on Ed's site reads what
 a web page stored, and only the background program uses the extension's storage.
-Text written by someone else is shown by one component, which cleans it (D-13).
+Text written by someone else is shown by one component, which cleans it, and
+one makes frames and addresses for what they show (D-13, D-22).
 
 What it cannot see: an import whose path is put together while running. Such
 an import is refused.
@@ -55,6 +56,11 @@ OUTSIDE_TEXT = re.compile(
 )
 MAY_SHOW_OUTSIDE_TEXT = "pages/Cleaned.tsx"
 
+# What such an address holds runs as a page of the extension, unless it is a PDF.
+FRAME = re.compile(r"\bcreateObjectURL\b|\bcreateElement\(\s*['\"](?:iframe|frame|embed|object)")
+FRAME_TAG = re.compile(r"<(?:iframe|frame|embed|object)[\s/>]")
+MAY_SHOW_FRAMES = "pages/Viewer.tsx"
+
 COMMENT = re.compile(r"/\*.*?\*/|(?<![:'\"])//[^\n]*", re.DOTALL)
 IMPORT = re.compile(
     r"\bfrom\s*['\"]([^'\"]+)['\"]"
@@ -91,6 +97,9 @@ def problems(name, text):
         found.append(f"src/{name}: only the gate makes requests, uses {REQUEST.search(text).group(1)}")
     if not test and name != MAY_SHOW_OUTSIDE_TEXT and OUTSIDE_TEXT.search(text):
         found.append(f"src/{name}: only {MAY_SHOW_OUTSIDE_TEXT} shows text from outside, uses {OUTSIDE_TEXT.search(text).group(0)}")
+    frame = FRAME.search(text) or (name.endswith(".tsx") and FRAME_TAG.search(text))
+    if not test and name != MAY_SHOW_FRAMES and frame:
+        found.append(f"src/{name}: only {MAY_SHOW_FRAMES} shows frames, uses {frame.group(0).strip()}")
     for owner, use in STORAGE.items():
         if not test and name != owner and use.search(text):
             found.append(f"src/{name}: only {owner} may use {use.search(text).group(0)}")

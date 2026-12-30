@@ -9,12 +9,14 @@ import { build, type PreviewServer, preview } from 'vite';
 import { afterAll, test as anyTest, beforeAll, describe, expect } from 'vitest';
 import { ED_FILES } from '../../src/core/announcements';
 import {
+  type FILES,
   NEWS_SCREENS,
   NOW,
   ONE_SCREENS,
   SCREENS,
   type ScreenName,
   SETTINGS_SCREENS,
+  SLIDES_AT,
   TEXTS_AT,
   TODAY_SCREENS,
   UNIT_SCREENS,
@@ -49,7 +51,7 @@ beforeAll(async () => {
       port: 0,
       headers: {
         'content-security-policy':
-          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://d25zr1xy094zys.cloudfront.net https://static.au.edusercontent.com; font-src 'self'",
+          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://d25zr1xy094zys.cloudfront.net https://static.au.edusercontent.com; font-src 'self'; frame-src blob:",
       },
     },
   });
@@ -193,6 +195,9 @@ const test = anyTest.extend<{ open: typeof openPage }>({
   },
 });
 
+/** What the next file that is opened turns out to be. */
+const becomes = (page: Page, kind: keyof typeof FILES) =>
+  page.evaluate((kind) => void Object.assign(window, { becomes: kind }), kind);
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name });
 const card = (page: Page) => page.locator('[popover]:popover-open');
@@ -365,6 +370,7 @@ describe.concurrent('every state', () => {
     ['unit', { at: 'unit/moodle:1/deadlines' }],
     ['unitOnlyOnEd', { at: 'unit/ed:903/deadlines' }],
     ...Object.values(TEXTS_AT).map((at): [ScreenName, Way] => ['unit', { at }]),
+    ['unit', { at: SLIDES_AT }],
   ];
   for (const [name, way] of states)
     for (const look of LOOKS) {
@@ -427,6 +433,21 @@ describe.concurrent('every state', () => {
         at: TEXTS_AT.read,
       });
       expect(await wide(page)).toBe(false);
+    });
+
+  for (const width of [900, 320])
+    test(`a file fits into a window of ${width} px`, async ({ open }) => {
+      const page = await open('unit', { width, height: 720, at: SLIDES_AT });
+      await becomes(page, 'other');
+      await button(page, 'Open it').click();
+      await page.getByText('Estuaries.pptx, 2.5 MB').waitFor();
+      expect(await wide(page)).toBe(false);
+      await page.reload();
+      await button(page, 'Open it').click();
+      const shown = await page.locator('.viewer iframe').boundingBox();
+      expect(await wide(page)).toBe(false);
+      expect(shown?.width).toBeGreaterThan(width === 320 ? 230 : 500);
+      expect(shown?.height).toBeGreaterThanOrEqual(420);
     });
 
   test('"Undo" fits into a narrow window', async ({ open }) => {
@@ -1546,8 +1567,9 @@ describe.concurrent('the page of a unit', () => {
       ['Lab questions', 'Quiz'],
     ]);
     const link = items(page).locator('> a');
-    expect(await link.nth(1).getAttribute('href')).toMatch(
-      /^https:\/\/learning\.monash\.edu\/mod\/resource\/view\.php\?id=\d+$/,
+    expect(await link.nth(1).getAttribute('href')).toBe(`#${SLIDES_AT}`);
+    expect(await link.nth(2).getAttribute('href')).toMatch(
+      /^https:\/\/learning\.monash\.edu\/mod\/url\/view\.php\?id=\d+$/,
     );
     expect(await link.nth(0).getAttribute('href')).toBe(`#${TEXTS_AT.read}`);
     await weeks(page).filter({ hasText: 'Week 11' }).click();
@@ -1686,6 +1708,153 @@ describe.concurrent('the page of a unit', () => {
       .click();
     await viewer.getByText('Needs a connection').waitFor();
     expect(await button(page, 'Read it now').isDisabled()).toBe(true);
+  });
+
+  test('the slides of a week open inside Unidock by keyboard, and Tab leads in and out of them', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    await items(page)
+      .getByRole('link', { name: /^Slides 10/ })
+      .press('Enter');
+    const frame = page.locator('.viewer iframe');
+    await frame.waitFor();
+    expect(await focused(page)).toBe('Slides 10');
+    expect(await frame.getAttribute('title')).toBe('Slides 10');
+    expect(await frame.getAttribute('src')).toMatch(/^blob:/);
+    expect(await page.locator('.viewer').innerText()).toContain(
+      'Estuaries.pdf',
+    );
+    expect(await sent(page)).toEqual(['opened', 'openFile']);
+    const inside = () =>
+      page.evaluate(() => document.activeElement?.tagName === 'IFRAME');
+    const way: boolean[] = [];
+    for (let n = 0; n < 60 && way.at(-1) !== false; n += 1) {
+      await page.keyboard.press('Tab');
+      const now = await inside();
+      if (now || way.length > 0) way.push(now);
+    }
+    expect([way[0], way.at(-1)]).toEqual([true, false]);
+    await page
+      .getByRole('link', { name: 'Back to Week 10: Estuaries' })
+      .press('Enter');
+    expect(await focused(page)).toContain('Slides 10');
+  });
+
+  test('a file is fetched only by a press, and forgotten once it is left', async ({
+    open,
+  }) => {
+    const page = await open('unit', { at: SLIDES_AT });
+    const viewer = page.locator('.viewer');
+    expect(await viewer.innerText()).toContain(
+      'Files are not kept here. This one is fetched when you open it.',
+    );
+    expect(await sent(page)).toEqual(['opened']);
+    await button(page, 'Open it').press('Enter');
+    await viewer.locator('iframe').waitFor();
+    await viewer.getByRole('link', { name: /^Back to/ }).click();
+    await items(page).first().waitFor();
+    await page.goBack();
+    await viewer.getByText('Files are not kept here.').waitFor();
+    expect(await viewer.locator('iframe').count()).toBe(0);
+    expect(await sent(page)).toEqual(['opened', 'openFile']);
+    // A press that opens another tab fetches nothing in this one.
+    await page.goForward();
+    await items(page)
+      .getByRole('link', { name: /^Slides 10/ })
+      .click({ modifiers: ['Control'] });
+    expect(await sent(page)).toEqual(['opened', 'openFile']);
+  });
+
+  test('a file that is no PDF, or is not there, says so and what can be done', async ({
+    open,
+  }) => {
+    const page = await open('unit', { at: SLIDES_AT });
+    const viewer = page.locator('.viewer');
+    const ways = () =>
+      viewer
+        .locator('.instead')
+        .locator('a, button')
+        .evaluateAll((all) => all.map((one) => one.firstChild?.textContent));
+    const said: Record<string, [RegExp, string[]]> = {
+      signedOut: [
+        /Moodle has signed you out\./,
+        ['Open Moodle sign-in', 'Try again'],
+      ],
+      refused: [/Moodle did not give this file\./, ['Try again']],
+      elsewhere: [/on a site that Unidock may not read/, ['Try again']],
+      unreachable: [/could not be fetched just now/, ['Try again']],
+      tooLarge: [/This PDF is too large/, ['Download']],
+      other: [/Unidock shows PDF files only/, ['Download']],
+    };
+    for (const [kind, [words, buttons]] of Object.entries(said)) {
+      if (kind === 'other') await page.reload();
+      await becomes(page, kind as keyof typeof FILES);
+      await button(page, /^(Open it|Try again)$/).click();
+      await viewer.getByText(words).waitFor();
+      expect(await ways()).toEqual(buttons);
+      expect(await viewer.locator('iframe').count()).toBe(0);
+      expect(await findings(page)).toEqual([]);
+      expect(await viewer.locator('.posted').allTextContents()).toEqual(
+        kind === 'tooLarge'
+          ? ['Estuaries.pdf, 310.0 MB']
+          : kind === 'other'
+            ? ['Estuaries.pptx, 2.5 MB']
+            : [],
+      );
+      if (kind === 'tooLarge')
+        expect(
+          await viewer
+            .getByRole('link', { name: /^Download/ })
+            .getAttribute('href'),
+        ).toMatch(/\/mod\/resource\/view\.php\?id=\d+&redirect=1$/);
+    }
+    const slow = await open('unitReading', { at: SLIDES_AT });
+    await button(slow, 'Open it').click();
+    await slow.locator('.viewer [aria-busy=true]').waitFor();
+    await slow.getByText('Fetching the file…').waitFor();
+    const failed = await open('unitFault', { at: SLIDES_AT });
+    await button(failed, 'Open it').click();
+    await failed.getByText('could not be fetched just now').waitFor();
+  });
+
+  test('with the network off a file says that it needs a connection', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    await page.context().setOffline(true);
+    await page.getByText('Needs a connection').first().waitFor();
+    await items(page)
+      .getByRole('link', { name: /^Slides 10/ })
+      .click();
+    await page.locator('.viewer').getByText('Needs a connection').waitFor();
+    expect(await button(page, 'Open it').isDisabled()).toBe(true);
+    expect(await sent(page)).toEqual(['opened']);
+  });
+
+  test('a PDF in a folder opens inside Unidock, and the way back leads to its folder', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    const folder = page.getByRole('button', { name: /^Field photos/ });
+    await folder.click();
+    const files = page.locator('.files li a');
+    expect(await files.locator('small').allTextContents()).toEqual([
+      'Download',
+      'Download',
+      'PDF',
+    ]);
+    await files.nth(2).press('Enter');
+    const viewer = page.locator('.viewer');
+    await viewer.locator('iframe').waitFor();
+    expect(await focused(page)).toBe('map.pdf');
+    await viewer.getByRole('link', { name: /^Back to/ }).press('Enter');
+    expect(await focused(page)).toContain('Field photos');
+    expect(await files.count()).toBe(3);
+    // Its address alone leads to its week.
+    await page.goBack();
+    await page.locator('.week-items').waitFor();
+    expect(await viewer.count()).toBe(0);
   });
 
   test('a folder opens in place and lists its files, each on Moodle', async ({

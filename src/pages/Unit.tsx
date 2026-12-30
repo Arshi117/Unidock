@@ -11,6 +11,7 @@ import { inBoxes } from '../core/boxes';
 import type { Command } from '../core/commands';
 import type { DeadlineLists } from '../core/deadlines';
 import {
+  type FolderFile,
   hasAnything,
   isBetween,
   isText,
@@ -41,7 +42,16 @@ import { Ink } from './ink';
 import { useLook } from './look';
 import { MoodleLink, Panel, unitAddress } from './parts';
 import { fill, type Texts } from './texts';
-import { type Content, Files, isWaiting, Viewer } from './Viewer';
+import {
+  type Content,
+  Files,
+  FileViewer,
+  fetchFile,
+  isHere,
+  isWaiting,
+  type ShownFile,
+  Viewer,
+} from './Viewer';
 
 /** The parts of a unit, by the end of their address (S-06). */
 const PARTS = ['materials', 'announcements', 'deadlines'] as const;
@@ -54,7 +64,7 @@ type Props = {
   /** The student moved it to "Completed" (P-18). */
   isOver: boolean;
   part: Part;
-  /** The text page that is open in the materials. */
+  /** The text page or the file that is open in the materials. */
   item: Piece['id'] | undefined;
   watch: typeof watchUnit;
   /** The store cannot be read. */
@@ -152,12 +162,38 @@ export function Unit({
       note('failed');
     }
   };
+  const [file, setFile] = useState<ShownFile>();
+  /** The last one asked for: an older one that comes later is not shown. */
+  const lastFile = useRef<ShownFile>(undefined);
+  /** The student's own press on a file (P-05). */
+  const openFile: Reading['openFile'] = async (item, inFolder) => {
+    const asked: ShownFile = {
+      item,
+      state: 'reading',
+      ...(inFolder && { inFolder }),
+    };
+    lastFile.current = asked;
+    if (!online)
+      return setFile(inFolder && { ...asked, state: { kind: 'unreachable' } });
+    setFile(asked);
+    const state = await fetchFile(send, {
+      unit: unit.id,
+      item,
+      ...(inFolder && { link: inFolder.link }),
+    });
+    if (lastFile.current === asked) setFile({ ...asked, state });
+  };
   /** Which one was open last: the way back leads to its row. */
   const seen = useRef<Piece['id'] | undefined>(undefined);
   useEffect(() => {
-    if (item) seen.current = item;
-    else if (seen.current)
-      document.getElementById(rowId(seen.current))?.focus();
+    if (item) {
+      seen.current = item;
+      return;
+    }
+    // A file is not kept, not even while the page stays open.
+    lastFile.current = undefined;
+    setFile(undefined);
+    if (seen.current) document.getElementById(rowId(seen.current))?.focus();
   }, [item]);
 
   const onMoodle = unit.on.includes('moodle');
@@ -232,6 +268,8 @@ export function Unit({
             seen={seen.current}
             reads={reads}
             read={read}
+            file={file}
+            openFile={openFile}
             chosen={chosen}
             choose={setChosen}
             syncNow={isOver ? syncOne : syncAll}
@@ -317,6 +355,8 @@ const NOTHING: DeadlineLists = {
 type Reading = Readonly<{
   reads: ReadonlyMap<string, 'reading' | 'failed' | undefined>;
   read: (piece: SavedPiece) => void;
+  file: ShownFile | undefined;
+  openFile: (item: Piece['id'], inFolder?: FolderFile) => void;
   /** The ID of the week that the student chose. */
   chosen: number | undefined;
   choose: (week: number) => void;
@@ -354,15 +394,23 @@ function Materials({
     piecesOf(week.sections).some((piece) => piece.id === id);
   const week = weeks.find(isIn(item));
   const piece = week && piecesOf(week.sections).find(({ id }) => id === item);
+  const back = (
+    <a className="button" href={unitAddress(unit.id, 'materials')}>
+      {fill(t.backTo, { week: week?.title || t.materials })}
+    </a>
+  );
   if (week && piece?.module === 'page')
     return (
-      <Viewer
-        content={contentOf(piece, week, shelf, reading)}
-        back={
-          <a className="button" href={unitAddress(unit.id, 'materials')}>
-            {fill(t.backTo, { week: week.title || t.materials })}
-          </a>
-        }
+      <Viewer content={contentOf(piece, week, shelf, reading)} back={back} />
+    );
+  const file = reading.file?.item === item ? reading.file : undefined;
+  if (piece?.module === 'resource' || (piece?.module === 'folder' && file))
+    return (
+      <FileViewer
+        piece={piece}
+        file={file}
+        open={() => reading.openFile(piece.id, file?.inFolder)}
+        back={back}
       />
     );
   const nearest = (next || newest) && (
@@ -575,7 +623,14 @@ function Weeks({
               );
             return (
               <li key={piece.id}>
-                <Item unit={unit} content={content} weekLink={path} />
+                <Item
+                  unit={unit}
+                  content={content}
+                  weekLink={path}
+                  // Back from a file in it, it lies open again.
+                  wasOpen={piece.id === reading.seen}
+                  openFile={reading.openFile}
+                />
                 {html && <div className="described">{written(html)}</div>}
               </li>
             );
@@ -662,13 +717,17 @@ function Item({
   unit,
   content,
   weekLink,
+  wasOpen,
+  openFile,
 }: {
   unit: SortedUnit;
   content: Content;
   weekLink: string;
+  wasOpen: boolean;
+  openFile: Reading['openFile'];
 }) {
   const { t } = useLook();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(wasOpen);
   const { piece, part, saved, read } = content;
   const { id, name, module, open, tracked, done, gone } = piece;
   const [drawing, kind] = KINDS[module] ?? ['page', 'activity'];
@@ -702,13 +761,17 @@ function Item({
   const isKept = isText(piece) && saved?.readAt !== undefined;
   if (!canOpen && !isKept)
     return <div className={`${className} still`}>{words}</div>;
-  if (module === 'page')
+  const address = unitAddress(unit.id, `text/${id.slice('moodle:'.length)}`);
+  if (module === 'page' || module === 'resource')
     return (
       <a
         id={rowId(id)}
         className={className}
-        href={unitAddress(unit.id, `text/${id.slice('moodle:'.length)}`)}
-        onClick={() => canOpen && read()}
+        href={address}
+        onClick={(event) => {
+          if (module === 'page') canOpen && read();
+          else if (isHere(event)) openFile(id);
+        }}
       >
         {words}
       </a>
@@ -717,6 +780,7 @@ function Item({
     return (
       <>
         <button
+          id={rowId(id)}
           type="button"
           className={className}
           aria-expanded={isOpen}
@@ -728,7 +792,13 @@ function Item({
         >
           {words}
         </button>
-        {isOpen && <Files content={content} />}
+        {isOpen && (
+          <Files
+            content={content}
+            address={address}
+            openFile={(file) => openFile(id, file)}
+          />
+        )}
       </>
     );
   // A text between the items has no page of its own.

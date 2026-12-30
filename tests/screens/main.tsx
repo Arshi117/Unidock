@@ -11,6 +11,7 @@ import '../../src/pages/app.css';
 import { isNight, setNight } from '../../src/pages/theme';
 import {
   afterReading,
+  FILES,
   NEWS_SCREENS,
   NOW,
   ONE_SCREENS,
@@ -102,6 +103,16 @@ const show = () =>
           if (screen === 'unitReading') return new Promise(() => {});
           opened.add(command.item);
           return showOne();
+        }
+        if (command.type === 'openFile') {
+          if (screen === 'unitReading') return new Promise(() => {});
+          const { becomes = 'pdf' } = window as {
+            becomes?: keyof typeof FILES;
+          };
+          // As the background program does it.
+          const channel = new BroadcastChannel(command.to);
+          channel.postMessage(FILES[becomes]);
+          return channel.close();
         }
         if (command.type === 'moveUnit')
           moves.push({ id: command.unit, to: command.to, at: NOW });
