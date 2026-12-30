@@ -1,6 +1,6 @@
 # Development plan 5: the page of a unit, its material and Ed lessons
 
-- State: approved by the owner 2026-12-30 ("批准计划", UD-19). Nothing built yet. The approval did not answer the three missing decisions below: they are still open.
+- State: approved by the owner 2026-12-30 ("批准计划", UD-19). The three decisions it had left open were approved the same day (P-30, P-31, D-22).
 - Goal: the owner opens a unit, sees its material week by week, and reads it inside Unidock, Ed lessons included.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-05, P-08, P-12, P-14, P-15, P-17, P-18, P-21, P-25; H-02 to H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-06, S-07, G-02 to G-09), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-08, D-10, D-13, D-17, D-19), the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html).
 - Follows [plan 4](2026-12-29-today-settings-sign-in.md) and takes over from its "Not in this plan": the unit page, Ed lessons, "New materials". It overturns nothing.
@@ -8,39 +8,32 @@
 
 ## For the owner to decide
 
-**Missing decisions**
+**Decisions that were missing**, all approved by the owner on 2026-12-30:
 
-| | What is missing | Recommended | Who decides, and where it goes | What waits for it |
-|---|---|---|---|---|
-| 1 | **When is material "new"?** S-03 says only "added since last visit". Taken literally, a second look on the same day would empty the panel, and the first read would call everything new | New for **7 days** after Unidock first finds it, also when it was opened. Nothing is new when a unit is read for the first time. A renamed or replaced file does not count. Completed units are left out | the owner; product-design, as P-30 | "New materials" on Today. It is no task here yet; once P-30 is approved it becomes .5 and is shown to the owner first |
-| 2 | **Where do Ed lessons stand?** S-06 says "by module"; the mock draws them inside Moodle's weeks | Inside the week when both names carry **the same week number** ("Week 3"). Every other module stands in the list under its own name | the owner; product-design, as P-31 | nothing. Without an answer .4 follows S-06: each module under its own name |
-| 3 | **May PDFs come from Moodle's file store?** D-13 shows PDFs inside Unidock, but D-19 allows the store for pictures only | First the look below. If PDFs do come from the store: yes, only this one address, only when the student opens the file | the owner; system-architecture, as D-22 | .3 only |
-
-**The look for 3** needs no agent and no code. The owner opens any PDF on Moodle in Chrome and reads the start of the address bar. Only the site's name is reported, never the whole address, which may hold a key.
-
-| The address starts with | Then |
-|---|---|
-| `learning.monash.edu` | D-22 is not needed, .3 is built |
-| `d25zr1xy094zys.cloudfront.net` | .3 waits for D-22; .4 goes ahead |
-| anything else | .3 is left out; files open on Moodle; reported to the owner |
+| | Question | Answer | Used in |
+|---|---|---|---|
+| 1 | Which material does Today list? | all that is not marked done, not only what is new ([P-30](../product/2026-12-25-product-v4.md)) | .5 |
+| 2 | Where do Ed lessons stand? | in Moodle's week when both names carry the same week number, otherwise under their own module ([P-31](../product/2026-12-25-product-v4.md)) | .4 |
+| 3 | May PDFs come from Moodle's file store? | yes, from this one address, only when the student opens the file ([D-22](../architecture/2026-12-25-architecture-v1.md)). The look at a PDF's address is no longer needed | .3 |
 
 **The approval also decides**
 
 4. **The unit page starts with three of its five parts**: Materials, Announcements, Deadlines. Grades and Videos appear with their own plans and are not shown empty.
-5. **There is no "Done" button on material yet.** Sending a mark was never tried (D-10). Unidock shows what Moodle and Ed count as done, and progress counts only what they track.
+5. **Tracked material has no "Done" button yet.** Sending a mark was never tried (D-10). Unidock shows what Moodle and Ed count as done, and progress counts only what they track. Material that Moodle does not track gets "Mark done" in .5, kept on the device only (P-30).
 6. **Quiz and code slides of Ed are shown in part**: a code task with its instructions, a quiz with its name, both with "Opens on Ed". Questions, starter code and own results come in the next plan, or .4 would be too large for one commit.
 7. **A video is one line** with its name and the way to it, until the video plan.
 8. **Weeks stand as in the mock**: latest first, Moodle's opening section last, sections without anything left out. The page opens on the week Moodle marks as current, otherwise on the latest one with something open to the student.
 9. **A web link opens in a new tab through Moodle**, as a click there does, so Moodle may count it as viewed.
 
-## The four tasks
+## The tasks
 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
 | .1 | The page of a unit, week by week | P0 | a unit in the menu opens; every item stands in its week, with what is done | nothing | built 2026-12-30 |
 | .2 | Moodle's texts are read in Unidock | P0 | text stands in the weeks; a page opens inside Unidock; a folder opens in place | .1 | built 2026-12-30 |
-| .3 | Moodle's PDFs open in Unidock | P1 | a press on the slides shows them, without a Moodle tab | .2; the look, and D-22 if it needs one | not started |
+| .3 | Moodle's PDFs open in Unidock | P1 | a press on the slides shows them, without a Moodle tab | .2 | not started |
 | .4 | Ed lessons are read in Unidock | P0 | a lesson opens with its slides on the left and the page on the right | .2 | not started |
+| .5 | Today lists the material still to do | P1 | "Materials to do" on Today, the current week first | .4; the owner's yes to its seven points | draft with the owner |
 
 **Why this order**: .2 is the riskiest. It reads a kind of page Unidock has no reader for, and only that page says which items Moodle ticks just by being viewed. Without that, the background may read no page text at all (P-15 rule 4). It needs .1 to show anything, and .1 rests on a data call that works already. .3 uses the viewer of .2, and so does .4.
 
@@ -98,10 +91,11 @@
 ## .3 · Moodle's PDFs open in Unidock
 
 1. **Status**: not started.
-2. **Waits for**: .2, and the look above; D-22 accepted by the owner if PDFs come from the file store.
-3. **Files**: `src/connectors/gate.ts` with its test, `src/university/monash.ts`, `src/core/commands.ts` with its test, `src/entrypoints/background.ts`, `src/pages/` (`Viewer`, `Unit`, texts, styles), `wxt.config.ts`, `permissions.json`, `scripts/check_permissions.py`, `scripts/check_layers.py`, `tests/screens/`; both READMEs if an address is added.
-4. **Change** (S-07 "Moodle file", P-05, A-07, D-06, D-13):
+2. **Waits for**: .2.
+3. **Files**: `src/connectors/gate.ts` with its test, `src/university/monash.ts`, `src/core/commands.ts` with its test, `src/entrypoints/background.ts`, `src/pages/` (`Viewer`, `Unit`, texts, styles), `wxt.config.ts`, `permissions.json`, `scripts/check_permissions.py`, `scripts/check_layers.py`, `tests/screens/`; both READMEs, for the added address.
+4. **Change** (S-07 "Moodle file", P-05, A-07, D-06, D-13, D-22):
    - A PDF is fetched when the student opens it, shown in the browser's own viewer inside the page, and not saved. The same for a PDF in a folder.
+   - It may come from Moodle, or from its file store when Moodle sends the request on. Any other address is refused, and the page names that site.
    - Any other file shows its name, its size where Moodle gives it, and "Download".
    - Offline: "Needs a connection".
 5. **Done when**: the owner presses the slides of a week and reads them inside Unidock, and Tab leads in and out of them.
@@ -113,22 +107,21 @@
 1. **Status**: not started.
 2. **Waits for**: .2; not for .3. First of all, with the owner's yes: a look at one lesson, for the names of its fields only.
 3. **Files**: `src/connectors/` (`gate`, `ed`, `ed.fixture`), `src/core/` (`material`, `jobs`, `commands`), `src/store/` (`database`, `ed`, `material`), `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/pages/` (`Unit`, `Viewer`, `Cleaned`, `parts`, `drawings`, texts, styles), their tests, `wxt.config.ts`, `permissions.json`, `scripts/check_permissions.py`, `tests/screens/`, both READMEs.
-4. **Change** (S-06, S-07, P-05, P-14, P-15, D-06, D-08, D-13):
+4. **Change** (S-06, S-07, P-05, P-14, P-15, P-31, D-06, D-08, D-13):
    - Each sync reads the lesson lists; the text of a lesson when it is new or changed, when opened, and otherwise once a week. One request at a time with a pause; "too many requests" stops Ed until the next sync, which goes on where it stopped.
    - Lessons are read without the sign that counts as viewing on Ed.
-   - Lessons stand in the unit by module (S-06), and their slides count in its progress.
+   - Lessons stand in Moodle's week when both names carry the same week number, otherwise under their own module (P-31), and their slides count in its progress.
    - The viewer: slides on the left with what is done, the page on the right, previous and next, "Open on Ed". Texts and PDFs inside, quiz and code as decided above. Below 800 px the list folds into a bar.
    - A timed lesson shows its length and "Start on Ed". One not released says "Not released yet".
    - Ed's file host, already named in D-06, may now also give PDFs. The installing steps say so.
 5. **Done when**: the owner opens an Ed lesson from a unit and pages through its text and PDF slides without opening Ed, and Ed still shows the lesson with the same status as before.
-6. **Checked by**: tests: each kind of slide, an unknown one, timed, not released, lessons switched off, "too many requests" in the middle of 115 made-up lessons, a sign-in that ends; and that no request carries the viewing sign or asks for a timed lesson. Screen tests of S-07's lesson states. By hand: one real lesson; how long the first full sync takes.
-7. **At the same time as another**: no. It is the last.
+6. **Checked by**: tests: the same week number, none, two that fit, another number; each kind of slide, an unknown one, timed, not released, lessons switched off, "too many requests" in the middle of 115 made-up lessons, a sign-in that ends; and that no request carries the viewing sign or asks for a timed lesson. Screen tests of S-07's lesson states. By hand: one real lesson; how long the first full sync takes.
+7. **At the same time as another**: no.
 
 ## Not in this plan
 
 | Left out | Why now | Comes |
 |---|---|---|
-| "New materials" on Today | missing decision 1 | as .5, once P-30 is approved |
 | Ed quiz questions, starter code, own results | needs further requests for each slide | next plan |
 | Ed lesson dates in Deadlines, on Today and on the icon | no lesson in the five units looked at had a due date (probe E5), so it could only be tried on made-up data. **Until then a date set on Ed is not in Unidock** | next plan |
 | Correcting a match between Moodle and Ed (A-10) | not needed to read | next plan |

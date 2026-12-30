@@ -404,6 +404,8 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 
 ### D-19 · Pictures also from Moodle's file store (R-12, P-14, H-07)
 
+> Replaced in part by D-22 (UD-19, 2026-12-30): the store may give PDFs too, not pictures only
+
 - Replaces one sentence of D-13, Lock 2: "pictures only from Moodle and Ed's file host". Adds one address to the sites in D-06. The rest of both stands.
 - Context: B3. Moodle answers a request for a picture by sending the browser on to `d25zr1xy094zys.cloudfront.net`, which the content policy blocked (seen in the owner's Chrome, 2026-12-28).
 - Guarantee: a picture in a Moodle text is shown, or its name and the way to it.
@@ -435,6 +437,18 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Revisit when: P-28 is.
 - Consequences: no code for it. The question to Monash about clause 2.6.13 no longer has to name renewing Moodle in an unattended browser, only the regular reads.
 - Owner: accepted 2026-12-30 ("批准 P-28 和 D-21，写进文档吧").
+
+### D-22 · PDFs also from Moodle's file store (P-05, P-14, H-07)
+
+- Adds to D-13 ("PDF files"). Replaces in part D-19 ("Pictures only"), and adds one address to the sites the gate may read (D-06).
+- Guarantee: a PDF in a unit on Moodle that the student may see opens inside Unidock, or its name stands there with the way to it.
+- Decision: a PDF may come from `learning.monash.edu`, and from `d25zr1xy094zys.cloudfront.net` when Moodle sends the request on to it. It is fetched only when the student opens it, and is not saved. The full address is not kept, because it may hold a key. Any other address is refused, and the page names that site.
+- Why: Moodle already keeps its pictures in this store, so its PDFs may lie there too. Allowing both makes the look at a PDF's address unnecessary.
+- Rejected: every address (Unidock could then read any site the student visits); all of `cloudfront.net` (anybody can keep files there); a link only (sends the student back to Moodle, H-07).
+- Revisit when: a PDF of a unit comes from a third address.
+- Consequences: the extension asks for one more site, named in the installing steps. A PDF needs a connection each time.
+- Not tried: a real PDF of Monash. The owner opens one at the end of UD-19.3.
+- Owner: accepted 2026-12-30 ("只要能全部pdf都读取到，啥都可以", then "批准 D-22").
 
 ## Blueprint
 
