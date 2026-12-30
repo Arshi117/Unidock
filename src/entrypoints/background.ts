@@ -10,6 +10,7 @@ import {
   type OpenedFile,
   readCommand,
   readEdSignIn,
+  slideAsked,
 } from '../core/commands';
 import type { SyncOutcome } from '../core/reading';
 import {
@@ -23,8 +24,8 @@ import type { UnitKey } from '../core/units';
 import { badgeTitle, texts } from '../pages/texts';
 import { readAnnouncements } from '../store/announcements';
 import { openDatabase } from '../store/database';
-import { moveAnyUnit, readEdSyncState } from '../store/ed';
-import { findSites, readShelf } from '../store/material';
+import { moveAnyUnit, readEdState, readEdSyncState } from '../store/ed';
+import { findSites, readEdShelf, readShelf } from '../store/material';
 import {
   checkAccount,
   dropRun,
@@ -37,6 +38,7 @@ import type { OpenBehind } from '../sync/renew';
 import {
   type EdSignInKeeper,
   readItem,
+  readLesson,
   sync,
   syncEd,
   syncEdUnit,
@@ -334,6 +336,50 @@ export default defineBackground(() => {
     return fileGate(asked);
   };
 
+  /** The same as `readItemNow` for a lesson on Ed. */
+  const readLessonNow = async (unit: UnitKey, lesson: number) => {
+    const saved = await database;
+    const { courseId } = await findSites(saved, unit);
+    if (courseId === undefined) throw new Error('This unit is not on Ed');
+    const outcome = await readLesson(
+      {
+        ed,
+        signIn,
+        moodle,
+        database: saved,
+        now: () => new Date(),
+        online: () => navigator.onLine,
+      },
+      courseId,
+      lesson,
+    );
+    if (outcome !== 'done') throw new Error(`Not read: ${outcome}`);
+  };
+
+  /** The same as `openFile` for the PDF of a slide. */
+  const openSlide = async ({
+    unit,
+    lesson,
+    slide,
+  }: Extract<Command, { type: 'openSlide' }>): Promise<OpenedFile> => {
+    const saved = await database;
+    const { courseId } = await findSites(saved, unit);
+    const shelf =
+      courseId === undefined ? undefined : await readEdShelf(saved, courseId);
+    const asked = shelf && slideAsked(shelf, lesson, slide);
+    if (!asked) throw new Error('This is no file that can be opened');
+    if (!navigator.onLine) return { kind: 'unreachable' };
+    // Its page hides all that is saved (P-17).
+    if ((await readEdState(saved)).otherAccount) return { kind: 'refused' };
+    return fileGate(asked);
+  };
+  /** Gives the page what became of a file. */
+  const handOver = (to: string, opened: OpenedFile) => {
+    const channel = new BroadcastChannel(to);
+    channel.postMessage(opened);
+    channel.close();
+  };
+
   /** Ed has a new sign-in, or none any more: look at once who that is. */
   const takeEdSignIn = async ({ token }: EdSignIn) => {
     await closed;
@@ -372,12 +418,13 @@ export default defineBackground(() => {
     else if (command.type === 'syncUnit') await syncUnitNow(command.unit);
     else if (command.type === 'readItem')
       await readItemNow(command.unit, command.item);
-    else if (command.type === 'openFile') {
-      const opened = await openFile(command);
-      const channel = new BroadcastChannel(command.to);
-      channel.postMessage(opened);
-      channel.close();
-    } else if (command.type === 'opened') await syncBothIfDue(true);
+    else if (command.type === 'openFile')
+      handOver(command.to, await openFile(command));
+    else if (command.type === 'readLesson')
+      await readLessonNow(command.unit, command.lesson);
+    else if (command.type === 'openSlide')
+      handOver(command.to, await openSlide(command));
+    else if (command.type === 'opened') await syncBothIfDue(true);
     else if (command.type === 'lookedAt') await syncBothIfDue();
     else if (command.type === 'markDone') {
       await markDone(await database, command.item, command.done, now());

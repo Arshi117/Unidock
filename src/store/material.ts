@@ -4,12 +4,20 @@ import { type DeadlineLists, deadlineLists } from '../core/deadlines';
 import { planMaterial } from '../core/jobs';
 import {
   type Ask,
+  type EdShelf,
+  type Lesson,
+  type LessonList,
+  type LessonsFound,
+  lessonsToKeep,
   type Material,
   materialToRead,
   missOnce,
+  type SavedSlides,
   type SavedText,
   type SavedWeek,
   type Shelf,
+  type Slide,
+  slidesToKeep,
   type TextFound,
   textToKeep,
   type WeekFound,
@@ -41,6 +49,8 @@ export type UnitPage = Readonly<{
   material?: Material;
   /** Its number on Moodle, which the ways there need. */
   shelf?: Shelf;
+  /** Its lessons on Ed, once their list was asked for. */
+  ed?: EdShelf;
   /** The same for its deadlines. */
   deadlines?: DeadlineLists;
   news: Announcements;
@@ -98,7 +108,7 @@ export async function readUnit(
       .toArray(),
   };
   const ids = own.items.map(({ id }) => id);
-  const [dates, ticks, material, announcements, feeds, shelf] =
+  const [dates, ticks, material, announcements, feeds, shelf, lessons] =
     await Promise.all([
       database.dates.filter(({ itemId }) => ids.includes(itemId)).toArray(),
       database.ticks.bulkGet(ids),
@@ -106,10 +116,12 @@ export async function readUnit(
       database.announcements.where('unit').anyOf(keys).toArray(),
       database.feeds.bulkGet(keys),
       unit && readShelf(database, unit.id),
+      course && readEdShelf(database, course.id),
     ]);
   return {
     ...(material ? { material } : {}),
     ...(shelf ? { shelf } : {}),
+    ...(lessons ? { ed: lessons } : {}),
     ...(last && unit?.lists
       ? {
           deadlines: deadlineLists(
@@ -164,6 +176,8 @@ export function watchUnit(
           database.material,
           database.weeks,
           database.texts,
+          database.lessons,
+          database.slides,
         ],
         () => readUnit(database, key),
       ),
@@ -334,5 +348,80 @@ export function noteMissed(database: Database, ask: Ask): Promise<void> {
       texts: {},
     };
     await weeks.put(missOnce((await weeks.get(none.id)) ?? none));
+  });
+}
+
+/** All that is saved of the lessons of one course, once they were asked for. */
+export async function readEdShelf(
+  database: Database,
+  courseId: number,
+): Promise<EdShelf | undefined> {
+  const unit = edUnit(courseId);
+  const [list, slides] = await Promise.all([
+    database.lessons.get(unit),
+    database.slides.where('unit').equals(unit).toArray(),
+  ]);
+  return (
+    list && {
+      courseId,
+      list,
+      slides: new Map(slides.map((one) => [one.id, one])),
+    }
+  );
+}
+
+/** Saves a list of lessons. False when it is suddenly empty: not believed. */
+export function saveLessons(
+  database: Database,
+  courseId: number,
+  found: LessonsFound,
+  at: PointInTime,
+): Promise<boolean> {
+  return database.transaction('rw', database.lessons, async () => {
+    const unit = edUnit(courseId);
+    const saved = await database.lessons.get(unit);
+    const { list, isBelieved } = lessonsToKeep(unit, found, saved, at);
+    await database.lessons.put(list);
+    return isBelieved;
+  });
+}
+
+/** The same for the slides of one lesson. */
+export function saveSlides(
+  database: Database,
+  courseId: number,
+  lesson: Lesson,
+  found: readonly Slide[],
+  at: PointInTime,
+): Promise<boolean> {
+  return database.transaction('rw', database.slides, async () => {
+    const { slides, isBelieved } = slidesToKeep(
+      edUnit(courseId),
+      lesson,
+      found,
+      await database.slides.get(lesson.id),
+      at,
+    );
+    await database.slides.put(slides);
+    return isBelieved;
+  });
+}
+
+/** The same as `noteMissed`, for the list of a course or one lesson in it. */
+export function noteMissedOnEd(
+  database: Database,
+  courseId: number,
+  lesson?: number,
+): Promise<void> {
+  const unit = edUnit(courseId);
+  const { lessons, slides } = database;
+  return database.transaction('rw', [lessons, slides], async () => {
+    if (lesson === undefined) {
+      const none: LessonList = { id: unit, modules: [], lessons: [] };
+      await lessons.put(missOnce((await lessons.get(unit)) ?? none));
+      return;
+    }
+    const none: SavedSlides = { id: lesson, unit, slides: [] };
+    await slides.put(missOnce((await slides.get(lesson)) ?? none));
   });
 }

@@ -14,11 +14,15 @@ import {
   unreadUnits,
 } from '../../src/core/deadlines';
 import type {
+  EdShelf,
+  LessonList,
   Material,
   Part,
+  SavedLesson,
   SavedPiece,
   SavedText,
   Shelf,
+  Slide,
 } from '../../src/core/material';
 import type { SyncOutcome } from '../../src/core/reading';
 import { type PointInTime, pointInTime } from '../../src/core/time';
@@ -847,6 +851,95 @@ function madeUpPdf(): Blob {
   return new Blob([file + end], { type: 'application/pdf' });
 }
 
+const lesson = (
+  id: number,
+  name: string,
+  more: Partial<SavedLesson> = {},
+): SavedLesson => ({
+  id,
+  name,
+  open: true,
+  timed: false,
+  status: 'new',
+  slides: 3,
+  sign: '',
+  ...more,
+});
+const slide = (
+  id: number,
+  kind: Slide['kind'],
+  name: string,
+  more: Partial<Slide> = {},
+): Slide => ({ id, kind, name, done: false, ...more });
+const lessonsOf = (
+  courseId: number,
+  modules: LessonList['modules'],
+  lessons: readonly SavedLesson[],
+  slides: readonly (readonly [number, readonly Slide[]])[],
+): EdShelf => ({
+  courseId,
+  list: { id: `ed:${courseId}`, readAt: READ, modules, lessons },
+  slides: new Map(
+    slides.map(([id, slides]) => [
+      id,
+      { id, unit: `ed:${courseId}`, sign: '', readAt: READ, slides },
+    ]),
+  ),
+});
+const EXTRAS = { id: 2, name: 'Extras' };
+const LESSONS = lessonsOf(
+  901,
+  [{ id: 1, name: 'Week 10' }, EXTRAS],
+  [
+    lesson(501, 'Lesson 10: Sampling a shoreline', {
+      module: 1,
+      status: 'begun',
+      slides: 7,
+    }),
+    lesson(502, 'Practice test', { module: 2, timed: true, minutes: 45 }),
+    lesson(503, 'Week 12: Tide tables', { open: false, later: true }),
+    lesson(504, 'How to measure', { module: 2 }),
+    lesson(505, 'Old field notes', { module: 2, gone: true }),
+    lesson(506, 'Welcome', { status: 'done', slides: 2 }),
+    lesson(507, 'Empty so far', { module: 2, slides: 0 }),
+  ],
+  [
+    [
+      501,
+      [
+        slide(1, 'text', 'Where to start', {
+          done: true,
+          html: '<p>Start at the <b>low tide</b> line.</p><p><img src="https://static.au.edusercontent.com/files/line" alt="The line"></p><object type="video" title="Film of the day"></object>',
+        }),
+        slide(2, 'text', 'Laying a transect', { done: true, html: '' }),
+        slide(3, 'pdf', 'Field sheet', {
+          done: true,
+          file: 'https://static.au.edusercontent.com/files/sheet',
+        }),
+        slide(4, 'text', 'What to count', {
+          html: '<p>Count from the top left of the frame.</p>',
+        }),
+        slide(5, 'quiz', 'Check yourself'),
+        slide(6, 'code', 'Add up the counts', {
+          html: '<p>Write a function that adds up one frame.</p><pre>def total(frame):</pre>',
+        }),
+        slide(7, 'other', ''),
+      ],
+    ],
+    [505, [slide(8, 'text', 'Meet at the pier', { html: '<p>At nine.</p>' })]],
+    [
+      506,
+      ['Map of the coast', 'Map of the pier'].map((name, n) =>
+        slide(20 + n, 'pdf', name, {
+          done: true,
+          file: `https://static.au.edusercontent.com/files/map${n}`,
+        }),
+      ),
+    ],
+    [507, []],
+  ],
+);
+
 /** What can become of a file that was opened. */
 export const FILES: Record<OpenedFile['kind'], OpenedFile> = {
   pdf: { kind: 'pdf', name: 'Estuaries.pdf', blob: madeUpPdf() },
@@ -863,7 +956,24 @@ export const afterReading = (
   page: UnitPage,
   opened: ReadonlySet<string>,
 ): UnitPage => {
-  const { shelf } = page;
+  const { shelf, ed } = page;
+  if (ed) {
+    const slides = new Map(ed.slides);
+    for (const { id, sign } of ed.list.lessons)
+      if (opened.has(`ed:${id}`)) {
+        const read = slides.get(id)?.slides ?? [
+          slide(id * 10, 'text', 'Read just now', { html: '<p>Fresh.</p>' }),
+        ];
+        slides.set(id, {
+          id,
+          unit: ed.list.id,
+          sign,
+          readAt: NOW,
+          slides: read,
+        });
+      }
+    page = { ...page, ed: { ...ed, slides } };
+  }
   if (!shelf) return page;
   const texts = new Map(shelf.texts);
   for (const one of shelf.sections.flatMap(({ pieces }) => pieces))
@@ -933,6 +1043,27 @@ const material = (change: Partial<Material>) => (page: UnitPage) => ({
   material: { ...MATERIAL, ...change },
 });
 
+const withLessons =
+  (ed: EdShelf = LESSONS) =>
+  (page: UnitPage): UnitPage => ({ ...page, ed });
+const onlyOnEd = (ed?: EdShelf) => () => ({
+  ...one()(),
+  one: {
+    'ed:903': {
+      ...(ed ? { ed } : {}),
+      news: {
+        ...NONE,
+        rows: [
+          row(7, 1, '2026-10-12T09:00', 'Tutors wanted', {
+            unit: 'ABC10**',
+            unitName: 'Peer tutors',
+          }),
+        ],
+      },
+    },
+  },
+});
+
 /** The states of the page of one unit (S-06). */
 export const ONE_SCREENS = {
   unit: one(),
@@ -949,22 +1080,36 @@ export const ONE_SCREENS = {
   unitReading: one(),
   /** Some of it could not be read in three syncs (G-09). */
   unitMissed: one({}, missed),
-  unitOnlyOnEd: () => ({
-    ...one()(),
-    one: {
-      'ed:903': {
-        news: {
-          ...NONE,
-          rows: [
-            row(7, 1, '2026-10-12T09:00', 'Tutors wanted', {
-              unit: 'ABC10**',
-              unitName: 'Peer tutors',
-            }),
-          ],
-        },
-      },
-    },
-  }),
+  /** The same unit with its lessons on Ed. */
+  unitLessons: one({}, withLessons()),
+  unitLessonsReading: one({}, withLessons()),
+  unitLessonsFault: one({}, withLessons()),
+  /** The list was not read for a while, and one lesson never was. */
+  unitLessonsOld: one(
+    {},
+    withLessons({
+      ...LESSONS,
+      list: { ...LESSONS.list, readAt: YESTERDAY, missed: { times: 1 } },
+      slides: new Map([
+        ...LESSONS.slides,
+        [504, { id: 504, unit: 'ed:901', slides: [], missed: { times: 3 } }],
+      ]),
+    }),
+  ),
+  /** Only on Ed, with lessons and with none. */
+  unitEdLessons: onlyOnEd(
+    lessonsOf(
+      903,
+      [{ id: 1, name: 'First steps' }, EXTRAS],
+      [
+        lesson(601, 'Meet your tutor', { module: 1, status: 'done' }),
+        lesson(602, 'Plan a session', { module: 2 }),
+      ],
+      [],
+    ),
+  ),
+  unitNoLessons: onlyOnEd(lessonsOf(903, [], [], [])),
+  unitOnlyOnEd: onlyOnEd(),
 };
 
 export type ScreenName =

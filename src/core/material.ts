@@ -151,26 +151,6 @@ export function weeksOf(sections: readonly SavedSection[]): Week[] {
 export const hasAnything = ({ pieces, hasText }: SavedSection) =>
   hasText === true || pieces.length > 0;
 
-/**
- * The weeks as the page lists them: the latest first, so Moodle's opening one
- * last, and none without anything in it.
- */
-export const latestFirst = (sections: readonly SavedSection[]): Week[] =>
-  weeksOf(sections)
-    .filter((week) => week.sections.some(hasAnything))
-    .sort((a, b) => b.number - a.number);
-
-/**
- * The week the page opens on: the one Moodle marks as current, otherwise the
- * latest with something open to the student. Of weeks as `latestFirst` gives.
- */
-export const opensOn = (weeks: readonly Week[]): Week | undefined =>
-  weeks.find(({ current }) => current) ??
-  weeks.find(({ sections }) =>
-    piecesOf(sections).some((piece) => piece.open && !piece.gone),
-  ) ??
-  weeks[0];
-
 /** How much is done of what the site keeps track of. */
 export function progressOf(pieces: readonly SavedPiece[]): {
   done: number;
@@ -400,7 +380,11 @@ export function textToKeep(
 }
 
 /** Notes that it could not be read in this sync either. The rest stays. */
-export const missOnce = <T extends SavedWeek | SavedText>(saved: T): T => ({
+export const missOnce = <
+  T extends SavedWeek | SavedText | LessonList | SavedSlides,
+>(
+  saved: T,
+): T => ({
   ...saved,
   missed: missedAgain(saved.missed),
 });
@@ -431,3 +415,306 @@ export function notRead({ unitId, sections, weeks, texts }: Shelf): NotRead[] {
     );
   });
 }
+
+/**
+ * One lesson on Ed as its list has it. Whether reading a timed one starts its
+ * clock is unknown, so `mayReadLesson` keeps Unidock from asking for it.
+ */
+export type Lesson = Readonly<{
+  id: number;
+  name: string;
+  /** The module it stands in, if any. */
+  module?: number;
+  /** False for one that is named, but that the student cannot open. */
+  open: boolean;
+  /** It is not released yet. */
+  later?: true;
+  /** Anything but a clear "no" counts as timed. */
+  timed: boolean;
+  /** How long a timed one takes. */
+  minutes?: number;
+  /** 'begun' is also what is not known to be one of the others. */
+  status: 'new' | 'begun' | 'done';
+  /** How many slides it has. */
+  slides: number;
+  /** Differs when something in it may have changed since. */
+  sign: string;
+}>;
+export type EdModule = Readonly<{ id: number; name: string }>;
+export type LessonsFound = Readonly<{
+  modules: readonly EdModule[];
+  /** In Ed's order. */
+  lessons: readonly Lesson[];
+}>;
+
+export type SavedLesson = Lesson & Readonly<{ gone?: true }>;
+/** What is saved of the list of one course. */
+export type LessonList = Readonly<{
+  id: UnitKey;
+  modules: readonly EdModule[];
+  lessons: readonly SavedLesson[];
+  /** Missing until it was read once. */
+  readAt?: PointInTime;
+  emptySince?: PointInTime;
+  missed?: Missed;
+}>;
+
+/** What stands on a slide. Only the first two are shown inside Unidock. */
+export type SlideKind =
+  'text' | 'pdf' | 'video' | 'web' | 'code' | 'quiz' | 'other';
+export type Slide = Readonly<{
+  id: number;
+  name: string;
+  kind: SlideKind;
+  done: boolean;
+  /** Its text, not cleaned yet. */
+  html?: string;
+  /** Where the PDF lies. */
+  file?: string;
+}>;
+export type SavedSlides = Readonly<{
+  /** The number of the lesson. */
+  id: number;
+  unit: UnitKey;
+  /** The sign of the lesson when it was read. */
+  sign?: string;
+  readAt?: PointInTime;
+  slides: readonly Slide[];
+  emptySince?: PointInTime;
+  missed?: Missed;
+}>;
+
+/** All that is saved of the lessons of one course. */
+export type EdShelf = Readonly<{
+  courseId: number;
+  list: LessonList;
+  slides: ReadonlyMap<number, SavedSlides>;
+}>;
+
+/**
+ * A lesson whose content may be asked for. Only `mayReadLesson` says so, and
+ * the reader of Ed takes no other, so a timed one cannot reach it.
+ */
+export type ReadableLesson = SavedLesson &
+  Readonly<{ open: true; timed: false; gone?: never }>;
+export const mayReadLesson = (lesson: SavedLesson): lesson is ReadableLesson =>
+  lesson.open && !lesson.timed && !lesson.gone;
+
+/** What to save of a list. Not believed when it is suddenly empty (P-21). */
+export function lessonsToKeep(
+  id: UnitKey,
+  found: LessonsFound,
+  saved: LessonList | undefined,
+  at: PointInTime,
+): { list: LessonList; isBelieved: boolean } {
+  const before = saved?.lessons ?? [];
+  if (
+    saved &&
+    found.lessons.length === 0 &&
+    before.some((lesson) => !lesson.gone)
+  ) {
+    const emptySince = saved.emptySince ?? at;
+    if (at - emptySince < BELIEVE_EMPTY)
+      return { list: { ...saved, emptySince }, isBelieved: false };
+  }
+  const lessons: SavedLesson[] = [...found.lessons];
+  let place = 0;
+  for (const lesson of before) {
+    const now = lessons.findIndex((one) => one.id === lesson.id);
+    if (now >= 0) place = now + 1;
+    else {
+      lessons.splice(place, 0, { ...lesson, gone: true });
+      place += 1;
+    }
+  }
+  const listed = new Set(found.modules.map((module) => module.id));
+  const old = (saved?.modules ?? []).filter(
+    (module) =>
+      !listed.has(module.id) &&
+      lessons.some((lesson) => lesson.module === module.id),
+  );
+  return {
+    list: { id, readAt: at, modules: [...found.modules, ...old], lessons },
+    isBelieved: true,
+  };
+}
+
+/** What to save of a lesson. Not believed when it is suddenly empty (P-21). */
+export function slidesToKeep(
+  unit: UnitKey,
+  { id, sign }: Pick<Lesson, 'id' | 'sign'>,
+  slides: readonly Slide[],
+  saved: SavedSlides | undefined,
+  at: PointInTime,
+): { slides: SavedSlides; isBelieved: boolean } {
+  if (saved && slides.length === 0 && saved.slides.length > 0) {
+    const emptySince = saved.emptySince ?? at;
+    if (at - emptySince < BELIEVE_EMPTY)
+      return { slides: { ...saved, emptySince }, isBelieved: false };
+  }
+  return { slides: { id, unit, sign, readAt: at, slides }, isBelieved: true };
+}
+
+/**
+ * The lessons whose content a sync that began at `at` has to read: what is new
+ * or changed first, then what was missed or is a week old (D-08). Computed from
+ * what is saved, so the next sync goes on where this one stopped.
+ */
+export function lessonsToRead(
+  { list, slides }: EdShelf,
+  at: PointInTime,
+): ReadableLesson[] {
+  const isNew = ({ id, sign }: SavedLesson) => slides.get(id)?.sign !== sign;
+  const all = list.lessons.filter(mayReadLesson);
+  return [
+    ...all.filter(isNew),
+    ...all.filter((one) => !isNew(one) && isOld(slides.get(one.id), at)),
+  ];
+}
+
+/**
+ * How many slides of a lesson are done. Undefined when that is not known: a
+ * lesson that was begun and not read since.
+ */
+export function slideProgress(
+  lesson: SavedLesson,
+  saved: SavedSlides | undefined,
+): { done: number; all: number } | undefined {
+  if (lesson.gone) return undefined;
+  if (lesson.status === 'done')
+    return { done: lesson.slides, all: lesson.slides };
+  if (saved?.readAt !== undefined)
+    return {
+      done: saved.slides.filter((slide) => slide.done).length,
+      all: saved.slides.length,
+    };
+  return lesson.status === 'new' ? { done: 0, all: lesson.slides } : undefined;
+}
+
+/** What the list on the left of a unit leads to. */
+export type Place = Readonly<{
+  id: string;
+  title: string;
+  /** Missing for a module of Ed that stands in no week of Moodle. */
+  week?: Week;
+  lessons: readonly SavedLesson[];
+}>;
+
+/**
+ * The number of the week a name carries. 'several' when it names more than
+ * one, so that nobody has to guess.
+ */
+export function weekIn(name: string): number | 'several' | undefined {
+  const found = new Set<number>();
+  const one =
+    /\bw(?:(?:ee)?ks?)?[\s.#_-]*(\d{1,2})(?!\d)(?:\s*(?:-|–|—|to|and|&|\+|\/|,)\s*(?:w(?:(?:ee)?ks?)?[\s.#_-]*)?(\d{1,2})(?!\d))?/gi;
+  for (const [, first, second] of name.matchAll(one)) {
+    found.add(Number(first));
+    if (second !== undefined) found.add(Number(second));
+  }
+  if (found.size > 1) return 'several';
+  return [...found][0];
+}
+
+/** The week that a lesson clearly belongs to. */
+function weekOfLesson(lesson: Lesson, module: EdModule | undefined) {
+  const own = weekIn(lesson.name);
+  const around = weekIn(module?.name ?? '');
+  if (own === undefined) return around;
+  return around === undefined || around === own ? own : 'several';
+}
+
+/**
+ * The weeks of Moodle with the lessons of Ed that carry the same number, and
+ * after them the modules of Ed without a clear match (P-31).
+ */
+export function placesOf(
+  sections: readonly SavedSection[],
+  list: LessonList | undefined,
+): Place[] {
+  const weeks = weeksOf(sections);
+  const numbers = weeks.map((week) => weekIn(week.title));
+  const weekWith = (number: number | 'several' | undefined) => {
+    if (typeof number !== 'number') return undefined;
+    const at = numbers.indexOf(number);
+    return at === numbers.lastIndexOf(number) ? weeks[at] : undefined;
+  };
+  const modules = new Map(list?.modules.map((one) => [one.id, one]));
+  const placed = (list?.lessons ?? []).map((lesson) => {
+    const module = modules.get(lesson.module ?? 0);
+    return { lesson, module, week: weekWith(weekOfLesson(lesson, module)) };
+  });
+  const lessonsIn = (week: Week) =>
+    placed.filter((one) => one.week === week).map(({ lesson }) => lesson);
+  const alone = Map.groupBy(
+    placed.filter(({ week }) => !week),
+    ({ module }) => module,
+  );
+  return [
+    ...weeks
+      .map((week) => ({
+        id: `week ${week.id}`,
+        title: week.title,
+        week,
+        lessons: lessonsIn(week),
+      }))
+      .filter(
+        ({ week, lessons }) =>
+          lessons.length > 0 || week.sections.some(hasAnything),
+      )
+      .sort((a, b) => b.week.number - a.week.number),
+    // In the order of the modules on Ed, and what stands in none last.
+    ...[...modules.values(), undefined].flatMap((module) => {
+      const lessons = alone.get(module)?.map(({ lesson }) => lesson);
+      if (!lessons) return [];
+      return {
+        id: `module ${module?.id ?? 0}`,
+        title: module?.name ?? '',
+        lessons,
+      };
+    }),
+  ];
+}
+
+/**
+ * The place the page opens on: the week that Moodle marks as current, otherwise
+ * the latest one with something open to the student; without any such week the
+ * first module with something left to do.
+ */
+export function placeToOpen(places: readonly Place[]): Place | undefined {
+  const isOpen = (lesson: SavedLesson) => lesson.open && !lesson.gone;
+  const hasOpen = ({ week, lessons }: Place) =>
+    lessons.some(isOpen) ||
+    piecesOf(week?.sections ?? []).some((piece) => piece.open && !piece.gone);
+  return (
+    places.find(({ week }) => week?.current) ??
+    places.find((place) => place.week && hasOpen(place)) ??
+    places.find(({ lessons }) =>
+      lessons.some((one) => isOpen(one) && one.status !== 'done'),
+    ) ??
+    places[0]
+  );
+}
+
+/** How much is done of all that the sites keep track of. */
+export function shareOf(
+  pieces: readonly SavedPiece[],
+  lessons: readonly SavedLesson[],
+  slides: ReadonlyMap<number, SavedSlides> | undefined,
+): { done: number; all: number } {
+  let { done, all } = progressOf(pieces);
+  for (const lesson of lessons) {
+    const share = slideProgress(lesson, slides?.get(lesson.id));
+    done += share?.done ?? 0;
+    all += share?.all ?? 0;
+  }
+  return { done, all };
+}
+
+/** The lessons that were not read in three syncs in a row, by name (P-21). */
+export const lessonsNotRead = ({ list, slides }: EdShelf): SavedLesson[] =>
+  list.lessons.filter(
+    (lesson) =>
+      mayReadLesson(lesson) &&
+      (slides.get(lesson.id)?.missed?.times ?? 0) > QUIET,
+  );

@@ -339,7 +339,7 @@ describe('a unit on Ed', () => {
         : syncEdUnit(all, read);
     });
     const courses = requests.flatMap((one) =>
-      'courseId' in one ? one.courseId : [],
+      one.ed === 'staffThreads' ? one.courseId : [],
     );
     return [outcome, courses];
   };
@@ -360,13 +360,15 @@ describe('a unit on Ed', () => {
     await sync();
     await ed('all', { threads: { 9002: [thread(5)] } });
     await move('completed', 'ed:9002');
-    const before = await everything(['announcements', 'feeds']);
+    const before = await everything(['announcements', 'feeds', 'lessons']);
     const more = {
       threads: { 9001: [thread(8)], 9002: [thread(6), thread(5)] },
     };
     expect(await ed(9002, more)).toEqual(['done', [9002]]);
     expect((await news('ed:9002'))?.sort()).toEqual(['ed:5', 'ed:6']);
-    expect(await everything(['announcements', 'feeds'])).toBe(before);
+    expect(await everything(['announcements', 'feeds', 'lessons'])).toBe(
+      before,
+    );
     // Another person’s sign-in reads nothing.
     expect(await ed(9002, { ...more, userId: 71 })).toEqual([
       'otherAccount',

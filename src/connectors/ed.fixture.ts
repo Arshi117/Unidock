@@ -97,6 +97,94 @@ export const threadsAnswer = (
     users: [],
   });
 
+export type MadeUpSlide = Readonly<{
+  id: number;
+  type?: string;
+  title?: string;
+  status?: string;
+  content?: string;
+  file_url?: string;
+  is_hidden?: boolean;
+  index?: number;
+}>;
+export type MadeUpLesson = Readonly<{
+  id: number;
+  title?: string;
+  module_id?: number | null;
+  index?: number | null;
+  state?: string;
+  status?: string;
+  openable?: boolean;
+  is_hidden?: boolean;
+  is_unlisted?: boolean;
+  is_timed?: unknown;
+  timer_duration?: number;
+  slide_count?: number;
+  first_viewed_at?: string | null;
+  last_viewed_slide_id?: number | null;
+  updated_at?: string | null;
+  slides?: readonly MadeUpSlide[];
+}>;
+export type MadeUpModule = Readonly<{ id: number; name: string }>;
+
+const DOCUMENT =
+  '<document version="2.0"><paragraph>Made up.</paragraph></document>';
+/** In the form of the look on 2026-12-30: names and kinds of fields only. */
+const lessonFields = ({ slides = [{ id: 1 }], ...lesson }: MadeUpLesson) => ({
+  attempt_id: null,
+  course_id: 9001,
+  created_at: '2026-07-01T09:00:00+10:00',
+  due_at: null,
+  first_viewed_at: null,
+  index: null,
+  is_hidden: false,
+  is_timed: false,
+  is_unlisted: false,
+  kind: 'content',
+  last_viewed_slide_id: null,
+  module_id: null,
+  openable: true,
+  slide_count: slides.length,
+  state: 'active',
+  status: 'unattempted',
+  // A number also where no clock runs.
+  timer_duration: 60,
+  timer_expiration_access: true,
+  title: `Made-up lesson ${lesson.id}`,
+  updated_at: null,
+  user_id: 3,
+  ...lesson,
+});
+export const lessonsAnswer = (
+  lessons: readonly MadeUpLesson[],
+  modules: readonly MadeUpModule[] = [],
+) =>
+  text(200, {
+    lessons: lessons.map((lesson) => ({
+      ...lessonFields(lesson),
+      slides: [],
+    })),
+    modules: modules.map((module) => ({ course_id: 9001, ...module })),
+  });
+export const lessonAnswer = (lesson: MadeUpLesson) =>
+  text(200, {
+    lesson: {
+      ...lessonFields(lesson),
+      slides: (lesson.slides ?? [{ id: 1 }]).map((slide, index) => ({
+        type: 'document',
+        title: `Made-up slide ${slide.id}`,
+        index,
+        is_hidden: false,
+        status: 'unseen',
+        content: DOCUMENT,
+        file_url: '',
+        passage: '',
+        response: null,
+        ...slide,
+      })),
+    },
+  });
+
 export type MadeUpEd = {
   userId?: number;
   /** The sign-ins Ed takes; usually only the one above. */
@@ -108,7 +196,13 @@ export type MadeUpEd = {
   threads?: Readonly<Record<number, readonly MadeUpThread[]>>;
   /** Another answer to a request for threads, or undefined for the usual. */
   threadsInstead?: (request: ThreadsRequest, n: number) => Answer | undefined;
+  /** By course. A course without any has the lessons feature off. */
+  lessons?: Readonly<Record<number, readonly MadeUpLesson[]>>;
+  modules?: readonly MadeUpModule[];
+  /** The same as for threads, for a list of lessons or one of them. */
+  lessonsInstead?: (request: LessonsRequest, n: number) => Answer | undefined;
 };
+type LessonsRequest = Extract<EdRequest, { ed: 'lessons' | 'lesson' }>;
 type ThreadsRequest = Extract<EdRequest, { ed: 'staffThreads' }>;
 
 /** A gate to the made-up Ed that counts its requests. */
@@ -119,6 +213,9 @@ export function madeUpEdGate({
   instead = [],
   threads = {},
   threadsInstead,
+  lessons = {},
+  modules = [],
+  lessonsInstead,
 }: MadeUpEd) {
   const requests: EdRequest[] = [];
   const gate = async (request: EdRequest) => {
@@ -127,10 +224,20 @@ export function madeUpEdGate({
     const answer =
       request.ed === 'account'
         ? instead[Math.min(n, instead.length - 1)]
-        : threadsInstead?.(request, n);
+        : request.ed === 'staffThreads'
+          ? threadsInstead?.(request, n)
+          : lessonsInstead?.(request, n);
     if (answer) return answer;
     if (!takes(request.token)) return SIGNED_OUT;
     if (request.ed === 'account') return accountAnswer(userId, courses);
+    if (request.ed === 'lessons')
+      return lessonsAnswer(lessons[request.courseId] ?? [], modules);
+    if (request.ed === 'lesson') {
+      const found = Object.values(lessons)
+        .flat()
+        .find(({ id }) => id === request.lessonId);
+      return found ? lessonAnswer(found) : text(404, {});
+    }
     const { courseId, offset } = request;
     return threadsAnswer(
       (threads[courseId] ?? []).slice(offset, offset + THREADS_AT_ONCE),

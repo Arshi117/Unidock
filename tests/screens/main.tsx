@@ -104,8 +104,13 @@ const show = () =>
           opened.add(command.item);
           return showOne();
         }
-        if (command.type === 'openFile') {
-          if (screen === 'unitReading') return new Promise(() => {});
+        if (command.type === 'readLesson') {
+          if (screen === 'unitLessonsReading') return new Promise(() => {});
+          opened.add(`ed:${command.lesson}`);
+          return showOne();
+        }
+        if (command.type === 'openFile' || command.type === 'openSlide') {
+          if (/reading/i.test(screen)) return new Promise(() => {});
           const { becomes = 'pdf' } = window as {
             becomes?: keyof typeof FILES;
           };

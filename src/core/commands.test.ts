@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { fileAsked, readCommand, readEdSignIn } from './commands';
-import type { SavedPiece, Shelf } from './material';
+import { fileAsked, readCommand, readEdSignIn, slideAsked } from './commands';
+import type { EdShelf, SavedPiece, Shelf } from './material';
 
 test('only the listed commands are understood', () => {
   expect(readCommand({ type: 'syncNow', more: 1 })).toEqual({
@@ -115,6 +115,71 @@ test('a file is opened by its item, or by its address in a folder, and answered 
     { to: 'sync' },
   ])
     expect(readCommand({ ...open, ...wrong })).toBeUndefined();
+});
+
+test('a lesson and the PDF of a slide are opened by their numbers', () => {
+  const lesson = { type: 'readLesson', unit: 'ed:9001', lesson: 5 };
+  expect(readCommand({ ...lesson, more: 1 })).toEqual(lesson);
+  const slide = {
+    type: 'openSlide',
+    unit: 'moodle:101',
+    lesson: 5,
+    slide: 7,
+    to: '0b7a4c1e-6d55-4d0a-9f00-3f6f3b0c2a11',
+  };
+  expect(readCommand({ ...slide, more: 1 })).toEqual(slide);
+  for (const wrong of [
+    { unit: 'boats' },
+    { lesson: 0 },
+    { lesson: '5' },
+    { lesson: undefined },
+  ]) {
+    expect(readCommand({ ...lesson, ...wrong })).toBeUndefined();
+    expect(readCommand({ ...slide, ...wrong })).toBeUndefined();
+  }
+  expect(readCommand({ ...slide, slide: 1.5 })).toBeUndefined();
+  expect(readCommand({ ...slide, to: 'sync' })).toBeUndefined();
+});
+
+test('of a lesson only the PDF of a slide that is saved and open is fetched', () => {
+  const link = 'https://static.au.edusercontent.com/files/a';
+  const lesson = {
+    id: 5,
+    name: 'Made up',
+    open: true,
+    timed: false,
+    status: 'new',
+    slides: 2,
+    sign: '',
+  } as const;
+  const shelf = (more = {}): EdShelf => ({
+    courseId: 9001,
+    list: { id: 'ed:9001', modules: [], lessons: [{ ...lesson, ...more }] },
+    slides: new Map([
+      [
+        5,
+        {
+          id: 5,
+          unit: 'ed:9001',
+          slides: [
+            { id: 7, name: '', kind: 'pdf', done: false, file: link },
+            { id: 8, name: '', kind: 'video', done: false, file: link },
+            { id: 9, name: '', kind: 'pdf', done: false },
+          ],
+        },
+      ],
+    ]),
+  });
+  expect(slideAsked(shelf(), 5, 7)).toEqual({ file: 'slide', link });
+  for (const [one, slide] of [
+    [5, 8],
+    [5, 9],
+    [5, 10],
+    [6, 7],
+  ] as const)
+    expect(slideAsked(shelf(), one, slide)).toBeUndefined();
+  for (const more of [{ timed: true }, { open: false }, { gone: true }])
+    expect(slideAsked(shelf(more), 5, 7)).toBeUndefined();
 });
 
 describe('what the background may fetch for it', () => {

@@ -40,11 +40,13 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
     'feeds',
     'items',
     'jobs',
+    'lessons',
     'material',
     'materialJobs',
     'moves',
     'settings',
     'sites',
+    'slides',
     'texts',
     'ticks',
     'units',
@@ -219,5 +221,42 @@ test('data from before the pages of the units is kept whole, and no material is 
   const page = await readUnit(now, 'moodle:1');
   expect(page?.deadlines?.noDate.map((row) => row.name)).toEqual(['Essay']);
   expect(page).not.toHaveProperty('material');
+  now.close();
+});
+
+test('data from before the lessons is kept whole, and no lesson is claimed', async () => {
+  const old = new Dexie('unidock');
+  old.version(11).stores({
+    units: 'id',
+    items: 'id',
+    dates: 'id',
+    sites: 'site',
+    jobs: 'id',
+    moves: 'id',
+    courses: 'id',
+    announcements: 'id, unit',
+    feeds: 'id',
+    ticks: 'id',
+    settings: 'id',
+    material: 'id',
+    weeks: 'id, unit',
+    texts: 'id, unit',
+    materialJobs: 'id',
+  });
+  await old.open();
+  const records = {
+    courses: { id: 9, written: 'ABC1234', code: 'ABC1234', name: 'Boats' },
+    texts: { id: 'moodle:11', unit: 'moodle:1', html: '<p>Tides</p>' },
+  };
+  for (const [table, record] of Object.entries(records))
+    await old.table(table).put(record);
+  old.close();
+
+  const now = await openDatabase();
+  for (const [table, record] of Object.entries(records))
+    expect(await now.table(table).toArray()).toEqual([record]);
+  const page = await readUnit(now, 'ed:9');
+  expect(page).toBeDefined();
+  expect(page).not.toHaveProperty('ed');
   now.close();
 });

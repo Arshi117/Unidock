@@ -827,6 +827,82 @@ progress::-webkit-progress-value {
   color: var(--mute);
   font-weight: 600;
 }
+/* A lesson of Ed: its slides, and the open one beside them. */
+.lesson {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.lesson > .panel {
+  min-width: 0;
+}
+.slides {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 20px);
+  padding: 14px 10px;
+  overflow: auto;
+}
+.slides h2 {
+  padding: 2px 8px 8px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.slides h2 button {
+  display: none;
+}
+.slides ol {
+  list-style: none;
+}
+.slides li button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.slides li button:hover {
+  background: var(--raised);
+}
+.slides li [aria-current="true"] {
+  font-weight: 800;
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.slides button:focus-visible {
+  outline-offset: -3px;
+}
+.slides li i {
+  color: var(--mute);
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
+}
+.slides li svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+.on-ed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  font-weight: 600;
+}
+.viewer .turn {
+  justify-content: start;
+  margin: 18px 0 0;
+}
 .row.still:hover {
   background: none;
 }
@@ -1712,6 +1788,45 @@ details[open]::details-content {
   }
   .scroll {
     max-height: none;
+  }
+}
+/* The slides fold into one bar above the open one. */
+@media (width <= 800px) {
+  .lesson {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .slides {
+    position: relative;
+    max-height: none;
+    padding: 6px;
+  }
+  .slides h2 {
+    padding: 0;
+  }
+  .slides h2 > span {
+    display: none;
+  }
+  .slides h2 button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    min-height: 42px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    font-weight: 800;
+  }
+  .slides h2 small {
+    color: var(--mute);
+    font-weight: 600;
+  }
+  .slides.open .sign {
+    rotate: 180deg;
+  }
+  .slides:not(.open) ol {
+    display: none;
   }
 }
 @media (width < 720px) {

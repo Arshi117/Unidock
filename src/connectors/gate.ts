@@ -1,3 +1,4 @@
+import { ED_FILES } from '../core/announcements';
 import { type FileAsk, isEdToken, type OpenedFile } from '../core/commands';
 import {
   ED_ORIGIN,
@@ -68,13 +69,17 @@ export type MoodleRequest =
     };
 
 /**
- * What may be asked of Ed: the account with its courses, and the threads that
- * staff wrote in one course. Ed has no list of announcements alone (E7).
- * Reading this list marks nothing as read.
+ * What may be asked of Ed: the account with its courses, the threads that
+ * staff wrote in one course, and its lessons. Ed has no list of announcements
+ * alone (E7). None of these marks anything as read: the address of a lesson
+ * never gets the sign with which Ed counts it as viewed (`view`).
  */
 export type EdRequest =
   /** `token` is the student's sign-in. It goes to Ed only, into no message. */
   | Readonly<{ ed: 'account'; token: string }>
+  | Readonly<{ ed: 'lessons'; token: string; courseId: number }>
+  /** ed.ts takes only a lesson that is not timed. */
+  | Readonly<{ ed: 'lesson'; token: string; lessonId: number }>
   | Readonly<{
       ed: 'staffThreads';
       token: string;
@@ -105,10 +110,19 @@ const ED_PAUSE = 500;
 
 function edAddress(request: EdRequest): URL {
   if (request.ed === 'account') return new URL('/api/user', ED_ORIGIN);
-  if (request.ed !== 'staffThreads')
+  if (request.ed === 'lesson') {
+    const { lessonId } = request;
+    if (!Number.isSafeInteger(lessonId) || lessonId < 1)
+      throw refused('lesson');
+    return new URL(`/api/lessons/${lessonId}`, ED_ORIGIN);
+  }
+  if (request.ed !== 'staffThreads' && request.ed !== 'lessons')
     throw refused((request as { ed: string }).ed);
-  const { courseId, offset, sortKey } = request;
+  const { courseId } = request;
   if (!Number.isSafeInteger(courseId) || courseId < 1) throw refused('course');
+  if (request.ed === 'lessons')
+    return new URL(`/api/courses/${courseId}/lessons`, ED_ORIGIN);
+  const { offset, sortKey } = request;
   if (!Number.isSafeInteger(offset) || offset < 0) throw refused('offset');
   const url = new URL(`/api/courses/${courseId}/threads`, ED_ORIGIN);
   url.searchParams.set('filter', 'staff');
@@ -238,7 +252,13 @@ const LIMITS = {
   whole: 4 * 60_000,
 };
 
-function fileAddress(ask: FileAsk): string {
+/** Undefined when a slide names a file that is not on Ed's file host. */
+function fileAddress(ask: FileAsk): string | undefined {
+  if (ask.file === 'slide') {
+    if (!URL.canParse(ask.link)) throw refused('file');
+    const { origin, href } = new URL(ask.link);
+    return origin === ED_FILES ? href : undefined;
+  }
   if (ask.file === 'resource') {
     if (!Number.isSafeInteger(ask.cmid) || ask.cmid < 1) throw refused('item');
     const url = new URL('/mod/resource/view.php', MOODLE_ORIGIN);
@@ -262,8 +282,11 @@ function fileAddress(ask: FileAsk): string {
 function noFile(
   { origin, pathname, href }: URL,
   status: number,
+  from: FileAsk['file'],
 ): 'signedOut' | 'refused' | 'elsewhere' | 'unreachable' | undefined {
-  if (origin === MOODLE_ORIGIN) {
+  if (from === 'slide') {
+    if (origin !== ED_FILES) return 'elsewhere';
+  } else if (origin === MOODLE_ORIGIN) {
     if (pathname.startsWith('/login/')) return 'signedOut';
     // One of Moodle's pages instead, such as that of the unit.
     if (!href.startsWith(MOODLE_FILES) && status < 400) return 'refused';
@@ -322,6 +345,7 @@ export function createFileGate(
   const { largest, silence, whole } = { ...LIMITS, ...limits };
   return async (ask) => {
     const url = fileAddress(ask);
+    if (!url) return { kind: 'elsewhere' };
     const stop = new AbortController();
     let timer = setTimeout(() => stop.abort(), silence);
     const end = setTimeout(() => stop.abort(), whole);
@@ -334,7 +358,8 @@ export function createFileGate(
       stillHere();
       const response = await send(url, {
         method: 'GET',
-        credentials: 'include',
+        // Ed's file host knows no sign-in.
+        credentials: ask.file === 'slide' ? 'omit' : 'include',
         cache: 'no-store',
         redirect: 'follow',
         signal: stop.signal,
@@ -343,7 +368,7 @@ export function createFileGate(
         return {
           kind: (await wasRefused(url)) ? 'elsewhere' : 'unreachable',
         };
-      return await take(response, goesOn, stop.signal, largest);
+      return await take(response, ask.file, goesOn, stop.signal, largest);
     } catch {
       return { kind: 'unreachable' };
     } finally {
@@ -355,6 +380,7 @@ export function createFileGate(
 
 async function take(
   { url, status, headers, body }: Response,
+  from: FileAsk['file'],
   goesOn: () => void,
   stop: AbortSignal,
   largest: number,
@@ -364,7 +390,7 @@ async function take(
   stop.addEventListener('abort', leave);
 
   const address = new URL(url);
-  const why = noFile(address, status);
+  const why = noFile(address, status, from);
   if (why) {
     leave();
     return { kind: why };

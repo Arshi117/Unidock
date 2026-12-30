@@ -182,6 +182,33 @@ test('of the threads in a course only those of staff are asked for', async () =>
   expect(sent[1]?.init).toMatchObject({ method: 'GET', credentials: 'omit' });
 });
 
+test('lessons are asked for by their number, never with the sign that counts as viewing', async () => {
+  const { gate, sent } = recording(() => new Response(''));
+  await gate({ ed: 'lessons', token: TOKEN, courseId: 9001 });
+  await gate({ ed: 'lesson', token: TOKEN, lessonId: 5 });
+  // As if somebody had tried to add it.
+  await gate({
+    ed: 'lesson',
+    token: TOKEN,
+    lessonId: 6,
+    view: 1,
+  } as EdRequest);
+  expect(sent.map(({ url, init }) => [init.method, url])).toEqual([
+    ['GET', 'https://edstem.org/api/courses/9001/lessons'],
+    ['GET', 'https://edstem.org/api/lessons/5'],
+    ['GET', 'https://edstem.org/api/lessons/6'],
+  ]);
+  for (const wrong of [
+    { ed: 'lessons', courseId: 0 },
+    { ed: 'lesson', lessonId: 1.5 },
+    { ed: 'lesson', lessonId: '5?view=1' },
+  ])
+    await expect(
+      gate({ token: TOKEN, ...wrong } as unknown as EdRequest),
+    ).rejects.toThrow('does not know');
+  expect(sent).toHaveLength(3);
+});
+
 test('Ed gets one request at a time with a pause between, and Moodle does not wait', async () => {
   const history: string[] = [];
   let under = 0;
@@ -402,6 +429,40 @@ describe('a file that the student opened', () => {
     expect(await gate(SLIDES)).toEqual({
       kind: 'other',
       ...(name && { name }),
+    });
+  });
+
+  test('of a slide comes from Ed’s file host alone, without any sign-in', async () => {
+    const link = 'https://static.au.edusercontent.com/files/a?x=1';
+    const { gate, sent } = files(() => answer(link, ['%PDF-1.7']));
+    expect(await gate({ file: 'slide', link })).toMatchObject({ kind: 'pdf' });
+    expect(sent).toMatchObject([
+      { url: link, init: { method: 'GET', credentials: 'omit' } },
+    ]);
+    // Any other address is not asked at all.
+    for (const other of [
+      'https://example.com/files/a',
+      'http://static.au.edusercontent.com/files/a',
+      `${FILES}/a.pdf`,
+    ])
+      expect(await gate({ file: 'slide', link: other })).toEqual({
+        kind: 'elsewhere',
+      });
+    await expect(gate({ file: 'slide', link: 'a.pdf' })).rejects.toThrow();
+    expect(sent).toHaveLength(1);
+  });
+
+  test('of a slide is refused when it was sent on, and one of Moodle when it ends at Ed', async () => {
+    const link = 'https://static.au.edusercontent.com/files/a';
+    const away = files(() => answer(`${FILES}/a.pdf`, ['%PDF-1.7']));
+    expect(await away.gate({ file: 'slide', link })).toEqual({
+      kind: 'elsewhere',
+    });
+    const toEd = files(() => answer(link, ['%PDF-1.7']));
+    expect(await toEd.gate(SLIDES)).toEqual({ kind: 'elsewhere' });
+    const gone = files(() => answer(link, [''], { status: 404 }));
+    expect(await gone.gate({ file: 'slide', link })).toEqual({
+      kind: 'refused',
     });
   });
 

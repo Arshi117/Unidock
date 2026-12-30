@@ -85,7 +85,15 @@ type Way = Readonly<{
     | 'units'
     | 'settings'
     | `unit/${string}`;
+  /** The lesson to open, by the place it stands in, and a slide of it. */
+  lesson?: readonly [place: string, lesson: string, slide?: string];
 }>;
+
+const ONLY_ON_ED = new Set<ScreenName>([
+  'unitOnlyOnEd',
+  'unitEdLessons',
+  'unitNoLessons',
+]);
 
 async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   const { language = 'en', zone = 'Australia/Melbourne', calm = true } = way;
@@ -115,7 +123,7 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   const at =
     way.at ??
     (screen in ONE_SCREENS
-      ? `unit/${screen === 'unitOnlyOnEd' ? 'ed:903' : 'moodle:1'}`
+      ? `unit/${ONLY_ON_ED.has(screen) ? 'ed:903' : 'moodle:1'}`
       : screen in UNIT_SCREENS
         ? 'units'
         : screen in NEWS_SCREENS
@@ -128,6 +136,14 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   await page.goto(`${address}?${asked}#${at}`);
   await page.locator('h1').waitFor();
   await page.evaluate(() => document.fonts.ready);
+  if (way.lesson) {
+    const [place, lesson, slide] = way.lesson;
+    await page.locator('.week-list button', { hasText: place }).click();
+    await page.locator('.week-items button', { hasText: lesson }).click();
+    if (slide && (way.width ?? 1440) <= 800)
+      await page.locator('.slides h2 button').click();
+    if (slide) await page.locator('.slides li', { hasText: slide }).click();
+  }
   expect(faults).toEqual([]);
   return page;
 }
@@ -211,6 +227,16 @@ const focused = (page: Page) =>
     if (!activeElement || activeElement === body) return '(nothing)';
     return activeElement.textContent.trim();
   });
+
+/** Waits for it: a link changes the address first, and the page follows. */
+const focusOn = (page: Page, words: string) =>
+  page.waitForFunction(
+    (words) =>
+      document.activeElement !== document.body &&
+      document.activeElement?.textContent.includes(words),
+    words,
+    { timeout: 5000 },
+  );
 
 const NAMES = Object.keys({
   ...SCREENS,
@@ -360,6 +386,9 @@ const wide = (page: Page) =>
     ].some(over);
   });
 
+const IN_WEEK = 'Week 10: Estuaries';
+const LESSON = 'Lesson 10: Sampling a shoreline';
+
 describe.concurrent('every state', () => {
   // One test for each look, so that a busy computer has time for all of them.
   const states: [ScreenName, Way][] = [
@@ -371,6 +400,14 @@ describe.concurrent('every state', () => {
     ['unitOnlyOnEd', { at: 'unit/ed:903/deadlines' }],
     ...Object.values(TEXTS_AT).map((at): [ScreenName, Way] => ['unit', { at }]),
     ['unit', { at: SLIDES_AT }],
+    ...[
+      [IN_WEEK, LESSON, 'Where to start'] as const,
+      [IN_WEEK, LESSON, 'Field sheet'] as const,
+      [IN_WEEK, LESSON, 'Add up the counts'] as const,
+      ['Extras', 'Practice test'] as const,
+      ['Extras', 'Empty so far'] as const,
+    ].map((lesson): [ScreenName, Way] => ['unitLessons', { lesson }]),
+    ['unitLessonsFault', { lesson: ['Extras', 'How to measure'] }],
   ];
   for (const [name, way] of states)
     for (const look of LOOKS) {
@@ -419,6 +456,8 @@ describe.concurrent('every state', () => {
       'todayPartly',
       'unit',
       'unitCompleted',
+      'unitLessons',
+      'unitEdLessons',
     ] as const)
       test(`${state}: fits into a window of ${width} px`, async ({ open }) => {
         const page = await open(state, { width, height: 720 });
@@ -448,6 +487,32 @@ describe.concurrent('every state', () => {
       expect(await wide(page)).toBe(false);
       expect(shown?.width).toBeGreaterThan(width === 320 ? 230 : 500);
       expect(shown?.height).toBeGreaterThanOrEqual(420);
+    });
+
+  for (const width of [900, 800, 320])
+    test(`a lesson fits into a window of ${width} px, and its list folds in a narrow one`, async ({
+      open,
+    }) => {
+      const page = await open('unitLessons', {
+        width,
+        height: 720,
+        lesson: [IN_WEEK, LESSON, 'Add up the counts'],
+      });
+      expect(await wide(page)).toBe(false);
+      const list = page.locator('.slides ol');
+      const fold = page.locator('.slides h2 button');
+      expect(await list.isVisible()).toBe(width === 900);
+      expect(await fold.isVisible()).toBe(width !== 900);
+      if (width === 900) return;
+      expect(await fold.innerText()).toContain('Slide 6 of 7');
+      await fold.press('Enter');
+      expect(await fold.getAttribute('aria-expanded')).toBe('true');
+      await list.waitFor();
+      expect(await wide(page)).toBe(false);
+      expect(await findings(page)).toEqual([]);
+      await list.getByRole('button', { name: 'What to count' }).press('Enter');
+      await list.waitFor({ state: 'hidden' });
+      expect(await focused(page)).toBe('What to count');
     });
 
   test('"Undo" fits into a narrow window', async ({ open }) => {
@@ -1729,7 +1794,9 @@ describe.concurrent('the page of a unit', () => {
     const inside = () =>
       page.evaluate(() => document.activeElement?.tagName === 'IFRAME');
     const way: boolean[] = [];
-    for (let n = 0; n < 60 && way.at(-1) !== false; n += 1) {
+    // The browser's own viewer swallows the key until it has loaded.
+    const end = Date.now() + 15_000;
+    while (Date.now() < end && way.at(-1) !== false) {
       await page.keyboard.press('Tab');
       const now = await inside();
       if (now || way.length > 0) way.push(now);
@@ -1738,7 +1805,7 @@ describe.concurrent('the page of a unit', () => {
     await page
       .getByRole('link', { name: 'Back to Week 10: Estuaries' })
       .press('Enter');
-    expect(await focused(page)).toContain('Slides 10');
+    await focusOn(page, 'Slides 10');
   });
 
   test('a file is fetched only by a press, and forgotten once it is left', async ({
@@ -1849,7 +1916,7 @@ describe.concurrent('the page of a unit', () => {
     await viewer.locator('iframe').waitFor();
     expect(await focused(page)).toBe('map.pdf');
     await viewer.getByRole('link', { name: /^Back to/ }).press('Enter');
-    expect(await focused(page)).toContain('Field photos');
+    await focusOn(page, 'Field photos');
     expect(await files.count()).toBe(3);
     // Its address alone leads to its week.
     await page.goBack();
@@ -1904,7 +1971,7 @@ describe.concurrent('the page of a unit', () => {
       'https://edstem.org/au/courses/901/lessons',
     );
     expect(await page.locator('main').innerText()).toContain(
-      'Unidock does not read Ed lessons yet.',
+      'Its lessons on Ed have not been read yet.',
     );
     expect(await page.locator('.nearest').innerText()).toMatch(
       /Next deadline\nWeekly quiz 10[\s\S]*Newest announcement\nBoats leave/,
@@ -1946,11 +2013,282 @@ describe.concurrent('the page of a unit', () => {
     }
   });
 
+  test('a lesson stands in the week with its number, or under its own module', async ({
+    open,
+  }) => {
+    const page = await open('unitLessons');
+    const places = page.locator('.week-list button');
+    const names = await places.locator('> span').allTextContents();
+    expect([names.slice(0, 3), names.slice(-2)]).toEqual([
+      ['Week 12', 'Week 11', IN_WEEK],
+      ['Extras', 'Lessons on Ed'],
+    ]);
+    const rows = async (place: string | RegExp) => {
+      await places.filter({ hasText: place }).click();
+      return page
+        .locator('.week-items ul')
+        .last()
+        .locator('.row')
+        .allInnerTexts();
+    };
+    expect(await rows('Extras')).toEqual([
+      'Practice test\nEd lesson, 45 minutes, starts on Ed',
+      'How to measure\nEd lesson, 0 of 3 slides done',
+      'Old field notes\nEd lesson, No longer on Ed',
+      'Empty so far\nEd lesson',
+    ]);
+    expect(await rows('Lessons on Ed')).toEqual([
+      'Welcome\nEd lesson, Done on Ed',
+    ]);
+    expect(await rows('Week 12')).toEqual([
+      'Week 12: Tide tables\nEd lesson, Not released yet',
+    ]);
+    // It leads nowhere.
+    expect(await button(page, /^Week 12: Tide tables/).count()).toBe(0);
+    expect(await rows(IN_WEEK)).toEqual([
+      `${LESSON}\nEd lesson, 3 of 7 slides done`,
+    ]);
+    expect(await page.locator('.week-items h3').last().innerText()).toBe(
+      'Lessons on Ed',
+    );
+    // Nothing says any more that they are not read.
+    expect(await page.locator('main .banner').count()).toBe(0);
+  });
+
+  test('its slides count in the progress of its week and of the unit', async ({
+    open,
+  }) => {
+    const share = async (screen: ScreenName) => {
+      const page = await open(screen);
+      const bar = page.locator('.progress progress');
+      const week = page.locator('.week-list button', { hasText: IN_WEEK });
+      return [
+        Number(await bar.getAttribute('value')),
+        Number(await bar.getAttribute('max')),
+        await week.locator('small .unseen').innerText(),
+      ] as const;
+    };
+    const [done, all, week] = await share('unit');
+    const now = await share('unitLessons');
+    // 3 of 7, 0 of 45 minutes' 3, 0 of 3 not released, 0 of 3, and 2 of 2.
+    expect(now.slice(0, 2)).toEqual([done + 5, all + 18]);
+    const [first = 0, second = 0] = (week.match(/\d+/g) ?? []).map(Number);
+    expect(now[2]).toBe(`${first + 3} of ${second + 7} done`);
+  });
+
+  test('a lesson opens inside Unidock by keyboard, with its slides beside the open one, and the way back leads to its row', async ({
+    open,
+  }) => {
+    const page = await open('unitLessons');
+    await button(page, new RegExp(`^${LESSON}`)).press('Enter');
+    // The first one that is not done.
+    expect(await focused(page)).toBe('What to count');
+    const viewer = page.locator('.viewer');
+    expect(await viewer.innerText()).toContain('Slide 4 of 7');
+    expect(await viewer.innerText()).toContain('Count from the top left');
+    expect(await page.locator('.slides li').allInnerTexts()).toHaveLength(7);
+    const current = page.locator('.slides [aria-current=true]');
+    expect(await current.innerText()).toContain('What to count');
+    await button(page, 'Previous').press('Enter');
+    await viewer.locator('iframe').waitFor();
+    expect(await focused(page)).toBe('Field sheet');
+    expect(await viewer.innerText()).toContain('Slide 3 of 7, Done on Ed');
+    await button(page, 'Previous').press('Enter');
+    expect(await viewer.innerText()).toContain('There is no text in it on Ed.');
+    await button(page, 'Previous').press('Enter');
+    expect(await focused(page)).toBe('Where to start');
+    expect(await button(page, 'Previous').isDisabled()).toBe(true);
+    expect(await sent(page)).toEqual(['opened', 'readLesson', 'openSlide']);
+    await button(page, `Back to ${IN_WEEK}`).press('Enter');
+    expect(await focused(page)).toContain(LESSON);
+  });
+
+  test('a slide shows its text with pictures, and names what opens on Ed', async ({
+    open,
+  }) => {
+    const on = 'https://edstem.org/au/courses/901/lessons/501/slides/';
+    const page = await open('unitLessons', {
+      lesson: [IN_WEEK, LESSON, 'Where to start'],
+    });
+    const viewer = page.locator('.viewer');
+    const way = (name: RegExp | string) =>
+      viewer.getByRole('link', { name }).last().getAttribute('href');
+    expect(await viewer.getByAltText('The line').count()).toBe(1);
+    expect(await viewer.locator('.text').innerText()).toMatch(
+      /Start at the low tide line\.[\s\S]*Film of the day Opens on Ed/,
+    );
+    expect(await way(/^Opens on Ed/)).toBe(`${on}1`);
+    expect(await way(/^Open on Ed/)).toBe(`${on}1`);
+    const slides = page.locator('.slides');
+    await slides.getByRole('button', { name: /Check yourself/ }).click();
+    expect(await viewer.innerText()).toMatch(/Quiz\s+Opens on Ed/);
+    expect(await way(/^Opens on Ed/)).toBe(`${on}5`);
+    await slides.getByRole('button', { name: /Add up the counts/ }).click();
+    expect(await viewer.innerText()).toMatch(
+      /adds up one frame[\s\S]*Code task\s+Opens on Ed/,
+    );
+    await button(page, 'Next').click();
+    expect(await focused(page)).toBe('No title');
+    expect(await viewer.innerText()).toMatch(
+      /A part that cannot be shown here\s+Opens on Ed/,
+    );
+    expect(await button(page, 'Next').isDisabled()).toBe(true);
+  });
+
+  test('a timed lesson shows its length and starts on Ed; nothing of it is asked for', async ({
+    open,
+  }) => {
+    const page = await open('unitLessons', {
+      lesson: ['Extras', 'Practice test'],
+    });
+    const viewer = page.locator('.viewer');
+    expect(await focused(page)).toBe('Practice test');
+    expect(await viewer.innerText()).toContain('45 minutes, once you start.');
+    expect(
+      await viewer
+        .getByRole('link', { name: /^Start on Ed/ })
+        .getAttribute('href'),
+    ).toBe('https://edstem.org/au/courses/901/lessons/502');
+    expect(await sent(page)).toEqual(['opened']);
+  });
+
+  test('each state of a lesson is said: not read, on its way, failed, empty, gone', async ({
+    open,
+  }) => {
+    const measure = ['Extras', 'How to measure'] as const;
+    const page = await open('unitLessons', { lesson: measure });
+    await page.locator('.viewer').getByText('Fresh.').waitFor();
+    const slow = await open('unitLessonsReading', { lesson: measure });
+    expect(await slow.locator('.viewer [aria-busy=true]').count()).toBe(1);
+    // What was read before is there at once.
+    const known = await open('unitLessonsReading', {
+      lesson: [IN_WEEK, LESSON],
+    });
+    expect(await known.locator('.viewer').innerText()).toMatch(
+      /Read [^\n]*Updating[\s\S]*Count from the top left/,
+    );
+    const failed = await open('unitLessonsFault', { lesson: measure });
+    await failed.getByText('This could not be read just now.').waitFor();
+    await button(failed, 'Try again').click();
+    expect(await sent(failed)).toEqual(['opened', 'readLesson', 'readLesson']);
+    const empty = await open('unitLessons', {
+      lesson: ['Extras', 'Empty so far'],
+    });
+    await empty.getByText('There are no slides in this lesson yet.').waitFor();
+    const gone = await open('unitLessons', {
+      lesson: ['Extras', 'Old field notes'],
+    });
+    expect(await gone.locator('.viewer').innerText()).toMatch(
+      /No longer on Ed[\s\S]*At nine\./,
+    );
+    expect(
+      await gone
+        .locator('.viewer')
+        .getByRole('link', { name: /^Open on Ed/ })
+        .count(),
+    ).toBe(0);
+    expect(await sent(gone)).toEqual(['opened']);
+  });
+
+  test('the PDF of a slide that is not there says so, and is forgotten once it is left', async ({
+    open,
+  }) => {
+    const page = await open('unitLessons', { lesson: [IN_WEEK, LESSON] });
+    await becomes(page, 'refused');
+    const slides = page.locator('.slides');
+    await slides.getByRole('button', { name: /Field sheet/ }).click();
+    await page.getByText('Ed did not give this file.').waitFor();
+    await becomes(page, 'elsewhere');
+    await button(page, 'Try again').click();
+    await page.getByText('It opens on Ed.').waitFor();
+    await becomes(page, 'pdf');
+    await button(page, 'Try again').click();
+    await page.locator('.viewer iframe').waitFor();
+    await button(page, 'Next').click();
+    expect(await page.locator('iframe').count()).toBe(0);
+    await button(page, 'Previous').click();
+    await page.locator('.viewer iframe').waitFor();
+    expect(await sent(page)).toEqual([
+      'opened',
+      'readLesson',
+      ...Array(4).fill('openSlide'),
+    ]);
+  });
+
+  test('one PDF after another is fetched anew, never shown under the name of the next', async ({
+    open,
+  }) => {
+    const page = await open('unitLessons', {
+      lesson: ['Lessons on Ed', 'Welcome'],
+    });
+    await page.locator('.viewer iframe').waitFor();
+    await becomes(page, 'other');
+    await button(page, 'Next').click();
+    await page.getByText('Unidock shows PDF files only').waitFor();
+    expect(await focused(page)).toBe('Map of the pier');
+    expect(await page.locator('.viewer iframe').count()).toBe(0);
+  });
+
+  test('"Materials" leads from an open lesson back to the weeks', async ({
+    open,
+  }) => {
+    const page = await open('unitLessons', { lesson: [IN_WEEK, LESSON] });
+    await page.locator('.viewer').waitFor();
+    await parts(page).getByRole('link', { name: 'Materials' }).click();
+    await items(page).first().waitFor({ timeout: 5000 });
+    expect(await page.locator('.viewer').count()).toBe(0);
+  });
+
+  test('with the network off a saved lesson still opens, and its files say why not', async ({
+    open,
+  }) => {
+    const page = await open('unitLessons');
+    await page.context().setOffline(true);
+    await button(page, new RegExp(`^${LESSON}`)).click();
+    await page.getByText('Count from the top left').waitFor();
+    await button(page, 'Previous').click();
+    await page.locator('.viewer').getByText('Needs a connection').waitFor();
+    expect(await sent(page)).toEqual(['opened']);
+  });
+
+  test('lessons that were not read for a while say so, and each by name', async ({
+    open,
+  }) => {
+    const page = await open('unitLessonsOld');
+    const main = page.locator('main');
+    expect(await main.innerText()).toContain(
+      'The lessons on Ed could not be read lately. They are shown as they were yesterday 21:14.',
+    );
+    const banner = main.locator('.banner', { hasText: '1 item could not' });
+    const link = banner.getByRole('link', { name: /^How to measure/ });
+    expect(await link.getAttribute('href')).toBe(
+      'https://edstem.org/au/courses/901/lessons/504',
+    );
+  });
+
+  test('a unit that is only on Ed shows its modules, or that there are no lessons', async ({
+    open,
+  }) => {
+    const page = await open('unitEdLessons');
+    expect(
+      await page.locator('.week-list button > span').allTextContents(),
+    ).toEqual(['First steps', 'Extras']);
+    // On the first module with something left to do.
+    expect(await page.locator('.week-items h2').innerText()).toBe('Extras');
+    expect(await page.locator('main .banner').count()).toBe(0);
+    const none = await open('unitNoLessons');
+    expect(await none.locator('main').innerText()).toContain(
+      'This unit is only on Ed. There are no lessons on Ed yet.',
+    );
+  });
+
   test('a unit that is only on Ed says so in each part', async ({ open }) => {
     const page = await open('unitOnlyOnEd');
     const main = page.locator('main');
-    expect(await main.innerText()).toContain('This unit is only on Ed.');
-    expect(await main.innerText()).not.toMatch(/has not been read|Moodle/);
+    expect(await main.innerText()).toContain(
+      'This unit is only on Ed. Its lessons on Ed have not been read yet.',
+    );
+    expect(await main.innerText()).not.toMatch(/Moodle/);
     await parts(page).getByRole('link', { name: 'Deadlines' }).click();
     await page.getByText('does not read dates on Ed yet').waitFor();
     await parts(page).getByRole('link', { name: 'Announcements' }).click();

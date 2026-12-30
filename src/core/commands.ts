@@ -1,4 +1,10 @@
-import { type Piece, piecesOf, type Shelf } from './material';
+import {
+  type EdShelf,
+  mayReadLesson,
+  type Piece,
+  piecesOf,
+  type Shelf,
+} from './material';
 import { readChange, type SettingChange } from './settings';
 import type { Group, UnitKey } from './units';
 
@@ -25,10 +31,13 @@ export function readEdSignIn(message: unknown): EdSignIn | undefined {
     : undefined;
 }
 
-/** One file on Moodle: an item of its own, or one in a folder. */
+/**
+ * One file on Moodle, an item of its own or one in a folder, or the PDF of a
+ * slide on Ed.
+ */
 export type FileAsk =
   | Readonly<{ file: 'resource'; cmid: number }>
-  | Readonly<{ file: 'folder'; link: string }>;
+  | Readonly<{ file: 'folder' | 'slide'; link: string }>;
 
 /**
  * What became of a file that the student opened. It goes to the page that
@@ -72,6 +81,20 @@ export function fileAsked(
   return file && { file: 'folder', link: file.link };
 }
 
+/** The same for the PDF of a slide on Ed. */
+export function slideAsked(
+  { list, slides }: EdShelf,
+  lesson: number,
+  slide: number,
+): FileAsk | undefined {
+  const known = list.lessons.find(({ id }) => id === lesson);
+  if (!known || !mayReadLesson(known)) return undefined;
+  const link = slides
+    .get(lesson)
+    ?.slides.find(({ id, kind }) => id === slide && kind === 'pdf')?.file;
+  return link ? { file: 'slide', link } : undefined;
+}
+
 /** Everything a page can ask the background program to do (D-17). */
 export type Command =
   /** The student pressed "Sync now". */
@@ -99,6 +122,20 @@ export type Command =
       readonly link?: string;
       readonly to: string;
     }
+  /** The student opened a lesson on Ed: read it now. */
+  | {
+      readonly type: 'readLesson';
+      readonly unit: UnitKey;
+      readonly lesson: number;
+    }
+  /** The student opened the PDF of a slide. As with `openFile`. */
+  | {
+      readonly type: 'openSlide';
+      readonly unit: UnitKey;
+      readonly lesson: number;
+      readonly slide: number;
+      readonly to: string;
+    }
   /** The student moved a unit to the other group (A-15). */
   | {
       readonly type: 'moveUnit';
@@ -123,6 +160,8 @@ const isGroup = (value: unknown): value is Group =>
   value === 'semester' || value === 'completed';
 const isItem = (value: unknown): value is `moodle:${number}` =>
   typeof value === 'string' && /^moodle:[1-9]\d*$/.test(value);
+const isNumber = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && Number(value) > 0;
 /** A name that nobody else listens to. */
 const isChannel = (value: unknown): value is string =>
   typeof value === 'string' &&
@@ -165,6 +204,17 @@ export function readCommand(message: unknown): Command | undefined {
     if (!isUnitKey(unit) || !isItem(item) || !isChannel(to)) return undefined;
     if (link !== undefined && typeof link !== 'string') return undefined;
     return { type: 'openFile', unit, item, to, ...(link && { link }) };
+  }
+  if (message.type === 'readLesson' || message.type === 'openSlide') {
+    if (!('unit' in message) || !('lesson' in message)) return undefined;
+    const { type, unit, lesson } = message;
+    if (!isUnitKey(unit) || !isNumber(lesson)) return undefined;
+    if (type === 'readLesson') return { type: 'readLesson', unit, lesson };
+    const slide = 'slide' in message ? message.slide : undefined;
+    const to = 'to' in message ? message.to : undefined;
+    return isNumber(slide) && isChannel(to)
+      ? { type: 'openSlide', unit, lesson, slide, to }
+      : undefined;
   }
   if (message.type === 'syncUnit')
     return 'unit' in message && isUnitKey(message.unit)

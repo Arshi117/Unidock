@@ -1,7 +1,18 @@
 import { describe, expect, test } from 'vitest';
-import { createEd, readAccount, readThreads, signInEnds, toHtml } from './ed';
+import type { ReadableLesson } from '../core/material';
+import {
+  createEd,
+  readAccount,
+  readLessons,
+  readSlides,
+  readThreads,
+  signInEnds,
+  toHtml,
+} from './ed';
 import {
   accountAnswer,
+  lessonAnswer,
+  lessonsAnswer,
   madeUpEdGate,
   SIGNED_OUT,
   TOKEN,
@@ -267,5 +278,191 @@ describe('Ed’s text as HTML', () => {
       html('<paragraph>&lt;img src=x onerror=alert(1)&gt;</paragraph>'),
     ).toBe('<p>&#60;img src=x onerror=alert(1)&#62;</p>');
     expect(html('<constructor>a</constructor>')).toContain('a<object');
+  });
+});
+
+describe('lessons', () => {
+  test('are listed in the order of Ed’s page, with how they stand', () => {
+    const answer = lessonsAnswer(
+      [
+        { id: 3, index: null },
+        {
+          id: 2,
+          index: 2,
+          title: ' Tides ',
+          module_id: 5,
+          status: 'completed',
+          slides: [{ id: 1 }, { id: 2 }],
+        },
+        { id: 1, index: 1, first_viewed_at: '2026-08-01T09:00:00+10:00' },
+        { id: 4, index: 3, last_viewed_slide_id: 7, status: 'made up' },
+        { id: 5, index: 4, is_hidden: true },
+        { id: 6, index: 5, is_unlisted: true },
+      ],
+      [{ id: 5, name: ' Week 2 ' }],
+    );
+    const found = readLessons(answer);
+    expect(found).toMatchObject({
+      ok: true,
+      value: {
+        modules: [{ id: 5, name: 'Week 2' }],
+        lessons: [
+          { id: 1, open: true, timed: false, status: 'begun', slides: 1 },
+          { id: 2, name: 'Tides', module: 5, status: 'done', slides: 2 },
+          { id: 4, status: 'begun' },
+          { id: 3, status: 'new' },
+        ],
+      },
+    });
+    expect(found.ok && found.value.lessons).toHaveLength(4);
+  });
+
+  test('a timed one has its length, and one not released says so', () => {
+    const found = readLessons(
+      lessonsAnswer([
+        { id: 1, is_timed: true, timer_duration: 45 },
+        { id: 2, is_timed: true, timer_duration: 3600 },
+        { id: 3, timer_duration: 60 },
+        { id: 4, state: 'scheduled' },
+        { id: 5, openable: false },
+      ]),
+    );
+    expect(found.ok && found.value.lessons).toMatchObject([
+      { timed: true, minutes: 45 },
+      // No test takes that many minutes: the number means something else.
+      { timed: true },
+      { timed: false },
+      { open: false, later: true },
+      { open: false },
+    ]);
+    const minutes = found.ok && found.value.lessons.map((one) => one.minutes);
+    expect(minutes).toEqual([45, undefined, undefined, undefined, undefined]);
+  });
+
+  test('its sign differs once something in it may have changed', () => {
+    const signs = [
+      {},
+      { title: 'Other' },
+      { updated_at: '2026-08-01T09:00:00+10:00' },
+      { slides: [{ id: 1 }, { id: 2 }] },
+      { state: 'closed' },
+      { status: 'completed' },
+      { last_viewed_slide_id: 4 },
+    ].map((change) => {
+      const found = readLessons(lessonsAnswer([{ id: 1, ...change }]));
+      return found.ok && found.value.lessons[0]?.sign;
+    });
+    expect(new Set(signs).size).toBe(signs.length);
+  });
+
+  test('each kind of slide keeps what can be shown, and an unknown one its name', () => {
+    const words =
+      '<document version="2.0"><paragraph>Do this.</paragraph></document>';
+    const slides = readSlides(
+      lessonAnswer({
+        id: 1,
+        slides: [
+          { id: 1, status: 'completed' },
+          {
+            id: 2,
+            type: 'pdf',
+            content: '',
+            file_url: 'https://static.au.edusercontent.com/files/a',
+          },
+          { id: 3, type: 'pdf', content: '', file_url: '' },
+          { id: 4, type: 'code', content: words },
+          { id: 5, type: 'quiz', content: '' },
+          { id: 6, type: 'video', content: '' },
+          { id: 7, type: 'webpage', content: '' },
+          { id: 8, type: 'jupyter', content: 'made up', title: ' Notebook ' },
+          { id: 9, type: 'constructor', content: '' },
+          { id: 10, content: '' },
+          { id: 11, is_hidden: true },
+        ],
+      }),
+      1,
+    );
+    expect(slides.ok && slides.value).toEqual([
+      {
+        id: 1,
+        name: 'Made-up slide 1',
+        kind: 'text',
+        done: true,
+        html: '<p>Made up.</p>',
+      },
+      {
+        id: 2,
+        name: 'Made-up slide 2',
+        kind: 'pdf',
+        done: false,
+        file: 'https://static.au.edusercontent.com/files/a',
+      },
+      { id: 3, name: 'Made-up slide 3', kind: 'pdf', done: false },
+      {
+        id: 4,
+        name: 'Made-up slide 4',
+        kind: 'code',
+        done: false,
+        html: '<p>Do this.</p>',
+      },
+      { id: 5, name: 'Made-up slide 5', kind: 'quiz', done: false },
+      { id: 6, name: 'Made-up slide 6', kind: 'video', done: false },
+      { id: 7, name: 'Made-up slide 7', kind: 'web', done: false },
+      { id: 8, name: 'Notebook', kind: 'other', done: false },
+      { id: 9, name: 'Made-up slide 9', kind: 'other', done: false },
+      {
+        id: 10,
+        name: 'Made-up slide 10',
+        kind: 'text',
+        done: false,
+        html: '',
+      },
+    ]);
+  });
+
+  test('the slides stand in their own order', () => {
+    const slides = readSlides(
+      lessonAnswer({
+        id: 1,
+        slides: [
+          { id: 7, index: 2 },
+          { id: 8, index: 1 },
+        ],
+      }),
+      1,
+    );
+    expect(slides.ok && slides.value.map(({ id }) => id)).toEqual([8, 7]);
+  });
+
+  test('an answer that is refused, changed, of another lesson or of a timed one gives nothing', async () => {
+    const failed = (answer: Answer) => {
+      const [list, one] = [readLessons(answer), readSlides(answer, 1)];
+      return [!list.ok && list.reason, !one.ok && one.reason];
+    };
+    expect(failed(SIGNED_OUT)).toEqual(['signedOut', 'signedOut']);
+    expect(failed(TOO_MANY)).toEqual(['tooMany', 'tooMany']);
+    expect(failed({ kind: 'none' })).toEqual(['unreachable', 'unreachable']);
+    expect(failed(text(403, '{}'))).toEqual(['notAllowed', 'notAllowed']);
+    expect(failed(text(200, '<html>'))).toEqual(['changed', 'changed']);
+    expect(failed(text(200, '{"lessons":[{"id":1}],"modules":[]}'))).toEqual([
+      'changed',
+      'changed',
+    ]);
+    const changed = { ok: false, reason: 'changed' };
+    expect(readSlides(lessonAnswer({ id: 2 }), 1)).toEqual(changed);
+    for (const is_timed of [true, null, undefined])
+      expect(readSlides(lessonAnswer({ id: 1, is_timed }), 1)).toEqual(changed);
+  });
+
+  test('a list and a lesson are one request each', async () => {
+    const { gate, requests } = madeUpEdGate({ lessons: { 9001: [{ id: 4 }] } });
+    const ed = createEd(gate);
+    const list = await ed.lessons(TOKEN, 9001);
+    const [lesson] = list.ok ? list.value.lessons : [];
+    await ed.slides(TOKEN, lesson as ReadableLesson);
+    expect(requests).toEqual([
+      { ed: 'lessons', token: TOKEN, courseId: 9001 },
+      { ed: 'lesson', token: TOKEN, lessonId: 4 },
+    ]);
   });
 });

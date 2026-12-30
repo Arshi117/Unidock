@@ -7,14 +7,20 @@ import {
 } from 'react';
 import type { Command, OpenedFile } from '../core/commands';
 import {
+  type EdShelf,
   type FolderFile,
   itemPath,
   mayRead,
+  mayReadLesson,
   type Part,
+  type SavedLesson,
   type SavedPiece,
+  type SavedSlides,
   type SavedText,
+  type Slide,
+  type SlideKind,
 } from '../core/material';
-import { MOODLE_ORIGIN, MOODLE_START } from '../university/monash';
+import { ED_START, MOODLE_ORIGIN, MOODLE_START } from '../university/monash';
 import { Cleaned } from './Cleaned';
 import { Ink } from './ink';
 import { useLook } from './look';
@@ -42,6 +48,20 @@ export const isWaiting = ({ piece, part, saved }: Omit<Content, 'read'>) =>
   !part.files &&
   saved?.readAt === undefined;
 
+/** Something is on its way. */
+function Reading() {
+  const { t } = useLook();
+  return (
+    <div className="bars" aria-busy="true">
+      <span className="unseen">{t.updating}</span>
+      {Array.from({ length: 3 }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: they are all alike
+        <i key={i} />
+      ))}
+    </div>
+  );
+}
+
 /**
  * Why nothing can be shown, and what to do about it. The same words for a text
  * and a folder.
@@ -49,25 +69,14 @@ export const isWaiting = ({ piece, part, saved }: Omit<Content, 'read'>) =>
 function Instead({ content }: { content: Content }) {
   const { t, online } = useLook();
   const { piece, state, read } = content;
-  if (state === 'reading')
-    return (
-      <div className="bars" aria-busy="true">
-        <span className="unseen">{t.updating}</span>
-        {Array.from({ length: 3 }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: they are all alike
-          <i key={i} />
-        ))}
-      </div>
-    );
+  if (state === 'reading') return <Reading />;
   const waits = isWaiting(content);
   const canRead = piece.open && !piece.gone;
   return (
     <div className="instead">
       <p>
         {!canRead
-          ? piece.gone
-            ? t.itemGone
-            : t.notOpen
+          ? fill(piece.gone ? t.itemGone : t.notOpen, { site: 'Moodle' })
           : state === 'failed'
             ? t.textFailed
             : waits
@@ -90,7 +99,14 @@ function Instead({ content }: { content: Content }) {
 }
 
 /** When what is shown was read, and whether a newer try failed. */
-function Since({ content: { saved, state } }: { content: Content }) {
+function Since({
+  content: { saved, state },
+}: {
+  content: Readonly<{
+    saved: Pick<SavedText, 'readAt'> | undefined;
+    state: Content['state'];
+  }>;
+}) {
   const { t, write } = useLook();
   if (saved?.readAt === undefined) return null;
   const time = write.since(saved.readAt);
@@ -133,14 +149,14 @@ export function Viewer({
         {!isOpen && saved?.readAt !== undefined && (
           <>
             <br />
-            {piece.gone ? t.itemGone : t.notOpen}
+            {fill(piece.gone ? t.itemGone : t.notOpen, { site: 'Moodle' })}
           </>
         )}
       </p>
       {saved?.html === undefined ? (
         <Instead content={content} />
       ) : saved.html === '' ? (
-        <p>{t.textEmpty}</p>
+        <p>{fill(t.textEmpty, { site: 'Moodle' })}</p>
       ) : (
         <Cleaned
           html={saved.html}
@@ -152,17 +168,23 @@ export function Viewer({
   );
 }
 
+type Unanswered<T> = T extends unknown ? Omit<T, 'to'> : never;
+/** What asks for a file; `to` is added where it is sent. */
+type FileCommand = Unanswered<
+  Extract<Command, { type: 'openFile' | 'openSlide' }>
+>;
+
 /** How long an answer may take that was already sent. */
 const ON_ITS_WAY = 5000;
 
 /**
- * Has one file fetched and waits for what became of it. It comes over a
+ * Has one file or slide fetched and waits for what became of it. It comes over a
  * channel of its own, because a message between the parts of an extension
  * cannot hold a file.
  */
 export async function fetchFile(
   send: (command: Command) => Promise<void>,
-  asked: Omit<Extract<Command, { type: 'openFile' }>, 'type' | 'to'>,
+  asked: FileCommand,
 ): Promise<OpenedFile> {
   const to = crypto.randomUUID();
   const channel = new BroadcastChannel(to);
@@ -170,7 +192,7 @@ export async function fetchFile(
     const came = new Promise<OpenedFile>((resolve) => {
       channel.onmessage = ({ data }) => resolve(data);
     });
-    await send({ type: 'openFile', ...asked, to });
+    await send({ ...asked, to });
     return await Promise.race([
       came,
       new Promise<OpenedFile>((resolve) =>
@@ -214,38 +236,14 @@ export function FileViewer({
   open: () => void;
   back: ReactNode;
 }) {
-  const { t, online } = useLook();
+  const { t } = useLook();
   const title = useRef<HTMLHeadingElement>(null);
   // Its row is gone, so the keyboard goes on here.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each item
   useEffect(() => title.current?.focus(), [piece.id]);
   const { inFolder, state } = file ?? {};
-  const opened = state === 'reading' ? undefined : state;
-  const canShow = opened?.kind === 'pdf' && navigator.pdfViewerEnabled;
-  const canLoad =
-    opened?.kind === 'pdf' ||
-    opened?.kind === 'other' ||
-    opened?.kind === 'tooLarge';
   const canOpen = piece.open && !piece.gone;
   const name = inFolder?.name ?? (piece.name || t.noName);
-  const about =
-    opened && 'name' in opened && opened.name !== name ? opened.name : '';
-  const size =
-    opened && 'size' in opened && opened.size ? inWords(opened.size) : '';
-  const words =
-    state === 'reading'
-      ? t.fetchingFile
-      : !canOpen
-        ? piece.gone
-          ? t.itemGone
-          : t.notOpen
-        : !opened
-          ? t.fileNotKept
-          : opened.kind !== 'pdf'
-            ? t[WHY[opened.kind]]
-            : canShow
-              ? ''
-              : t.noPdfViewer;
   return (
     <Panel className="viewer">
       <div className="actions">
@@ -259,35 +257,85 @@ export function FileViewer({
       <h2 ref={title} tabIndex={-1}>
         {name}
       </h2>
+      <OneFile
+        name={name}
+        site="Moodle"
+        state={state}
+        closed={
+          canOpen
+            ? undefined
+            : fill(piece.gone ? t.itemGone : t.notOpen, { site: 'Moodle' })
+        }
+        link={inFolder?.link ?? `${itemPath(piece)}&redirect=1`}
+        open={open}
+      />
+    </Panel>
+  );
+}
+
+/** A file below its title: what is in it, or why not and what can be done. */
+function OneFile({
+  name,
+  site,
+  state,
+  closed,
+  link,
+  open,
+}: {
+  name: string;
+  site: string;
+  state: ShownFile['state'] | undefined;
+  /** Why it cannot be opened at all. */
+  closed?: string | undefined;
+  /** Where it can be downloaded. */
+  link: string;
+  open: () => void;
+}) {
+  const { t, online } = useLook();
+  const opened = state === 'reading' ? undefined : state;
+  const canShow = opened?.kind === 'pdf' && navigator.pdfViewerEnabled;
+  const canLoad =
+    opened?.kind === 'pdf' ||
+    opened?.kind === 'other' ||
+    opened?.kind === 'tooLarge';
+  const about =
+    opened && 'name' in opened && opened.name !== name ? opened.name : '';
+  const size =
+    opened && 'size' in opened && opened.size ? inWords(opened.size) : '';
+  const words =
+    state === 'reading'
+      ? t.fetchingFile
+      : (closed ??
+        (!opened
+          ? t.fileNotKept
+          : opened.kind !== 'pdf'
+            ? fill(t[WHY[opened.kind]], { site })
+            : canShow
+              ? ''
+              : t.noPdfViewer));
+  return (
+    <>
       {(about || size) && (
         <p className="posted">{[about, size].filter(Boolean).join(t.comma)}</p>
       )}
       <div className="instead">
         <p role="status">
           {words}
-          {canOpen && !canLoad && !online && ` ${t.needsConnection}`}
+          {!closed && !canLoad && !online && ` ${t.needsConnection}`}
         </p>
         {state === 'reading' ? (
-          <div className="bars" aria-busy="true">
-            {Array.from({ length: 3 }, (_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: they are all alike
-              <i key={i} />
-            ))}
-          </div>
+          <Reading />
         ) : (
-          canOpen &&
+          !closed &&
           !canShow && (
             <div className="actions">
               {opened?.kind === 'signedOut' && (
                 <MoodleLink path={MOODLE_START} className="button">
-                  {fill(t.openSignIn, { site: 'Moodle' })}
+                  {fill(t.openSignIn, { site })}
                 </MoodleLink>
               )}
               {canLoad ? (
-                <MoodleLink
-                  path={inFolder?.link ?? `${itemPath(piece)}&redirect=1`}
-                  className="button"
-                >
+                <MoodleLink path={link} className="button">
                   {t.download}
                 </MoodleLink>
               ) : (
@@ -305,7 +353,7 @@ export function FileViewer({
         )}
       </div>
       {canShow && <Pdf blob={opened.blob} name={name} />}
-    </Panel>
+    </>
   );
 }
 
@@ -401,3 +449,314 @@ export function Files({
 /** Not a press that opens another tab: there it would be fetched for nothing. */
 export const isHere = (press: MouseEvent) =>
   !press.ctrlKey && !press.metaKey && !press.shiftKey;
+
+/** Where a lesson, or one slide of it, is on Ed. */
+export const lessonPath = (course: number, lesson: number, slide?: number) =>
+  `${ED_START}courses/${course}/lessons/${lesson}${slide ? `/slides/${slide}` : ''}`;
+
+/** The kinds of slides that Unidock leaves to Ed, in words. */
+const ON_ED = {
+  pdf: 'pdf',
+  video: 'partVideo',
+  web: 'webPage',
+  code: 'codeTask',
+  quiz: 'quiz',
+  other: 'partOther',
+} as const satisfies Record<Exclude<SlideKind, 'text'>, keyof Texts>;
+
+/** One lesson of Ed: its slides on the left, the open one beside them (S-07). */
+export function LessonViewer({
+  shelf: { courseId, slides: allSlides },
+  lesson,
+  chosen,
+  choose,
+  state,
+  read,
+  fetchSlide,
+  back,
+}: {
+  shelf: EdShelf;
+  lesson: SavedLesson;
+  /** The slide that the student chose. */
+  chosen: number | undefined;
+  choose: (slide: number) => void;
+  state: Content['state'];
+  read: () => void;
+  fetchSlide: (slide: number) => Promise<OpenedFile>;
+  back: ReactNode;
+}) {
+  const { t } = useLook();
+  const title = useRef<HTMLHeadingElement>(null);
+  const [isListOpen, setIsListOpen] = useState(false);
+  const saved = allSlides.get(lesson.id);
+  const slides = lesson.timed ? [] : (saved?.slides ?? []);
+  // Where it opens stays the same when a slide is done meanwhile.
+  const first = useRef<number>(undefined);
+  first.current ??= (slides.find(({ done }) => !done) ?? slides[0])?.id;
+  const open =
+    slides.find(({ id }) => id === chosen) ??
+    slides.find(({ id }) => id === first.current) ??
+    slides[0];
+  const at = open ? slides.indexOf(open) : -1;
+  // What was pressed may be gone, so the keyboard goes on here.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each slide
+  useEffect(() => title.current?.focus(), [lesson.id, open?.id]);
+  const name = lesson.name || t.noTitle;
+  const canOpen = lesson.open && !lesson.gone;
+  const bar = (
+    <div className="actions">
+      {back}
+      {canOpen && !lesson.timed && (
+        <MoodleLink
+          path={lessonPath(courseId, lesson.id, open?.id)}
+          className="button"
+        >
+          {fill(t.openOn, { site: 'Ed' })}
+        </MoodleLink>
+      )}
+    </div>
+  );
+  if (!open)
+    return (
+      <Panel className="viewer">
+        {bar}
+        <h2 ref={title} tabIndex={-1}>
+          {name}
+        </h2>
+        <NoSlides
+          courseId={courseId}
+          lesson={lesson}
+          saved={saved}
+          state={state}
+          read={read}
+        />
+      </Panel>
+    );
+  const go = (slide: Slide | undefined) => {
+    if (!slide) return;
+    setIsListOpen(false);
+    choose(slide.id);
+  };
+  const place = fill(t.slideOf, { i: at + 1, n: slides.length });
+  return (
+    <div className="lesson">
+      <Panel className={`slides ${isListOpen ? 'open' : ''}`}>
+        <h2>
+          <span>{name}</span>
+          <button
+            type="button"
+            aria-expanded={isListOpen}
+            onClick={() => setIsListOpen(!isListOpen)}
+          >
+            <span>{name}</span>
+            <small>{place}</small>
+            <Ink name="down" className="sign" />
+          </button>
+        </h2>
+        <ol aria-label={t.slides}>
+          {slides.map((slide, n) => (
+            <li key={slide.id}>
+              <button
+                type="button"
+                aria-current={slide === open}
+                onClick={() => go(slide)}
+              >
+                <i aria-hidden="true">
+                  {slide.done ? <Ink name="tick" /> : n + 1}
+                </i>
+                <span>
+                  {slide.name || t.noTitle}
+                  {slide.done && (
+                    <span className="unseen">
+                      {`${t.comma}${fill(t.complete, { site: 'Ed' })}`}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </Panel>
+      <Panel className="viewer">
+        {bar}
+        <h2 ref={title} tabIndex={-1}>
+          {open.name || t.noTitle}
+        </h2>
+        <p className="posted" role="status">
+          {place}
+          {open.done && `${t.comma}${fill(t.complete, { site: 'Ed' })}`}
+          <br />
+          <Since content={{ saved, state }} />
+          {!canOpen && (
+            <>
+              <br />
+              {closedWords(lesson, t)}
+            </>
+          )}
+        </p>
+        <SlideContent
+          key={open.id}
+          slide={open}
+          link={lessonPath(courseId, lesson.id, open.id)}
+          canOpen={canOpen}
+          fetchSlide={() => fetchSlide(open.id)}
+        />
+        <div className="actions turn">
+          <button
+            type="button"
+            className="button"
+            disabled={at === 0}
+            onClick={() => go(slides[at - 1])}
+          >
+            {t.previousSlide}
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={at === slides.length - 1}
+            onClick={() => go(slides[at + 1])}
+          >
+            {t.nextSlide}
+          </button>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+/** Why a lesson is closed to the student. */
+export const closedWords = (lesson: SavedLesson, t: Texts) =>
+  !lesson.gone && lesson.later
+    ? t.notReleased
+    : fill(lesson.gone ? t.itemGone : t.notOpen, { site: 'Ed' });
+
+/** A lesson without any slide to show: why, and what can be done. */
+function NoSlides({
+  courseId,
+  lesson,
+  saved,
+  state,
+  read,
+}: {
+  courseId: number;
+  lesson: SavedLesson;
+  saved: SavedSlides | undefined;
+  state: Content['state'];
+  read: () => void;
+}) {
+  const { t, online } = useLook();
+  if (!lesson.open || lesson.gone)
+    return (
+      <div className="instead">
+        <p>{closedWords(lesson, t)}</p>
+      </div>
+    );
+  if (!mayReadLesson(lesson))
+    return (
+      <div className="instead">
+        {lesson.minutes && <p>{fill(t.onceStarted, { n: lesson.minutes })}</p>}
+        <p>{t.timedLesson}</p>
+        <MoodleLink path={lessonPath(courseId, lesson.id)} className="button">
+          {t.startOnEd}
+        </MoodleLink>
+      </div>
+    );
+  if (state === 'reading') return <Reading />;
+  const isRead = saved?.readAt !== undefined;
+  return (
+    <div className="instead">
+      <p role="status">
+        {state === 'failed'
+          ? t.textFailed
+          : isRead
+            ? t.noSlides
+            : t.textNotRead}
+        {!online && ` ${t.needsConnection}`}
+      </p>
+      {(!isRead || state === 'failed') && (
+        <button
+          type="button"
+          className="button"
+          disabled={!online}
+          onClick={read}
+        >
+          {state === 'failed' ? t.tryAgain : t.readIt}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** What stands on a slide, or its kind and the way to it. */
+function SlideContent({
+  slide,
+  link,
+  canOpen,
+  fetchSlide,
+}: {
+  slide: Slide;
+  link: string;
+  canOpen: boolean;
+  fetchSlide: () => Promise<OpenedFile>;
+}) {
+  const { t } = useLook();
+  const { kind, html, file } = slide;
+  const isFile = kind === 'pdf' && file !== undefined && canOpen;
+  return (
+    <>
+      {html && <Cleaned html={html} link={link} site="Ed" />}
+      {isFile ? (
+        <SlideFile slide={slide} link={file} fetchSlide={fetchSlide} />
+      ) : kind === 'text' ? (
+        !html && <p>{fill(t.textEmpty, { site: 'Ed' })}</p>
+      ) : (
+        <p className="on-ed">
+          {t[ON_ED[kind]]}{' '}
+          {canOpen && (
+            <MoodleLink path={link} className="button">
+              {fill(t.opensOn, { site: 'Ed' })}
+            </MoodleLink>
+          )}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The PDF of the slide that is open. It is not kept once that is left. */
+function SlideFile({
+  slide,
+  link,
+  fetchSlide,
+}: {
+  slide: Slide;
+  link: string;
+  fetchSlide: () => Promise<OpenedFile>;
+}) {
+  const { t, online } = useLook();
+  const [state, setState] = useState<'reading' | OpenedFile>();
+  const isLeft = useRef(false);
+  const open = async () => {
+    setState('reading');
+    const opened = await fetchSlide();
+    if (!isLeft.current) setState(opened);
+  };
+  // Choosing the slide was the press on it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each slide
+  useEffect(() => {
+    isLeft.current = false;
+    if (online) void open();
+    return () => {
+      isLeft.current = true;
+    };
+  }, []);
+  return (
+    <OneFile
+      name={slide.name || t.pdf}
+      site="Ed"
+      state={state}
+      link={link}
+      open={open}
+    />
+  );
+}

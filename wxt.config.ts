@@ -47,6 +47,7 @@ export default defineConfig({
       `${MOODLE_ORIGIN}/*`,
       `${ED_ORIGIN}/*`,
       `${MOODLE_FILE_STORE}/*`,
+      `${ED_FILES}/*`,
     ],
     icons: Object.fromEntries(
       ICON_SIZES.map((size) => [size, `icon/${size}.png`]),
@@ -61,7 +62,7 @@ export default defineConfig({
         // This holds for the background program too, whose gate reads them. It
         // also stops a request that a site sends on to any other address.
         // That no page makes requests is held by scripts/check_layers.py.
-        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN} ${MOODLE_FILE_STORE}; frame-src blob:; base-uri 'none'; form-action 'none'`,
+        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN} ${MOODLE_FILE_STORE} ${ED_FILES}; frame-src blob:; base-uri 'none'; form-action 'none'`,
     },
   },
 });

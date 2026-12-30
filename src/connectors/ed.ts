@@ -1,6 +1,14 @@
 import { load } from 'cheerio/slim';
 import * as v from 'valibot';
 import type { Announcement } from '../core/announcements';
+import type {
+  EdModule,
+  Lesson,
+  LessonsFound,
+  ReadableLesson,
+  Slide,
+  SlideKind,
+} from '../core/material';
 import { type Read, type Reason, read, unread } from '../core/reading';
 import { type PointInTime, pointInTime } from '../core/time';
 import { type EdCourse, edUnit } from '../core/units';
@@ -28,6 +36,10 @@ export interface Ed {
     token: string,
     courseId: number,
   ): Promise<Read<EdAnnouncements>>;
+  /** The lists of one course. Without the lessons feature they are empty. */
+  lessons(token: string, courseId: number): Promise<Read<LessonsFound>>;
+  /** The slides of one lesson. The type lets no timed one in. */
+  slides(token: string, lesson: ReadableLesson): Promise<Read<Slide[]>>;
 }
 
 const Ends = v.object({ exp: v.pipe(v.number(), v.finite(), v.minValue(1)) });
@@ -82,6 +94,10 @@ export const createEd = (gate: Gate<EdRequest>): Ed => ({
     }
     return read({ announcements: [...found.values()], complete: false });
   },
+  lessons: async (token, courseId) =>
+    readLessons(await gate({ ed: 'lessons', token, courseId })),
+  slides: async (token, { id }) =>
+    readSlides(await gate({ ed: 'lesson', token, lessonId: id }), id),
 });
 
 function refusal(answer: Answer): Reason | undefined {
@@ -190,6 +206,150 @@ export function readThreads(
     });
   }
   return read({ ids: threads.map(({ id }) => id), sortKey, announcements });
+}
+
+const Maybe = <T extends v.GenericSchema>(schema: T) => v.nullish(schema);
+/** What is looked at of a lesson in the list (field names: 2026-12-30). */
+const InList = v.object({
+  id: Id,
+  title: Written,
+  module_id: Maybe(v.number()),
+  index: Maybe(v.number()),
+  state: v.string(),
+  status: v.string(),
+  openable: Maybe(v.boolean()),
+  is_hidden: Maybe(v.boolean()),
+  is_unlisted: Maybe(v.boolean()),
+  // Unlike anything but a clear "no", which makes it count as timed.
+  is_timed: v.optional(v.unknown()),
+  timer_duration: Maybe(v.number()),
+  slide_count: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  first_viewed_at: Maybe(v.string()),
+  last_viewed_slide_id: Maybe(v.number()),
+  updated_at: Maybe(v.string()),
+});
+const Lessons = v.object({
+  lessons: v.array(InList),
+  modules: v.array(v.object({ id: Id, name: Written })),
+});
+/** Longer than any test: then the number means something else. */
+const MOST_MINUTES = 600;
+
+/** The lessons of one course, in the order of Ed's own page. */
+export function readLessons(answer: Answer): Read<LessonsFound> {
+  const reason = refusal(answer);
+  if (reason) return unread(reason);
+  const parsed = v.safeParse(
+    Lessons,
+    parseJson(answer.kind === 'text' ? answer.text : ''),
+  );
+  if (!parsed.success) return unread('changed');
+  const last = Number.POSITIVE_INFINITY;
+  const lessons = parsed.output.lessons
+    // Ed's own page does not list these for a student.
+    .filter((one) => !one.is_hidden && !one.is_unlisted)
+    .sort((a, b) => {
+      const [first, second] = [a.index ?? last, b.index ?? last];
+      return first === second ? 0 : first - second;
+    })
+    .map((one): Lesson => {
+      const timed = one.is_timed !== false;
+      const minutes = one.timer_duration ?? 0;
+      const later = one.state === 'scheduled';
+      return {
+        id: one.id,
+        name: one.title.trim(),
+        ...(one.module_id ? { module: one.module_id } : {}),
+        open: !later && one.openable !== false,
+        ...(later ? { later } : {}),
+        timed,
+        ...(timed && minutes > 0 && minutes <= MOST_MINUTES ? { minutes } : {}),
+        status:
+          one.status === 'completed'
+            ? 'done'
+            : one.first_viewed_at || one.last_viewed_slide_id
+              ? 'begun'
+              : 'new',
+        slides: one.slide_count,
+        sign: JSON.stringify([
+          one.title,
+          one.updated_at,
+          one.slide_count,
+          one.state,
+          one.status,
+          one.last_viewed_slide_id,
+        ]),
+      };
+    });
+  const modules: EdModule[] = parsed.output.modules.map(({ id, name }) => ({
+    id,
+    name: name.trim(),
+  }));
+  return read({ modules, lessons });
+}
+
+const KINDS: Record<string, SlideKind> = {
+  document: 'text',
+  pdf: 'pdf',
+  video: 'video',
+  webpage: 'web',
+  code: 'code',
+  quiz: 'quiz',
+};
+const OneLesson = v.object({
+  lesson: v.object({
+    id: Id,
+    is_timed: v.optional(v.unknown()),
+    slides: v.array(
+      v.object({
+        id: Id,
+        type: v.string(),
+        title: Written,
+        index: Maybe(v.number()),
+        is_hidden: Maybe(v.boolean()),
+        status: Written,
+        content: Written,
+        file_url: Written,
+      }),
+    ),
+  }),
+});
+
+/** The slides of the lesson `id`. Of one that is timed by now, nothing. */
+export function readSlides(answer: Answer, id: number): Read<Slide[]> {
+  const reason = refusal(answer);
+  if (reason) return unread(reason);
+  const parsed = v.safeParse(
+    OneLesson,
+    parseJson(answer.kind === 'text' ? answer.text : ''),
+  );
+  if (!parsed.success) return unread('changed');
+  const { lesson } = parsed.output;
+  if (lesson.id !== id || lesson.is_timed !== false) return unread('changed');
+  return read(
+    lesson.slides
+      .filter((slide) => !slide.is_hidden)
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .map((slide): Slide => {
+        const kind = has(KINDS, slide.type)
+          ? (KINDS[slide.type] ?? 'other')
+          : 'other';
+        // A code task has its instructions there, others maybe a few words.
+        const isText = slide.content.trimStart().startsWith('<document');
+        const html =
+          kind === 'text' || isText ? toHtml(slide.content) : undefined;
+        return {
+          id: slide.id,
+          name: slide.title.trim(),
+          kind,
+          done: slide.status === 'completed',
+          ...(kind === 'text' || html ? { html: html ?? '' } : {}),
+          ...(kind === 'pdf' && URL.canParse(slide.file_url)
+            ? { file: slide.file_url }
+            : {}),
+        };
+      }),
+  );
 }
 
 /** Ed's own names for parts of a text that HTML has too. */

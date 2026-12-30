@@ -97,7 +97,7 @@ const everything = async () => {
   return all;
 };
 
-test('Ed is read with one request and one for each course, and each unit stands there once with where it is', async () => {
+test('Ed is read with one request and two for each course, and each unit stands there once with where it is', async () => {
   await readMoodle();
   const { outcome, requests } = await readEd();
   expect(outcome).toBe('done');
@@ -105,6 +105,8 @@ test('Ed is read with one request and one for each course, and each unit stands 
     'account',
     'staffThreads',
     'staffThreads',
+    'lessons',
+    'lessons',
   ]);
   expect(await units()).toEqual({
     semester: [

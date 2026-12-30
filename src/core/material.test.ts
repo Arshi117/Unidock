@@ -1,25 +1,37 @@
 import { describe, expect, test } from 'vitest';
 import {
-  latestFirst,
+  type EdShelf,
+  type LessonList,
+  lessonsNotRead,
+  lessonsToKeep,
+  lessonsToRead,
   type Material,
   materialToRead,
   mayRead,
   missOnce,
   notRead,
-  opensOn,
   type Piece,
   piecesOf,
+  placesOf,
+  placeToOpen,
   progressOf,
+  type SavedLesson,
   type SavedSection,
+  type SavedSlides,
   type SavedText,
   type SavedWeek,
   type Section,
   type Shelf,
+  type Slide,
+  shareOf,
   signOf,
+  slideProgress,
+  slidesToKeep,
   textToKeep,
   toKeep,
   unitProgress,
   type Way,
+  weekIn,
   weeksOf,
   weekToKeep,
 } from './material';
@@ -145,6 +157,12 @@ describe('what is kept of a unit’s material', () => {
   });
 });
 
+/** The weeks alone, as the page lists them, and the one it opens on. */
+const latestFirst = (sections: readonly SavedSection[]) =>
+  placesOf(sections, undefined).flatMap(({ week }) => week ?? []);
+const opensOn = (sections: readonly SavedSection[]) =>
+  placeToOpen(placesOf(sections, undefined))?.week;
+
 describe('the weeks on the page', () => {
   const order = (...sections: Section[]) =>
     latestFirst(sections).map(({ title }) => title);
@@ -164,13 +182,13 @@ describe('the weeks on the page', () => {
   test('it opens on the current one, otherwise on the latest that is open', () => {
     const closed = week(3, [piece(31, { open: false })]);
     const weeks = [week(1, [piece(11)]), week(2, [piece(21)]), closed];
-    expect(opensOn(latestFirst(weeks))?.number).toBe(2);
+    expect(opensOn(weeks)?.number).toBe(2);
     const marked = week(1, [piece(11)], { current: true });
-    expect(opensOn(latestFirst([marked, ...weeks.slice(1)]))?.number).toBe(1);
+    expect(opensOn([marked, ...weeks.slice(1)])?.number).toBe(1);
     // Marked, but with nothing in it.
     const empty = week(4, [], { current: true });
-    expect(opensOn(latestFirst([...weeks, empty]))?.number).toBe(2);
-    expect(opensOn(latestFirst([closed]))?.number).toBe(3);
+    expect(opensOn([...weeks, empty])?.number).toBe(2);
+    expect(opensOn([closed])?.number).toBe(3);
     expect(opensOn([])).toBeUndefined();
   });
 
@@ -179,7 +197,7 @@ describe('the weeks on the page', () => {
       [week(1, [piece(11)]), week(2, [piece(21)])],
       [week(1, [piece(11)]), week(2, [])],
     );
-    expect(opensOn(latestFirst(saved.sections))?.number).toBe(1);
+    expect(opensOn(saved.sections)?.number).toBe(1);
   });
 });
 
@@ -219,7 +237,7 @@ describe('the weeks of a unit whose sections lie in one another', () => {
       [week(5, []).title, [5, 6, 7]],
       [week(0, []).title, [0]],
     ]);
-    expect(opensOn(latestFirst(sections))?.number).toBe(5);
+    expect(opensOn(sections)?.number).toBe(5);
   });
 
   test('one whose own section is gone keeps the name of the first inside', () => {
@@ -416,5 +434,293 @@ describe('what a sync still has to read', () => {
       week(1, [piece(1, { done: true }), piece(2, { module: 'quiz' })]),
     ]);
     expect(done && signOf(done)).toBe(signOf(one));
+  });
+});
+
+const lesson = (id: number, more: Partial<SavedLesson> = {}): SavedLesson => ({
+  id,
+  name: `Lesson ${id}`,
+  open: true,
+  timed: false,
+  status: 'new',
+  slides: 4,
+  sign: 'a',
+  ...more,
+});
+const list = (
+  lessons: readonly SavedLesson[],
+  more: Partial<LessonList> = {},
+): LessonList => ({
+  id: 'ed:9',
+  modules: [],
+  readAt: at(0),
+  lessons,
+  ...more,
+});
+const slide = (id: number, more: Partial<Slide> = {}): Slide => ({
+  id,
+  name: `Slide ${id}`,
+  kind: 'text',
+  done: false,
+  ...more,
+});
+const read = (id: number, more: Partial<SavedSlides> = {}): SavedSlides => ({
+  id,
+  unit: 'ed:9',
+  sign: 'a',
+  readAt: at(0),
+  slides: [slide(1), slide(2, { done: true })],
+  ...more,
+});
+const edShelf = (
+  lessons: readonly SavedLesson[],
+  slides: readonly SavedSlides[] = [],
+): EdShelf => ({
+  courseId: 9,
+  list: list(lessons),
+  slides: new Map(slides.map((one) => [one.id, one])),
+});
+
+describe('the lessons of Ed', () => {
+  test('a lesson that is gone from the list stays where it was, and so does its module', () => {
+    const modules = [{ id: 1, name: 'Tides' }];
+    const { list: now } = lessonsToKeep(
+      'ed:9',
+      { modules: [], lessons: [lesson(1), lesson(3)] },
+      list([lesson(1), lesson(2, { module: 1 }), lesson(3)], { modules }),
+      at(1),
+    );
+    expect(now.lessons.map(({ id, gone }) => [id, gone])).toEqual([
+      [1, undefined],
+      [2, true],
+      [3, undefined],
+    ]);
+    expect(now.modules).toEqual(modules);
+  });
+
+  test('a list that is suddenly empty is believed only after a day', () => {
+    const none = { modules: [], lessons: [] };
+    const first = lessonsToKeep('ed:9', none, list([lesson(1)]), at(1));
+    expect(first.isBelieved).toBe(false);
+    expect(first.list.lessons).toEqual([lesson(1)]);
+    const later = lessonsToKeep('ed:9', none, first.list, at(25));
+    expect(later.isBelieved).toBe(true);
+    expect(later.list.lessons).toEqual([lesson(1, { gone: true })]);
+    // One that never had any may be empty at once: lessons are switched off.
+    expect(lessonsToKeep('ed:9', none, undefined, at(1)).isBelieved).toBe(true);
+  });
+
+  test('slides that are suddenly gone are believed only after a day', () => {
+    const first = slidesToKeep('ed:9', lesson(1), [], read(1), at(1));
+    expect(first.isBelieved).toBe(false);
+    expect(first.slides.slides).toHaveLength(2);
+    const later = slidesToKeep('ed:9', lesson(1), [], first.slides, at(25));
+    expect(later.isBelieved).toBe(true);
+    expect(later.slides.slides).toEqual([]);
+  });
+
+  test('nothing is read of a lesson that is timed, not released or gone', () => {
+    const shelf = edShelf([
+      lesson(1, { timed: true }),
+      lesson(2, { open: false }),
+      lesson(3, { gone: true }),
+      lesson(4),
+    ]);
+    expect(lessonsToRead(shelf, at(1)).map(({ id }) => id)).toEqual([4]);
+  });
+
+  test('the new and the changed ones are read first, then the missed and the old; the rest is not', () => {
+    const shelf = edShelf(
+      [lesson(1), lesson(2), lesson(3), lesson(4, { sign: 'b' }), lesson(5)],
+      [
+        read(1, { readAt: at(7 * 24) }),
+        read(2),
+        read(3, { readAt: at(7 * 24), missed: { times: 1 } }),
+        read(4, { readAt: at(7 * 24) }),
+      ],
+    );
+    expect(lessonsToRead(shelf, at(7 * 24 + 1)).map(({ id }) => id)).toEqual([
+      4, 5, 2, 3,
+    ]);
+  });
+
+  test('a lesson is named once it was missed three times in a row', () => {
+    const missed = (times: number) =>
+      lessonsNotRead(edShelf([lesson(1)], [read(1, { missed: { times } })]))
+        .length;
+    expect([2, 3].map(missed)).toEqual([0, 1]);
+  });
+
+  test('the slides that are done count, and nothing is claimed of what is not known', () => {
+    expect(slideProgress(lesson(1), read(1))).toEqual({ done: 1, all: 2 });
+    expect(slideProgress(lesson(1, { status: 'done' }), undefined)).toEqual({
+      done: 4,
+      all: 4,
+    });
+    expect(slideProgress(lesson(1), undefined)).toEqual({ done: 0, all: 4 });
+    const begun = lesson(1, { status: 'begun' });
+    expect(slideProgress(begun, undefined)).toBeUndefined();
+    expect(slideProgress(lesson(1, { gone: true }), read(1))).toBeUndefined();
+  });
+
+  test('items and slides count together', () => {
+    const pieces = [
+      piece(1, { tracked: true, done: true }),
+      piece(2, { tracked: true }),
+      piece(3),
+    ];
+    expect(shareOf(pieces, [lesson(1)], new Map([[1, read(1)]]))).toEqual({
+      done: 2,
+      all: 4,
+    });
+  });
+});
+
+describe('where a lesson stands (P-31)', () => {
+  const moodleWeek = (number: number, title: string, more = {}) => ({
+    ...week(number, [piece(number * 10)]),
+    title,
+    ...more,
+  });
+  const WEEKS = [
+    moodleWeek(1, 'Week 1: Boats'),
+    moodleWeek(2, 'Week 2: Tides'),
+    moodleWeek(3, 'Extra'),
+  ];
+  const placed = (
+    lessons: readonly SavedLesson[],
+    modules: readonly { id: number; name: string }[] = [],
+    weeks = WEEKS,
+  ) =>
+    placesOf(weeks, list(lessons, { modules })).flatMap(({ title, lessons }) =>
+      lessons.map(({ id }) => [id, title]),
+    );
+
+  test.each([
+    ['Week 10: Estuaries', 10],
+    ['WEEK 3', 3],
+    ['Wk 04 lab', 4],
+    ['W5 - Quiz', 5],
+    ['Module 2, week 7', 7],
+    ['Week 3 and week 3 again', 3],
+    ['Weeks 3-4', 'several'],
+    ['Week 3 & 4', 'several'],
+    ['Week 3 / Week 5', 'several'],
+    ['Lesson 10', undefined],
+    ['Week 2026', undefined],
+    ['Weekend 3', undefined],
+    ['', undefined],
+  ])('the week in "%s" is %s', (name, number) => {
+    expect(weekIn(name)).toBe(number);
+  });
+
+  test('with the same week number in its own name or in that of its module', () => {
+    expect(
+      placed(
+        [
+          lesson(1, { name: 'Week 2 questions' }),
+          lesson(2, { name: 'Reading', module: 5 }),
+        ],
+        [{ id: 5, name: 'Week 1' }],
+      ),
+    ).toEqual([
+      [1, 'Week 2: Tides'],
+      [2, 'Week 1: Boats'],
+    ]);
+  });
+
+  test('without a clear match under its module, never in a guessed week', () => {
+    const modules = [
+      { id: 5, name: 'Week 1' },
+      { id: 6, name: 'Extras' },
+      { id: 7, name: 'Weeks 1-2' },
+      { id: 8, name: 'Week 9' },
+    ];
+    expect(
+      placed(
+        [
+          lesson(1, { name: 'No number', module: 6 }),
+          lesson(2, { name: 'Two numbers', module: 7 }),
+          lesson(3, { name: 'Another number', module: 8 }),
+          lesson(4, { name: 'Week 2, but in week 1', module: 5 }),
+          lesson(5, { name: 'No module' }),
+        ],
+        modules,
+      ),
+    ).toEqual([
+      [4, 'Week 1'],
+      [1, 'Extras'],
+      [2, 'Weeks 1-2'],
+      [3, 'Week 9'],
+      [5, ''],
+    ]);
+  });
+
+  test('a lesson that names another week than its module stands in neither', () => {
+    const modules = [{ id: 5, name: 'Week 2' }];
+    expect(
+      placed([lesson(1, { name: 'Week 1 again', module: 5 })], modules),
+    ).toEqual([[1, 'Week 2']]);
+    const [first] = placesOf(
+      WEEKS,
+      list([lesson(1, { name: 'Week 1 again', module: 5 })], { modules }),
+    ).filter(({ lessons }) => lessons.length > 0);
+    expect(first?.week).toBeUndefined();
+  });
+
+  test('two weeks of Moodle with the same number are no clear match', () => {
+    const twice = [...WEEKS, moodleWeek(4, 'Week 2, second campus')];
+    expect(placed([lesson(1, { name: 'Week 2' })], [], twice)).toEqual([
+      [1, ''],
+    ]);
+  });
+
+  test('the latest week comes first and the modules after the weeks; a week with a lesson only is shown', () => {
+    const weeks = [WEEKS[0], { ...moodleWeek(2, 'Week 2'), pieces: [] }].filter(
+      (one) => one !== undefined,
+    );
+    const titles = (lessons: readonly SavedLesson[]) =>
+      placesOf(
+        weeks,
+        list(lessons, { modules: [{ id: 6, name: 'Extras' }] }),
+      ).map(({ title }) => title);
+    expect(titles([lesson(1, { module: 6 })])).toEqual([
+      'Week 1: Boats',
+      'Extras',
+    ]);
+    expect(titles([lesson(1, { name: 'Week 2' })])).toEqual([
+      'Week 2',
+      'Week 1: Boats',
+    ]);
+    expect(placesOf([], undefined)).toEqual([]);
+  });
+
+  test('the page opens on the current week, then on the latest with something open, then on a module', () => {
+    const open = (weeks: SavedSection[], lessons: SavedLesson[] = []) =>
+      placeToOpen(placesOf(weeks, list(lessons)))?.title;
+    expect(open([{ ...moodleWeek(1, 'One'), current: true }, ...WEEKS])).toBe(
+      'One',
+    );
+    const closed = {
+      ...moodleWeek(4, 'Week 4'),
+      pieces: [piece(40, { open: false })],
+    };
+    expect(open([...WEEKS, closed])).toBe('Extra');
+    // A lesson that is open counts as well.
+    expect(open([...WEEKS, closed], [lesson(1, { name: 'Week 4' })])).toBe(
+      'Week 4',
+    );
+    const modules = [
+      { id: 5, name: 'Finished' },
+      { id: 6, name: 'To do' },
+    ];
+    const places = placesOf(
+      [],
+      list(
+        [lesson(1, { module: 5, status: 'done' }), lesson(2, { module: 6 })],
+        { modules },
+      ),
+    );
+    expect(placeToOpen(places)?.title).toBe('To do');
   });
 });

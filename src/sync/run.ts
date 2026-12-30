@@ -23,7 +23,15 @@ import {
   together,
   unitOfJob,
 } from '../core/jobs';
-import { type Ask, isText, materialToRead, piecesOf } from '../core/material';
+import {
+  type Ask,
+  isText,
+  lessonsToRead,
+  materialToRead,
+  mayReadLesson,
+  piecesOf,
+  type ReadableLesson,
+} from '../core/material';
 import type { Read, Reason, SyncOutcome } from '../core/reading';
 import { isRunningOut } from '../core/schedule';
 import { monthsAround, type PointInTime, pointInTime } from '../core/time';
@@ -45,9 +53,13 @@ import {
   endMaterial,
   materialUnderWay,
   noteMissed,
+  noteMissedOnEd,
   readAsks,
+  readEdShelf,
   readMaterialJobs,
   readShelf,
+  saveLessons,
+  saveSlides,
   saveText,
   saveWeek,
 } from '../store/material';
@@ -609,8 +621,9 @@ type EdParts = SyncParts &
   }>;
 
 /**
- * Reads the account and the courses on Ed, then the announcements of each. It
- * shares nothing with the sync of Moodle, so either site can fail alone (G-03).
+ * Reads the account and the courses on Ed, then the announcements of each, then
+ * the lessons, so that trouble with these leaves the others alone. It shares
+ * nothing with the sync of Moodle, so either site can fail alone (G-03).
  *
  * Without a good sign-in it first tries once to get one, and only then notes
  * that the student is signed out: the page asks after the try, not before it.
@@ -666,11 +679,16 @@ async function readEd(
   }
   const saved = await saveCourses(database, { ...account.value, at });
   if (saved !== 'done') return saved;
-  return (await readAnnouncements(token, parts, at)) ?? 'done';
+  const trouble = await readAnnouncements(token, parts, at);
+  if (trouble && !isOfOne(trouble)) return trouble;
+  // The page of each unit says what is missing of its lessons. When Ed has had
+  // enough requests, the next sync goes on where this one stopped (D-08).
+  const lessons = await readLessons(token, parts, at);
+  return lessons === 'signedOut' ? lessons : (trouble ?? 'done');
 }
 
 /**
- * The same for the announcements of one completed unit on Ed. A sign-in that
+ * The same for the announcements and lessons of one completed unit on Ed. A sign-in that
  * has ended is not renewed for it: the next sync does that.
  */
 export async function syncEdUnit(
@@ -688,7 +706,10 @@ export async function syncEdUnit(
   const { accountId } = await readEdState(database);
   if (account.value.accountId !== accountId) return 'otherAccount';
   const at = pointInTime(now().getTime());
-  return (await readAnnouncements(token, parts, at, course)) ?? 'done';
+  const trouble = await readAnnouncements(token, parts, at, course);
+  if (trouble && !isOfOne(trouble)) return trouble;
+  const lessons = await readLessons(token, parts, at, course);
+  return trouble ?? lessons ?? 'done';
 }
 
 /**
@@ -743,6 +764,146 @@ async function readAnnouncements(
     open = failed;
   }
   return open.length > 0 ? reason : undefined;
+}
+
+/** It says nothing about the next request to the same site. */
+const isOfOne = (reason: SyncOutcome) =>
+  reason === 'changed' || reason === 'notAllowed';
+
+/** The list of the lessons of a course, or the slides of one of them. */
+type EdStep = Readonly<{
+  course: Pick<EdCourse, 'id'>;
+  lesson?: ReadableLesson;
+}>;
+
+/**
+ * Reads the list of each course, then the lessons that are new, changed, missed
+ * or a week old. Gives back why not all were read.
+ */
+async function readLessons(
+  token: string,
+  parts: Pick<EdParts, 'ed' | keyof SyncParts>,
+  at: PointInTime,
+  /** Only this one, also when it is completed. */
+  alone?: SavedCourse,
+): Promise<Exclude<SyncOutcome, 'done'> | undefined> {
+  const { database } = parts;
+  const courses = alone
+    ? [alone]
+    : coursesToRead(
+        await database.courses.toArray(),
+        await database.feeds.toArray(),
+        await readMoves(database),
+      );
+  const read = (steps: EdStep[]) => takeSteps(steps, token, parts, at, !!alone);
+  const lists = await read(courses.map((course) => ({ course })));
+  if (lists.reason && lists.stopped) return lists.reason;
+  const steps: EdStep[] = [];
+  for (const course of courses) {
+    const shelf = await readEdShelf(database, course.id);
+    if (!shelf) continue;
+    for (const lesson of lessonsToRead(shelf, at))
+      steps.push({ course, lesson });
+  }
+  const lessons = await read(steps);
+  return lists.reason ?? lessons.reason;
+}
+
+/** One after another. What failed gets a second try at the end (P-21). */
+async function takeSteps(
+  steps: readonly EdStep[],
+  token: string,
+  { ed, database, now, online }: Pick<EdParts, 'ed' | keyof SyncParts>,
+  at: PointInTime,
+  /** Also of a completed unit. */
+  always: boolean,
+): Promise<{ reason?: Exclude<SyncOutcome, 'done'>; stopped?: true }> {
+  let open = steps;
+  let reason: Reason | undefined;
+  let silent = 0;
+  for (const isLast of [false, true]) {
+    const failed: EdStep[] = [];
+    for (const step of open) {
+      const { course, lesson } = step;
+      if (now().getTime() - at >= RUN_ENDS_AFTER)
+        return { reason: 'unreachable', stopped: true };
+      const to = (await readMoves(database)).get(edUnit(course.id))?.to;
+      if (!always && to === 'completed') continue;
+      const why = await takeStep(step, token, ed, database, at);
+      if (!why) {
+        silent = 0;
+        continue;
+      }
+      if (isOfSite(why)) return { reason: why, stopped: true };
+      if (!online()) return { reason: 'offline', stopped: true };
+      silent = why === 'unreachable' ? silent + 1 : 0;
+      if (silent >= SILENT_IN_A_ROW) return { reason: why, stopped: true };
+      if (isLast) await noteMissedOnEd(database, course.id, lesson?.id);
+      failed.push(step);
+      reason = why;
+    }
+    open = failed;
+  }
+  return open.length > 0 && reason ? { reason } : {};
+}
+
+/** Reads and saves one of them. Gives back why that did not work. */
+async function takeStep(
+  { course, lesson }: EdStep,
+  token: string,
+  ed: Ed,
+  database: Database,
+  at: PointInTime,
+): Promise<Reason | undefined> {
+  if (lesson) {
+    const slides = await ed.slides(token, lesson);
+    if (!slides.ok) return slides.reason;
+    return (await saveSlides(database, course.id, lesson, slides.value, at))
+      ? undefined
+      : 'changed';
+  }
+  const list = await ed.lessons(token, course.id);
+  if (!list.ok) return list.reason;
+  return (await saveLessons(database, course.id, list.value, at))
+    ? undefined
+    : 'changed';
+}
+
+/**
+ * Reads one lesson now, because the student opened it. Like the sync it leaves
+ * no trace on Ed, and never asks for a timed one.
+ */
+export async function readLesson(
+  {
+    ed,
+    signIn,
+    database,
+    now,
+    online,
+  }: Pick<EdParts, 'ed' | 'signIn' | keyof SyncParts>,
+  courseId: number,
+  id: number,
+): Promise<SyncOutcome> {
+  const shelf = await readEdShelf(database, courseId);
+  const lesson = shelf?.list.lessons.find((one) => one.id === id);
+  if (!lesson || !mayReadLesson(lesson))
+    throw new Error('This is no lesson that can be opened');
+  if (!online()) return 'offline';
+  const token = await signIn.read();
+  if (!token) return 'signedOut';
+  const account = await ed.account(token);
+  if (!account.ok) return account.reason;
+  const { accountId } = await readEdState(database);
+  if (account.value.accountId !== accountId) return 'otherAccount';
+  const at = pointInTime(now().getTime());
+  const why = await takeStep(
+    { course: { id: courseId }, lesson },
+    token,
+    ed,
+    database,
+    at,
+  );
+  return why ?? 'done';
 }
 
 const result = <T>(answer: Read<T>) =>

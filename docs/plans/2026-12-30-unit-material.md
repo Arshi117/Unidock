@@ -32,7 +32,7 @@
 | .1 | The page of a unit, week by week | P0 | a unit in the menu opens; every item stands in its week, with what is done | nothing | built 2026-12-30 |
 | .2 | Moodle's texts are read in Unidock | P0 | text stands in the weeks; a page opens inside Unidock; a folder opens in place | .1 | built 2026-12-30 |
 | .3 | Moodle's PDFs open in Unidock | P1 | a press on the slides shows them, without a Moodle tab | .2 | built 2026-12-30 |
-| .4 | Ed lessons are read in Unidock | P0 | a lesson opens with its slides on the left and the page on the right | .2 | not started |
+| .4 | Ed lessons are read in Unidock | P0 | a lesson opens with its slides on the left and the page on the right | .2 | built 2026-12-30 |
 | .5 | Today lists the material still to do | P1 | "Materials to do" on Today, the current week first | .4; the owner's yes to its seven points | draft with the owner |
 
 **Why this order**: .2 is the riskiest. It reads a kind of page Unidock has no reader for, and only that page says which items Moodle ticks just by being viewed. Without that, the background may read no page text at all (P-15 rule 4). It needs .1 to show anything, and .1 rests on a data call that works already. .3 uses the viewer of .2, and so does .4.
@@ -104,7 +104,7 @@
 
 ## .4 · Ed lessons are read in Unidock
 
-1. **Status**: not started.
+1. **Status**: built 2026-12-30, after one look at a real lesson list and one lesson without a timer (names and kinds of fields only). Checked with made-up data in the tests, and as the built extension in Edge and Chrome with a made-up Moodle and Ed: a sync, a text, a PDF from Ed's file host, a refused one, one on another site, a timed lesson that is never asked for. Not checked: a real lesson beside Ed's own page, and that its status on Ed stays the same; a real PDF of a lesson; how long the first full sync takes; the address of one slide on Ed.
 2. **Waits for**: .2; not for .3. First of all, with the owner's yes: a look at one lesson, for the names of its fields only.
 3. **Files**: `src/connectors/` (`gate`, `ed`, `ed.fixture`), `src/core/` (`material`, `jobs`, `commands`), `src/store/` (`database`, `ed`, `material`), `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/pages/` (`Unit`, `Viewer`, `Cleaned`, `parts`, `drawings`, texts, styles), their tests, `wxt.config.ts`, `permissions.json`, `scripts/check_permissions.py`, `tests/screens/`, both READMEs.
 4. **Change** (S-06, S-07, P-05, P-14, P-15, P-31, D-06, D-08, D-13):
@@ -161,4 +161,9 @@
 - Whether a file is a PDF is known only once it is opened: Moodle's list gives a name and "file". So every file opens a page in Unidock, and one that is no PDF then shows its name, size and "Download".
 - "Download" is a link to Moodle. A kind that the browser can show itself, such as a picture, opens in a new tab instead of being saved.
 - After the browser was started, its PDF viewer takes 2 to 4 seconds to draw the first PDF. Chrome's viewer shows a number of its own in place of the file's name; the name stands above it.
+- An open lesson has no address of its own: after "Back" or a reload the unit shows its weeks again. To change that, .4 would have to change `src/pages/App.tsx`, which its list of files does not name. Asked, open for the owner.
+- Ed's list has a field for the time of a change, and it was empty for every lesson looked at. So a lesson whose text was edited is read again only when its name, number of slides or state changes, when it is opened, or after a week.
+- Lessons and slides that Ed marks as hidden or not listed are left out.
+- Ed gives a length also for lessons without a timer, and does not name its unit. Unidock takes it for minutes, and shows it only for a timed lesson and only up to 600.
+- When Ed refuses more requests while lessons are read, Ed itself still counts as up to date, because the announcements were read. The page of the unit names a lesson that was missed three times.
 - A PDF over 200 MB is not opened, only offered for download: it would fill the memory of the page.
