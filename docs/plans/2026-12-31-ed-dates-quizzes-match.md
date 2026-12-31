@@ -1,14 +1,14 @@
 # Development plan 6: Ed's dates, quizzes and code, and fixing a match
 
-- State: approved by the owner 2026-12-31 ("按建议批准计划 6", UD-20), with both questions below answered as recommended. Nothing is built.
-- Goal: a date set on an Ed lesson is no longer missed, quizzes and code tasks of Ed are read inside Unidock with the owner's own results, and a wrong match between Moodle and Ed can be put right.
-- Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-05, P-12, P-14, P-15, P-18, P-20, P-21, P-30; H-01 to H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-03, S-04, S-06, S-07; A-10), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-08, D-11, D-13, D-17), probes E2d, E5 and E7 in [lms-access](../architecture/prototype/2026-12-17-lms-access.md), the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html).
+- State: approved by the owner 2026-12-31 ("按建议批准计划 6", UD-20), with both questions below answered as recommended. Changed the same day when the owner saw the decisions: "同意 P-32，取消 P-33 和 .4". .4 is dropped, and .1 also brings "Mark done" on Ed lessons without a date.
+- Goal: a date set on an Ed lesson is no longer missed, a lesson without one can be marked done, and quizzes and code tasks of Ed are read inside Unidock with the owner's own results.
+- Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-05, P-12, P-14, P-15, P-18, P-20, P-21, P-30, P-32; H-01 to H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-03, S-04, S-06, S-07; A-10), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-08, D-11, D-13, D-17), probes E2d, E5 and E7 in [lms-access](../architecture/prototype/2026-12-17-lms-access.md), the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html).
 - Follows [plan 5](2026-12-30-unit-material.md) and takes over three rows of its "Not in this plan". It overturns nothing.
 - Branch `claude/ud-20-ed-dates-quizzes-match`, from commit `1758f41`, in its own worktree. UD-20 covers this plan and its building.
 
 ## For the owner to decide
 
-**Decisions that were missing.** The owner answered both as recommended on 2026-12-31. Each becomes a product decision with its hard-gate record (P-32, P-33), shown before it is stored. .1 and .4 wait for that.
+**Decisions that were missing.** The owner answered both as recommended on 2026-12-31. The first became P-32 in product v4. The second is dropped with .4: the owner says the match is not usually wrong ("一半不会配错的"). P-33 is not used.
 
 | | Question | Answer | Needed for |
 |---|---|---|---|
@@ -18,25 +18,25 @@
 **The approval also decides**
 
 3. **Dates come first, although the owner may see nothing of them.** In December no lesson in the five units looked at had a due date (E5). The task closes a gap in which a deadline is missed in silence; it can only be tried on made-up data until a teacher sets a date.
-4. **An overdue lesson leaves Overdue only when Ed counts it as complete.** It gets no "Mark done", because Ed keeps track of it (P-15, P-27). Only a lesson that is gone from Ed gets the button, as on Moodle.
-5. **A lesson without a date is not listed in Deadlines**, not even under "without a date", or all lessons would stand there. One that had a date and lost it is listed there.
+4. **An overdue lesson leaves Overdue only when Ed counts it as complete.** With a date it gets no "Mark done", because Ed keeps track of it (P-15, P-32). Only a lesson that is gone from Ed gets the button, as on Moodle.
+5. **A lesson without a date gets "Mark done" (P-32) and is not listed in Deadlines**, not even under "without a date", or all lessons would stand there. One that had a date and lost it is listed there.
 6. **A lesson with a date stands in Deadlines and in "Materials to do"**, as P-30 is written.
 7. **Unidock never shows or saves a solution.** If Ed's answer holds the right answer to a question or a model solution, it is dropped while reading. Shown are the question, the choices, the owner's own answer, and whether it was right if Ed tells the student so.
 8. **Of a code task: its starter code and the result of the last submission.** The code the owner wrote is not shown: no way to read it was found (E5).
-9. **A match is corrected from a unit that is on Moodle**, as the mock draws it. The page of a unit that is only on Ed has no such entry.
+9. Dropped with .4: **A match is corrected from a unit that is on Moodle**, as the mock draws it. The page of a unit that is only on Ed has no such entry.
 
 ## The tasks
 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
-| .1 | Dates of Ed lessons are deadlines | P0 | a lesson with a date stands in Deadlines, on Today and in the number on the icon | P-32 | not started |
+| .1 | Dates of Ed lessons are deadlines | P0 | a lesson with a date stands in Deadlines, on Today and in the number on the icon; one without has "Mark done" | P-32, stored | not started |
 | .2 | Quizzes of Ed are read in Unidock | P1 | a quiz slide shows its questions, own answers and what was right | a look, and a time (below) | not started |
 | .3 | Code tasks of Ed are read in Unidock | P1 | a code slide shows its starter code and the last result | .2 | not started |
-| .4 | Fix the match with Ed | P1 | "More", "Fix the match with Ed" on the page of a unit, and it stays that way | .1, P-33 | not started |
+| .4 | Fix the match with Ed | P1 | "More", "Fix the match with Ed" on the page of a unit, and it stays that way | — | dropped |
 
-**Why this order**: .1 comes first because a missed deadline is the worst mistake Unidock can make (P-20), and .4 needs its change: today a deadline knows only Moodle's number of a unit. **.2 is the riskiest**: it asks Ed for something Unidock has never read, in a form known only by a few field names, and many more requests come with it. If it fails, .3 most likely fails too, while .1 and .4 stand.
+**Why this order**: .1 comes first because a missed deadline is the worst mistake Unidock can make (P-20). **.2 is the riskiest**: it asks Ed for something Unidock has never read, in a form known only by a few field names, and many more requests come with it. If it fails, .3 most likely fails too, while .1 stands.
 
-**Where it can be cut**: after .1, and after .3.
+**Where it can be cut**: after .1.
 
 ## How it runs
 
@@ -59,17 +59,18 @@
 ## .1 · Dates of Ed lessons are deadlines
 
 1. **Status**: not started.
-2. **Waits for**: P-32 (question 1).
+2. **Waits for**: nothing. P-32 is stored.
 3. **Files**: `src/connectors/` (`ed`, `ed.fixture`), `src/core/` (`deadlines`, `boxes`, `schedule`, `material`, `units`, `commands`), `src/store/` (`database`, `moodle`, `material`, `ticks`), `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/pages/` (`App`, `Deadlines`, `Today`, `Unit`, `parts`, `Banners`, `drawings`, texts, styles), their tests, `tests/screens/`, `docs/agents/validation.md`.
-4. **Change** (P-15, P-18, P-20, P-21, S-03, S-04, S-06, D-08, D-11):
+4. **Change** (P-15, P-18, P-20, P-21, P-32, S-03, S-04, S-06, D-08, D-11):
    - The date comes from the list of lessons that each sync reads already, so there is no extra request. The date that holds for this student goes before the general one.
    - Such a lesson stands in the same boxes as Moodle's deadlines, with "Ed lesson" and how many slides are done, and opens inside Unidock. A timed one leads to Ed.
    - A complete lesson is done. A changed date says "changed from". A date that cannot be read says "Check the date on Ed". A lesson that is gone says so and stays.
    - Units that are only on Ed appear in the filter of Deadlines. A deadline therefore carries the unit's key of either site, no longer only Moodle's number.
+   - A lesson without a date gets "Mark done" and "Undo", on Today and on the page of its unit. The press is kept in Unidock only. When it gets a date later, it is open again.
    - If a list of lessons was not read, Deadlines and Today say so, and the icon shows "?" instead of a number. While Moodle was never read, Ed's dates are shown all the same.
-5. **Done when**: with a made-up Ed, a lesson due in three days stands on Today, in Deadlines and in the page of its unit, the icon counts it, and it leaves once Ed calls it complete. On the owner's account every Moodle deadline stands where it stood before.
-6. **Checked by**: tests: a due date, only a closing date, both, a date of the student's own, no date, a date without a zone, a date moved, taken away, back again; complete, begun, timed, not released, gone; a unit only on Ed, on both, completed; one list of lessons unread, Ed signed out, Moodle never read; a store of the version before keeps its data and its marks. Screen tests of these by day and night, both languages, 1440 to 320 px, by keyboard, with axe. The built extension in Edge and Chrome with a made-up Moodle and Ed. By hand: the owner compares Deadlines before and after.
-7. **At the same time as another**: no. .4 builds on it.
+5. **Done when**: with a made-up Ed, a lesson due in three days stands on Today, in Deadlines and in the page of its unit, the icon counts it, and it leaves once Ed calls it complete. One without a date is marked done with a press, stays so after a sync, and can be undone. On the owner's account every Moodle deadline stands where it stood before.
+6. **Checked by**: tests: a due date, only a closing date, both, a date of the student's own, no date, a date without a zone, a date moved, taken away, back again; complete, begun, timed, not released, gone; marked by hand, undone, marked and then given a date, and no request for the press; a unit only on Ed, on both, completed; one list of lessons unread, Ed signed out, Moodle never read; a store of the version before keeps its data and its marks. Screen tests of these by day and night, both languages, 1440 to 320 px, by keyboard, with axe. The built extension in Edge and Chrome with a made-up Moodle and Ed. By hand: the owner compares Deadlines before and after.
+7. **At the same time as another**: no.
 
 ## .2 · Quizzes of Ed are read in Unidock
 
@@ -100,8 +101,10 @@
 
 ## .4 · Fix the match with Ed
 
-1. **Status**: not started.
-2. **Waits for**: .1 and P-33 (question 2).
+Dropped by the owner on 2026-12-31. What follows is kept for the day it is needed.
+
+1. **Status**: dropped.
+2. **Waits for**: a product decision on what happens to a course that belongs to another unit (question 2).
 3. **Files**: new `src/pages/Match.tsx`. Changed: `src/core/` (`units`, `announcements`, `jobs`, `commands`), `src/store/` (`database`, `units`, `ed`, `moodle`, `material`, `announcements`), `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/pages/` (`App`, `Unit`, texts, styles), their tests, `tests/screens/`.
 4. **Change** (P-03, P-18, P-19, A-10, S-06):
    - The page of a unit gets "More", with "Fix the match with Ed" and "Move to Completed". The dialog lists the courses on Ed and "No course on Ed", with the present one chosen.
@@ -120,6 +123,7 @@
 | "Done" on Ed slides and Moodle material, sent there | never tried (D-10) | with the marks |
 | Answering a quiz, running code | stays on Ed (R-09, PN-02) | not planned |
 | The code the owner wrote | no way to read it was found (E5) | when one is found |
+| Fixing the match with Ed (P-03) | not usually wrong (owner) | when a wrong match is seen, or before anyone else uses it |
 | Ed Resources, reading lists | none with content was ever seen | when one is seen; until then a link |
 | Deleting the saved data of a completed unit (A-16) | removing the extension deletes everything until then | before anyone else uses it |
 
