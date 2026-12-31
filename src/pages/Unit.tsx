@@ -80,6 +80,8 @@ type Props = {
   part: Part;
   /** The text page or the file that is open in the materials. */
   item: Piece['id'] | undefined;
+  /** The lesson of Ed whose address is open. */
+  lesson: OpenLesson | undefined;
   /** What the student pressed on Today, until this page has gone on with it. */
   start: RefObject<ToDo | undefined>;
   watch: typeof watchUnit;
@@ -104,6 +106,7 @@ export function Unit({
   isOver,
   part,
   item,
+  lesson,
   start,
   watch,
   fail,
@@ -191,8 +194,6 @@ export function Unit({
         lesson: lesson.id,
       });
   };
-  /** The lesson that is open, and the slide the student chose in it. */
-  const [lesson, setLesson] = useState<OpenLesson>();
   const [file, setFile] = useState<ShownFile>();
   /** The last one asked for: an older one that comes later is not shown. */
   const lastFile = useRef<ShownFile>(undefined);
@@ -235,10 +236,8 @@ export function Unit({
     seen.current = from.id;
     if (!page) return;
     start.current = undefined;
-    if ('lesson' in from) {
-      readLesson(from.lesson);
-      setLesson({ id: from.lesson.id });
-    } else if (from.piece.module === 'resource') void openFile(from.piece.id);
+    if ('lesson' in from) readLesson(from.lesson);
+    else if (from.piece.module === 'resource') void openFile(from.piece.id);
     else if (!isInWeek(from.piece, page.shelf)) void read(from.piece);
   });
 
@@ -303,7 +302,6 @@ export function Unit({
             key={one}
             href={unitAddress(unit.id, one)}
             aria-current={one === part ? 'page' : undefined}
-            onClick={() => setLesson(undefined)}
           >
             {t[one]}
           </a>
@@ -327,7 +325,6 @@ export function Unit({
             file={file}
             openFile={openFile}
             lesson={lesson}
-            openLesson={setLesson}
             readLesson={readLesson}
             chosen={chosen}
             choose={setChosen}
@@ -364,7 +361,11 @@ export function Unit({
 /** What a row in the weeks is known by: an item of Moodle or a lesson of Ed. */
 type RowKey = Piece['id'] | `ed:${number}`;
 const lessonKey = ({ id }: Pick<SavedLesson, 'id'>): RowKey => `ed:${id}`;
-type OpenLesson = Readonly<{ id: number; slide?: number }>;
+/** A lesson, and the slide the student chose in it. */
+export type OpenLesson = Readonly<{ id: number; slide?: number }>;
+/** Where a lesson opens inside Unidock. */
+export const lessonAddress = (unit: UnitKey, { id, slide }: OpenLesson) =>
+  unitAddress(unit, `lesson/${id}${slide ? `/${slide}` : ''}`);
 const rowId = (item: RowKey) => `item-${item}`;
 const moodlePath = ({ id }: SortedUnit) =>
   `/course/view.php?id=${id.slice('moodle:'.length)}`;
@@ -421,7 +422,6 @@ type Reading = Readonly<{
   file: ShownFile | undefined;
   openFile: (item: Piece['id'], inFolder?: FolderFile) => void;
   lesson: OpenLesson | undefined;
-  openLesson: (lesson: OpenLesson | undefined) => void;
   readLesson: (lesson: SavedLesson) => void;
   /** The ID of the place on the left that the student chose. */
   chosen: string | undefined;
@@ -468,15 +468,19 @@ function Materials({
     ({ week, lessons }: Place) =>
       lessons.some((lesson) => lessonKey(lesson) === key) ||
       piecesOf(week?.sections ?? []).some((piece) => piece.id === key);
-  const { lesson: opened, openLesson, readLesson } = reading;
+  const { lesson: opened, readLesson } = reading;
   const lesson = ed?.list.lessons.find(({ id }) => id === opened?.id);
   if (ed && lesson)
     return (
       <LessonViewer
+        key={lesson.id}
         shelf={ed}
         lesson={lesson}
         chosen={opened?.slide}
-        choose={(slide) => openLesson({ id: lesson.id, slide })}
+        // Slides are no steps back: one leads out of the lesson.
+        choose={(slide) =>
+          location.replace(lessonAddress(unit.id, { id: lesson.id, slide }))
+        }
         state={reading.reads.get(lessonKey(lesson))}
         read={() => readLesson(lesson)}
         fetchSlide={(slide) =>
@@ -488,16 +492,12 @@ function Materials({
           })
         }
         back={
-          <button
-            type="button"
-            className="button"
-            onClick={() => openLesson(undefined)}
-          >
+          <a className="button" href={unitAddress(unit.id, 'materials')}>
             {fill(t.backTo, {
               week:
                 places.find(isIn(lessonKey(lesson)))?.title || t.lessonsOnEd,
             })}
-          </button>
+          </a>
         }
       />
     );
@@ -836,10 +836,8 @@ function Weeks({
                     <LessonRow
                       lesson={lesson}
                       ed={ed}
-                      open={() => {
-                        reading.readLesson(lesson);
-                        reading.openLesson({ id: lesson.id });
-                      }}
+                      address={lessonAddress(unit.id, { id: lesson.id })}
+                      read={() => reading.readLesson(lesson)}
                     />
                   </li>
                 ))}
@@ -867,11 +865,13 @@ const isInWeek = ({ id }: SavedPiece, shelf: Shelf | undefined) =>
 function LessonRow({
   lesson,
   ed,
-  open,
+  address,
+  read,
 }: {
   lesson: SavedLesson;
   ed: EdShelf;
-  open: () => void;
+  address: string;
+  read: () => void;
 }) {
   const { t } = useLook();
   const share = slideProgress(lesson, ed.slides.get(lesson.id));
@@ -903,14 +903,14 @@ function LessonRow({
   if (isClosed && !isKept)
     return <div className={`${className} still`}>{words}</div>;
   return (
-    <button
+    <a
       id={rowId(lessonKey(lesson))}
-      type="button"
       className={className}
-      onClick={open}
+      href={address}
+      onClick={(event) => isHere(event) && read()}
     >
       {words}
-    </button>
+    </a>
   );
 }
 

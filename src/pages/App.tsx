@@ -27,7 +27,7 @@ import { isEdLoading, PAGES, type PageName, SidePanel } from './SidePanel';
 import { Today } from './Today';
 import { fill, type Texts, texts } from './texts';
 import { isNight, turnTo } from './theme';
-import { isPart, type Part, Unit } from './Unit';
+import { isPart, type OpenLesson, type Part, Unit } from './Unit';
 import { Units } from './Units';
 
 type Props = {
@@ -55,6 +55,8 @@ type Place = Readonly<{
   part?: Part;
   /** The text page that is open in the materials. */
   item?: Piece['id'];
+  /** The lesson of Ed that is open in them. */
+  lesson?: OpenLesson;
 }>;
 
 /** The page the address names; the first one when it names none. */
@@ -66,8 +68,8 @@ function usePlace(): Place {
     },
     () => location.hash,
   );
-  const [, unit, part, , cmid] =
-    /^#unit\/((?:moodle|ed):[1-9]\d*)(?:\/(\w+)|\/(text)\/([1-9]\d*))?$/.exec(
+  const [, unit, part, cmid, lesson, slide] =
+    /^#unit\/((?:moodle|ed):[1-9]\d*)(?:\/(\w+)|\/text\/([1-9]\d*)|\/lesson\/([1-9]\d*)(?:\/([1-9]\d*))?)?$/.exec(
       hash,
     ) ?? [];
   // One that is not there leads to all that are.
@@ -77,6 +79,9 @@ function usePlace(): Place {
       unit: unit as UnitKey,
       part: isPart(part) ? part : 'materials',
       ...(cmid ? { item: `moodle:${Number(cmid)}` } : {}),
+      ...(lesson && {
+        lesson: { id: Number(lesson), ...(slide && { slide: Number(slide) }) },
+      }),
     };
   return { page: PAGES.find((name) => hash === `#${name}`) ?? PAGES[0] };
 }
@@ -101,7 +106,7 @@ export function App({
   /** Which was the last try when a press failed. A later one makes it old. */
   const [faultAfter, setFaultAfter] = useState<number>();
   const [unitId, setUnitId] = useState<number>();
-  const { page, unit: asked, part = 'materials', item } = usePlace();
+  const { page, unit: asked, part = 'materials', item, lesson } = usePlace();
   const main = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const online = useOnline();
@@ -328,6 +333,7 @@ export function App({
             isOver={isOver}
             part={part}
             item={item}
+            lesson={lesson}
             start={start}
             watch={watchOne}
             fail={() => setOverview('failed')}

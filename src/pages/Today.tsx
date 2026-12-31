@@ -39,7 +39,7 @@ import {
   WithCard,
 } from './parts';
 import { fill } from './texts';
-import { addressOf, kindOf, titleOf } from './Unit';
+import { addressOf, kindOf, lessonAddress, titleOf } from './Unit';
 import { isHere } from './Viewer';
 
 /** So many unread announcements stand there before "Show more". */
@@ -383,9 +383,11 @@ function Material({
       <a
         className={className}
         href={
-          piece && isRead
-            ? addressOf(unit.id, piece)
-            : unitAddress(unit.id, 'materials')
+          'lesson' in row
+            ? lessonAddress(unit.id, { id: row.lesson.id })
+            : isRead
+              ? addressOf(unit.id, row.piece)
+              : unitAddress(unit.id, 'materials')
         }
         onClick={(event) => isHere(event) && open()}
       >

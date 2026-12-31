@@ -139,7 +139,7 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   if (way.lesson) {
     const [place, lesson, slide] = way.lesson;
     await page.locator('.week-list button', { hasText: place }).click();
-    await page.locator('.week-items button', { hasText: lesson }).click();
+    await page.locator('.week-items a', { hasText: lesson }).click();
     if (slide && (way.width ?? 1440) <= 800)
       await page.locator('.slides h2 button').click();
     if (slide) await page.locator('.slides li', { hasText: slide }).click();
@@ -2336,8 +2336,9 @@ describe.concurrent('the page of a unit', () => {
     open,
   }) => {
     const page = await open('unitLessons');
-    await button(page, new RegExp(`^${LESSON}`)).press('Enter');
+    await page.getByRole('link', { name: LESSON }).press('Enter');
     // The first one that is not done.
+    await focusOn(page, 'What to count');
     expect(await focused(page)).toBe('What to count');
     const viewer = page.locator('.viewer');
     expect(await viewer.innerText()).toContain('Slide 4 of 7');
@@ -2350,13 +2351,14 @@ describe.concurrent('the page of a unit', () => {
     expect(await focused(page)).toBe('Field sheet');
     expect(await viewer.innerText()).toContain('Slide 3 of 7, Done on Ed');
     await button(page, 'Previous').press('Enter');
-    expect(await viewer.innerText()).toContain('There is no text in it on Ed.');
+    await viewer.getByText('There is no text in it on Ed.').waitFor();
     await button(page, 'Previous').press('Enter');
+    await focusOn(page, 'Where to start');
     expect(await focused(page)).toBe('Where to start');
     expect(await button(page, 'Previous').isDisabled()).toBe(true);
     expect(await sent(page)).toEqual(['opened', 'readLesson', 'openSlide']);
-    await button(page, `Back to ${IN_WEEK}`).press('Enter');
-    expect(await focused(page)).toContain(LESSON);
+    await page.getByRole('link', { name: `Back to ${IN_WEEK}` }).press('Enter');
+    await focusOn(page, LESSON);
   });
 
   test('a slide shows its text with pictures, and names what opens on Ed', async ({
@@ -2485,6 +2487,73 @@ describe.concurrent('the page of a unit', () => {
     expect(await page.locator('.viewer iframe').count()).toBe(0);
   });
 
+  test('an open lesson has its own address: a reload and the way back in the browser stay in it', async ({
+    open,
+  }) => {
+    const page = await open('unitLessons', { lesson: [IN_WEEK, LESSON] });
+    const viewer = page.locator('.viewer');
+    await viewer.getByText('Slide 4 of 7').waitFor();
+    const at = () => page.evaluate(() => location.hash);
+    expect(await at()).toMatch(/^#unit\/moodle:1\/lesson\/\d+$/);
+    await button(page, 'Next').click();
+    await viewer.getByText('Slide 5 of 7').waitFor();
+    expect(await at()).toMatch(/^#unit\/moodle:1\/lesson\/\d+\/\d+$/);
+    await page.reload();
+    await viewer.getByText('Slide 5 of 7').waitFor();
+    // Only a press reads anew.
+    expect(await sent(page)).toEqual(['opened']);
+    await parts(page).getByRole('link', { name: 'Deadlines' }).click();
+    await viewer.waitFor({ state: 'detached' });
+    await page.goBack();
+    await viewer.getByText('Slide 5 of 7').waitFor();
+    // Slides are no steps of their own: one step back leaves the lesson.
+    await page.goBack();
+    await page.locator('.week-items h2').waitFor();
+    expect(await page.locator('.week-items h2').innerText()).toBe(IN_WEEK);
+    await focusOn(page, LESSON);
+  });
+
+  test('an address of another lesson, slide or unit never shows a wrong one', async ({
+    open,
+  }) => {
+    const page = await open('unitLessons', { lesson: [IN_WEEK, LESSON] });
+    const viewer = page.locator('.viewer');
+    const go = (to: string) =>
+      page.evaluate((hash) => {
+        location.hash = hash;
+      }, to);
+    await viewer.getByText('Slide 4 of 7').waitFor();
+    const here = await page.evaluate(() => location.hash);
+    // One that is not there opens where a press would.
+    await go(`${here}/999999`);
+    await page.waitForTimeout(100);
+    expect(await viewer.innerText()).toContain('Slide 4 of 7');
+    await go('#unit/moodle:1/lesson/502');
+    await viewer.getByRole('heading', { name: 'Practice test' }).waitFor();
+    expect(await sent(page)).toEqual(['opened', 'readLesson']);
+    await go(here);
+    await viewer.getByText('Slide 4 of 7').waitFor();
+    // From one lesson straight to another, each opens at its own slide.
+    const other = await open('unitLessons', {
+      lesson: ['Lessons on Ed', 'Welcome'],
+    });
+    await other
+      .locator('.viewer')
+      .getByText(/^Slide 1 of/)
+      .waitFor();
+    await other.evaluate((hash) => {
+      location.hash = hash;
+    }, here);
+    await other.locator('.viewer').getByText('Slide 4 of 7').waitFor();
+    for (const nowhere of ['lesson/999999', 'lesson']) {
+      await go(`#unit/moodle:1/${nowhere}`);
+      await page.locator('.week-items h2').waitFor();
+      expect(await viewer.count()).toBe(0);
+      await go(here);
+      await viewer.waitFor();
+    }
+  });
+
   test('"Materials" leads from an open lesson back to the weeks', async ({
     open,
   }) => {
@@ -2500,7 +2569,7 @@ describe.concurrent('the page of a unit', () => {
   }) => {
     const page = await open('unitLessons');
     await page.context().setOffline(true);
-    await button(page, new RegExp(`^${LESSON}`)).click();
+    await page.getByRole('link', { name: LESSON }).click();
     await page.getByText('Count from the top left').waitFor();
     await button(page, 'Previous').click();
     await page.locator('.viewer').getByText('Needs a connection').waitFor();

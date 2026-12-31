@@ -178,7 +178,7 @@
 - Whether a file is a PDF is known only once it is opened: Moodle's list gives a name and "file". So every file opens a page in Unidock, and one that is no PDF then shows its name, size and "Download".
 - "Download" is a link to Moodle. A kind that the browser can show itself, such as a picture, opens in a new tab instead of being saved.
 - After the browser was started, its PDF viewer takes 2 to 4 seconds to draw the first PDF. Chrome's viewer shows a number of its own in place of the file's name; the name stands above it.
-- An open lesson has no address of its own: after "Back" or a reload the unit shows its weeks again. To change that, .4 would have to change `src/pages/App.tsx`, which its list of files does not name. Asked, open for the owner.
+- An open lesson had no address of its own, because .4 did not name `src/pages/App.tsx`. The owner allowed that one file on 2026-12-31 ("允许"), only for this. Now a reload and the browser's "Back" stay in the lesson and on its slide. Going from slide to slide adds no steps, so one step back leaves the lesson.
 - Ed's list has a field for the time of a change, and it was empty for every lesson looked at. So a lesson whose text was edited is read again only when its name, number of slides or state changes, when it is opened, or after a week.
 - Lessons and slides that Ed marks as hidden or not listed are left out.
 - Ed gives a length also for lessons without a timer, and does not name its unit. Unidock takes it for minutes, and shows it only for a timed lesson and only up to 600.

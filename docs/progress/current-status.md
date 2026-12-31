@@ -20,7 +20,6 @@ This records only the present, not history: at the end of a task, rewrite the af
 ## Waiting on you
 
 - Look at plan 5 with your own units and sign it off, or say what to change: the "Done when" of each task is in the plan.
-- May UD-19.4 also change `src/pages/App.tsx`, only so that an open Ed lesson has its own address and "Back" and a reload stay in it?
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed a done mark cannot be undone, on Moodle a read mark cannot. The "Mark read" button waits for it.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
 - When should v1 be ready, and how many hours a week can you give it? Dates were proposed in chat (UD-07), none decided.
