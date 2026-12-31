@@ -19,13 +19,14 @@ import {
   quiz,
   quizWork,
 } from '../connectors/moodle.fixture';
-import { notRead } from '../core/material';
+import { materialToDo, notRead, whatIsSaid } from '../core/material';
 import { pointInTime } from '../core/time';
 import type { Group, UnitKey } from '../core/units';
 import { type Database, openDatabase } from '../store/database';
 import { moveAnyUnit } from '../store/ed';
-import { findSites, readShelf, readUnit } from '../store/material';
+import { findSites, readShelf, readStocks, readUnit } from '../store/material';
 import { beginOrGoOn, readOverview, saveJobs, saveRead } from '../store/moodle';
+import { markDone } from '../store/ticks';
 import {
   readItem,
   type SyncParts,
@@ -679,5 +680,127 @@ describe('the texts of a unit', () => {
     expect(outcome).toBe('done');
     expect(weeks(requests).length).toBeLessThan(3);
     expect(opened(requests)).toEqual([]);
+  });
+});
+
+describe('what Today lists of the material (P-30)', () => {
+  /** Moodle keeps no track of these. */
+  const free = (cmid: number): MadeUpActivity => {
+    const { completion: _, ...others } = item(cmid);
+    return others;
+  };
+  const FREE = [essayWork, quizWork, free(11), free(12)];
+  const press = (id: string, done = true) => {
+    clock += MINUTE;
+    return markDone(database, id, done, pointInTime(clock));
+  };
+  const rows = async () => {
+    const found = await readStocks(database);
+    const { lists } = await readOverview(database);
+    const said = whatIsSaid(found?.ticks ?? [], lists, pointInTime(clock));
+    return found && materialToDo(found.units, said).map(({ id }) => id);
+  };
+  const gaps = async () => {
+    const { notRead, old, isAll } = (await readStocks(database)) ?? {};
+    return { notRead, old, isAll };
+  };
+  const edWasRead = () =>
+    database.sites.put({
+      site: 'ed',
+      otherAccount: false,
+      lastRead: pointInTime(clock),
+    });
+
+  test('a mark is sent nowhere, and outlasts the next sync and a restart', async () => {
+    await sync(FREE);
+    const { requests: usual } = await sync(FREE);
+    expect(await rows()).toEqual(['moodle:11', 'moodle:12']);
+    await press('moodle:11');
+    const { requests } = await sync(FREE);
+    expect(requests).toEqual(usual);
+    expect(await rows()).toEqual(['moodle:12']);
+    database.close();
+    database = await openDatabase();
+    expect(await rows()).toEqual(['moodle:12']);
+    await press('moodle:11', false);
+    expect(await rows()).toEqual(['moodle:11', 'moodle:12']);
+  });
+
+  test('opening a text does not mark it done', async () => {
+    await sync(FREE);
+    const { outcome } = await run(
+      (parts) => readItem(parts, 101, 'moodle:11'),
+      FREE,
+    );
+    expect(outcome).toBe('done');
+    expect(await rows()).toEqual(['moodle:11', 'moodle:12']);
+  });
+
+  test('once Moodle keeps track of a marked item, its word counts', async () => {
+    await sync(FREE);
+    await press('moodle:11');
+    const others = [essayWork, quizWork, free(12)];
+    await sync([...others, item(11)]);
+    expect(await rows()).toEqual(['moodle:12', 'moodle:11']);
+    await sync([...others, item(11, { completion: 1 })]);
+    expect(await rows()).toEqual(['moodle:12']);
+  });
+
+  test('a unit moved to "Completed" leaves, and is not up to date when it comes back', async () => {
+    expect(await readStocks(database)).toBeUndefined();
+    await sync(FREE);
+    await edWasRead();
+    expect(await gaps()).toEqual({ notRead: [], old: [], isAll: true });
+    await press('moodle:11');
+    await move('completed');
+    expect(await rows()).toEqual([]);
+    await sync(FREE);
+    await move('semester');
+    expect(await rows()).toEqual(['moodle:12']);
+    expect(await gaps()).toEqual({
+      notRead: [],
+      old: ['ABC1234'],
+      isAll: false,
+    });
+    await sync(FREE);
+    expect((await gaps()).isAll).toBe(true);
+  });
+
+  test('what was not read is named, and then an empty list claims nothing (H-03)', async () => {
+    await sync(FREE);
+    // Nobody knows yet what is on Ed.
+    expect(await gaps()).toEqual({ notRead: ['Ed'], old: [], isAll: false });
+    await edWasRead();
+    await database.material.delete('moodle:102');
+    expect(await gaps()).toMatchObject({ notRead: ['XYZ2001/XYZ5001'] });
+    await database.courses.put({
+      id: 9,
+      written: 'ABC9999',
+      name: 'Tutors',
+      session: 'Semester 2',
+      year: '2026',
+    });
+    expect((await gaps()).notRead).toEqual(['ABC9999', 'XYZ2001/XYZ5001']);
+    await database.lessons.put({
+      id: 'ed:9',
+      modules: [],
+      lessons: [],
+      readAt: pointInTime(clock),
+    });
+    await sync(FREE);
+    expect(await gaps()).toEqual({ notRead: [], old: [], isAll: true });
+    // The last try to read the lessons failed.
+    await database.lessons.update('ed:9', { missed: { times: 1 } });
+    expect(await gaps()).toEqual({
+      notRead: [],
+      old: ['ABC9999'],
+      isAll: false,
+    });
+  });
+
+  test('without any unit an empty list claims nothing', async () => {
+    await sync([], { courses: [], events: [] });
+    await edWasRead();
+    expect((await gaps()).isAll).not.toBe(true);
   });
 });

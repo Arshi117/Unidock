@@ -1,9 +1,11 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { Item } from '../core/deadlines';
+import { materialToDo, type SavedPiece, whatIsSaid } from '../core/material';
 import { pointInTime } from '../core/time';
 import { type Database, openDatabase } from './database';
+import { readStocks, readUnit } from './material';
 import { type Overview, readOverview, watchOverview } from './moodle';
 import { markDone } from './ticks';
 
@@ -131,4 +133,93 @@ test('it goes out of sight with the data when another account is there', async (
     await expect(markDone(database, group.id, press, at(2))).rejects.toThrow();
   await database.sites.update('moodle', { otherAccount: false });
   expect(await done()).toEqual(['ticked']);
+});
+
+describe('material (P-30)', () => {
+  const piece = (more: Partial<SavedPiece> = {}): SavedPiece => ({
+    id: 'moodle:11',
+    name: 'Tides',
+    module: 'page',
+    open: true,
+    tracked: false,
+    done: false,
+    ...more,
+  });
+  const keep = (...pieces: SavedPiece[]) =>
+    database.material.put({
+      id: 'moodle:101',
+      readAt: READ,
+      sections: [{ id: 1, number: 1, title: 'Week 1', pieces }],
+    });
+  const toDo = async (now = at(1)) => {
+    const { units = [], ticks = [] } = (await readStocks(database)) ?? {};
+    const { lists } = await readOverview(database);
+    return materialToDo(units, whatIsSaid(ticks, lists, now)).map(
+      ({ id }) => id,
+    );
+  };
+
+  test('a press takes it off Today, writes only that, and "Undo" brings it back', async () => {
+    await keep(piece());
+    const all = async () => {
+      const kept: Record<string, unknown> = {};
+      for (const table of database.tables)
+        if (table.name !== 'ticks') kept[table.name] = await table.toArray();
+      return kept;
+    };
+    const before = await all();
+    expect(await toDo()).toEqual(['moodle:11']);
+    await markDone(database, 'moodle:11', true, at(1));
+    // A second press does not change the time.
+    await markDone(database, 'moodle:11', true, at(2));
+    expect(await toDo()).toEqual([]);
+    expect(await database.ticks.toArray()).toEqual([
+      { id: 'moodle:11', at: at(1) },
+    ]);
+    const page = await readUnit(database, 'moodle:101');
+    expect(page?.ticks).toEqual([{ id: 'moodle:11', at: at(1) }]);
+    expect(await all()).toEqual(before);
+    await markDone(database, 'moodle:11', false, at(3));
+    expect(await toDo()).toEqual(['moodle:11']);
+    expect(await database.ticks.count()).toBe(0);
+  });
+
+  test.each<[string, Partial<SavedPiece>]>([
+    ['what Moodle tracks', { tracked: true }],
+    ['what is not open', { open: false }],
+    ['what is gone', { gone: true }],
+    ['an assignment', { module: 'assign' }],
+    ['a quiz', { module: 'quiz' }],
+    ['a text between the items', { module: 'label' }],
+  ])('%s cannot be marked', async (_, more) => {
+    await keep(piece(more));
+    await expect(
+      markDone(database, 'moodle:11', true, at(1)),
+    ).rejects.toThrow();
+    expect(await database.ticks.count()).toBe(0);
+  });
+
+  test('an item with a deadline has one mark for both (P-15)', async () => {
+    await save(group);
+    await keep(piece({ id: 'moodle:1', module: 'choicegroup' }));
+    await markDone(database, 'moodle:1', true, at(1));
+    expect(await done()).toEqual(['ticked']);
+    expect(await toDo()).toEqual([]);
+  });
+
+  test('a package with a mark whose deadline is over is not to do (P-26)', async () => {
+    await save({ ...group, module: 'scorm', marked: true });
+    await keep(piece({ id: 'moodle:1', module: 'scorm' }));
+    expect(await toDo()).toEqual([]);
+    expect(await toDo(pointInTime(499))).toEqual(['moodle:1']);
+  });
+
+  test('nothing is listed or marked for another account', async () => {
+    await keep(piece());
+    await database.sites.update('moodle', { otherAccount: true });
+    expect(await readStocks(database)).toBeUndefined();
+    await expect(
+      markDone(database, 'moodle:11', true, at(1)),
+    ).rejects.toThrow();
+  });
 });

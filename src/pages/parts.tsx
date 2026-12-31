@@ -6,6 +6,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { Command } from '../core/commands';
+import type { SavedPiece } from '../core/material';
 import type { UnitKey } from '../core/units';
 import { MOODLE_ORIGIN } from '../university/monash';
 import { useLook } from './look';
@@ -155,7 +157,10 @@ export function Short<Item extends { id: string }>({
   // The button that was pressed is gone: go on with the first new row.
   const from = latest ? 0 : cap;
   useEffect(() => {
-    if (all) list.current?.children[from]?.querySelector('button')?.focus();
+    if (all)
+      list.current?.children[from]
+        ?.querySelector<HTMLElement>('a, button')
+        ?.focus();
   }, [all, from]);
   if (rows.length === 0) return null;
   const more = rows.length - cap;
@@ -186,4 +191,65 @@ export function Short<Item extends { id: string }>({
 /** Closes the card it stands in. */
 export function closeCard(event: { currentTarget: HTMLElement }) {
   event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
+}
+
+/**
+ * What the student marks of the material (P-30): sends it, and says how that
+ * went. The button that was pressed stays where it is and turns into the other
+ * one, so the keyboard stays with it.
+ */
+export function useMarks(
+  send: (command: Command) => Promise<void>,
+  isMarked: (piece: SavedPiece) => boolean,
+) {
+  const { t } = useLook();
+  const [last, setLast] = useState<{ piece: SavedPiece; done: boolean }>();
+  const [failed, setFailed] = useState<SavedPiece>();
+  const mark = async (piece: SavedPiece, done: boolean) => {
+    setFailed(undefined);
+    setLast({ piece, done });
+    try {
+      await send({ type: 'markDone', item: piece.id, done });
+    } catch {
+      setLast(undefined);
+      setFailed(piece);
+    }
+  };
+  const nameOf = ({ name }: SavedPiece) => name || t.noName;
+  const said = failed ? (
+    <p className="banner">{fill(t.markFailed, { name: nameOf(failed) })}</p>
+  ) : (
+    last &&
+    isMarked(last.piece) === last.done && (
+      <span className="unseen">
+        {fill(last.done ? t.isNowDone : t.isNotDone, {
+          name: nameOf(last.piece),
+        })}
+      </span>
+    )
+  );
+  return { mark, said };
+}
+
+/** Stands beside a piece of material that only the student can mark. */
+export function MarkButton({
+  piece,
+  isMarked,
+  mark,
+}: {
+  piece: SavedPiece;
+  isMarked: boolean;
+  mark: (piece: SavedPiece, done: boolean) => void;
+}) {
+  const { t } = useLook();
+  return (
+    <button
+      type="button"
+      className="button"
+      onClick={() => mark(piece, !isMarked)}
+    >
+      {isMarked ? t.undo : t.markDone}
+      <span className="unseen"> {piece.name || t.noName}</span>
+    </button>
+  );
 }

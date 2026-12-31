@@ -23,6 +23,7 @@ import type {
   SavedText,
   Shelf,
   Slide,
+  Stock,
 } from '../../src/core/material';
 import type { SyncOutcome } from '../../src/core/reading';
 import { type PointInTime, pointInTime } from '../../src/core/time';
@@ -35,7 +36,7 @@ import {
   sortedUnits,
   thisSemester,
 } from '../../src/core/units';
-import type { UnitPage } from '../../src/store/material';
+import type { Stocks, UnitPage } from '../../src/store/material';
 import type { EdOverview, Overview } from '../../src/store/moodle';
 
 /*
@@ -612,7 +613,26 @@ export const TODAY_SCREENS = {
   today: () => today({}, { ...NONE, rows: NEWS }),
   todayFull: () =>
     today({ made: FULL }, { ...NONE, rows: [...NEWS, ...MANY_UNREAD] }),
-  todayEmpty: () => today({ made: [] }, NONE),
+  todayEmpty: () => ({
+    ...today({ made: [] }, NONE),
+    stocks: { ...ALL_READ, isAll: false },
+  }),
+  /** Material of three units, on Moodle and on Ed (P-30). */
+  todayMaterial: (...pressed: Pressed) => withStocks({}, pressed),
+  /** The files of a folder stand on the page of its week already. */
+  todayFolderInWeek: (...pressed: Pressed) =>
+    withStocks({}, pressed, filesInWeek),
+  todayMaterialFault: (...pressed: Pressed) => withStocks({}, pressed),
+  /** Nothing is left, and all of it was read. */
+  todayAllDone: (...pressed: Pressed) => withStocks({ units: [] }, pressed),
+  todayMaterialGaps: (...pressed: Pressed) =>
+    withStocks(
+      { units: [], notRead: ['ABC1004', 'Ed'], old: ['ABC1003'], isAll: false },
+      pressed,
+    ),
+  /** A hundred at once, some with long names. */
+  todayManyMaterials: (...pressed: Pressed) =>
+    withStocks({ units: [stockOf(4, MANY_PIECES)] }, pressed),
   /** A page that is no unit, a date that is missing, and gaps in the news. */
   todayPartly: () =>
     today(
@@ -1015,13 +1035,14 @@ const one =
     }: Change & Partial<Pick<Overview, 'running'>> = {},
     page: (usual: UnitPage) => UnitPage = (usual) => usual,
   ) =>
-  (moves: readonly Move[] = []) => {
+  (moves: readonly Move[] = [], ticks: readonly Tick[] = []) => {
     const { lists } = overview({
       made: USUAL.filter(({ unitId }) => unitId === 1),
     });
     const usual: UnitPage = {
       material: MATERIAL,
       ...(lists ? { deadlines: lists } : {}),
+      ticks,
       news: { ...NONE, rows: NEWS.filter(({ unit }) => unit === 'ABC1001') },
     };
     const { material } = page(usual);
@@ -1051,6 +1072,7 @@ const onlyOnEd = (ed?: EdShelf) => () => ({
   one: {
     'ed:903': {
       ...(ed ? { ed } : {}),
+      ticks: [],
       news: {
         ...NONE,
         rows: [
@@ -1061,6 +1083,97 @@ const onlyOnEd = (ed?: EdShelf) => () => ({
         ],
       },
     },
+  },
+});
+
+type Pressed = [moves?: readonly Move[], ticks?: readonly Tick[]];
+const ALL_READ: Stocks = {
+  units: [],
+  ticks: [],
+  notRead: [],
+  old: [],
+  isAll: true,
+};
+const stockOf = (
+  unitId: number,
+  sections: Stock['sections'],
+  list?: LessonList,
+): Stock => {
+  const { code = '', name } = UNITS[unitId - 1] ?? { name: '' };
+  return {
+    unit: {
+      id: moodleUnit(unitId),
+      code,
+      name,
+      on: ['moodle'],
+      ...(list ? { onEd: 901 } : {}),
+      updated: READ,
+    },
+    sections,
+    ...(list ? { list } : {}),
+  };
+};
+const section = (
+  number: number,
+  title: string,
+  pieces: readonly SavedPiece[],
+  current = false,
+) => ({
+  id: 100 + number,
+  number,
+  title,
+  pieces,
+  ...(current ? { current: true as const } : {}),
+});
+const MANY_PIECES = [
+  section(
+    1,
+    'Week 1',
+    Array.from({ length: 100 }, (_, n) =>
+      piece(
+        ['page', 'resource', 'url', 'scorm'][n % 4] ?? '',
+        n === 1
+          ? 'A_reading_with_a_name_that_is_so_long_that_it_never_ends_and_has_no_space_in_it.pdf'
+          : `Reading ${n + 1}`,
+        n % 5 === 4 ? OPEN_THERE : {},
+      ),
+    ),
+    true,
+  ),
+];
+const OF_ANOTHER = [
+  section(1, 'Week 1', [piece('page', 'What is a sample?')]),
+  section(2, '', [piece('url', 'A map of samples')], true),
+  section(3, 'Week 3', [piece('resource', 'Handout 3', OPEN_THERE)]),
+];
+const filesInWeek = (page: UnitPage): UnitPage => {
+  const { shelf } = page;
+  const saved = shelf?.weeks.get(10);
+  if (!shelf || !saved) return page;
+  const files = [{ name: 'kelp.jpg', link: MOODLE_FILE }];
+  const parts = {
+    ...saved.parts,
+    [idOf('Field photos')]: { way: 'none' as const, files },
+  };
+  const weeks = new Map([[10, { ...saved, parts }]]);
+  return { ...page, shelf: { ...shelf, weeks } };
+};
+/** Today with material, and the page of the unit that a press leads to. */
+const withStocks = (
+  more: Partial<Stocks>,
+  [moves, ticks = []]: Pressed,
+  change = (page: UnitPage) => page,
+) => ({
+  ...one({}, (page) => change(withLessons()(page)))(moves, ticks),
+  news: { ...NONE, rows: NEWS },
+  stocks: {
+    ...ALL_READ,
+    units: [
+      stockOf(1, MATERIAL.sections, LESSONS.list),
+      stockOf(2, OF_ANOTHER),
+    ],
+    ticks,
+    ...more,
   },
 });
 
@@ -1080,6 +1193,21 @@ export const ONE_SCREENS = {
   unitReading: one(),
   /** Some of it could not be read in three syncs (G-09). */
   unitMissed: one({}, missed),
+  /** A package has its mark on Moodle, and its deadline is over (P-26). */
+  unitWithMark: one({}, (page) => {
+    const [row] = page.deadlines?.dated ?? [];
+    if (!page.deadlines || !row) throw new Error('No deadline to copy');
+    const over = {
+      ...row,
+      id: idOf('Practice package'),
+      name: 'Practice package',
+      module: 'scorm',
+      dates: [YESTERDAY],
+      marked: true as const,
+    };
+    const dated = [over, ...page.deadlines.dated];
+    return { ...page, deadlines: { ...page.deadlines, dated } };
+  }),
   /** The same unit with its lessons on Ed. */
   unitLessons: one({}, withLessons()),
   unitLessonsReading: one({}, withLessons()),

@@ -454,6 +454,8 @@ describe.concurrent('every state', () => {
       'settings',
       'todayFull',
       'todayPartly',
+      'todayMaterial',
+      'todayManyMaterials',
       'unit',
       'unitCompleted',
       'unitLessons',
@@ -1251,7 +1253,7 @@ describe.concurrent('Today', () => {
     open,
   }) => {
     const page = await open('todayFull');
-    const news = page.locator('.today > section').last();
+    const news = page.locator('.today section', { hasText: 'Unread ann' });
     const titles = () => news.locator('.notice b').allInnerTexts();
     expect(await news.locator('.heading').innerText()).toMatch(
       /^Unread announcements\s+14$/,
@@ -1351,7 +1353,7 @@ describe.concurrent('Today', () => {
   }) => {
     const page = await open('todayEmpty');
     expect(await page.locator('main').innerText()).toBe(
-      'Wednesday 14 October\nDue in the next 7 days\nUnread announcements',
+      'Wednesday 14 October\nDue in the next 7 days\nUnread announcements\nMaterials to do',
     );
     await updated(page).waitFor();
   });
@@ -1362,8 +1364,8 @@ describe.concurrent('Today', () => {
     const words = async (name: ScreenName) =>
       (await open(name, { at: 'today' })).locator('main').innerText();
     for (const [state, busy] of [
-      ['loading', 2],
-      ['todayMoodleLoading', 1],
+      ['loading', 3],
+      ['todayMoodleLoading', 2],
     ] as const) {
       const page = await open(state, { at: 'today' });
       expect(await page.locator('main [aria-busy=true]').count()).toBe(busy);
@@ -1372,12 +1374,14 @@ describe.concurrent('Today', () => {
       const page = await open(never, { at: 'today' });
       expect(await page.getByText('Due in the next 7 days').count()).toBe(0);
       // Ed may still be on its way, and is shown as that.
-      const still = page.locator('.today > section:not([aria-busy=true])');
+      const still = page.locator('.today section:not([aria-busy=true])');
       expect(await still.count()).toBe(0);
     }
-    expect(await words('otherAccount')).not.toMatch(/Due in|Unread ann|quiz/);
+    expect(await words('otherAccount')).not.toMatch(
+      /Due in|Unread ann|quiz|Materials/,
+    );
     expect(await words('todayNewsNotRead')).toMatch(
-      /Unread announcements\s+Not read yet/,
+      /Unread announcements\s+Not read yet\s+Materials to do\s+Not read yet/,
     );
     expect(await words('todayEdLoading')).toContain('Ed is still loading.');
     expect(await words('todayMoodleLoading')).toContain(
@@ -1429,6 +1433,203 @@ describe.concurrent('Today', () => {
     );
   });
 
+  const list = (page: Page) =>
+    page.locator('.today section', { hasText: 'Materials to do' });
+  /** The name, the unit and the week of each row. */
+  const material = async (page: Page) =>
+    (await list(page).locator('li .notice').allInnerTexts()).map((words) =>
+      words.replace(/\s*\n\s*/g, ' | '),
+    );
+  const toDo = (page: Page, name: string) =>
+    list(page).locator('li', { hasText: name });
+
+  test('the material to do stands there, four first, the current week before all else (P-30)', async ({
+    open,
+  }) => {
+    const page = await open('todayMaterial');
+    expect(await list(page).locator('.heading').innerText()).toMatch(
+      /^Materials to do\s+16$/,
+    );
+    const WEEK = 'ABC1001, Week 10: Estuaries';
+    const first = [
+      `Slides 10 | File | ${WEEK}`,
+      `Field photos | Folder | ${WEEK}`,
+      `Tide table | Link | ${WEEK}`,
+      `Learning Capture | Tool | ${WEEK}`,
+    ];
+    const plain = async () =>
+      (await material(page)).map((row) =>
+        row.replace(' | (opens in a new tab)', ''),
+      );
+    expect(await plain()).toEqual(first);
+    await list(page)
+      .getByRole('button', { name: 'Show 12 more' })
+      .press('Enter');
+    expect(await focused(page)).toMatch(/^Practice package/);
+    expect(await plain()).toEqual([
+      ...first,
+      `Practice package | Activity | ${WEEK}`,
+      `A_file_with_a_name_that_is_so_long_that_it_never_ends_and_has_no_space_in_it_at_all.docx | File | ${WEEK}`,
+      `Safety on the mudflats | Page | ${WEEK}`,
+      `Boat list | Page | ${WEEK}`,
+      `Lesson 10: Sampling a shoreline | Ed lesson | ${WEEK}`,
+      'A map of samples | Link | ABC1002, No title',
+      'What is a sample? | Page | ABC1002, Week 1',
+      'Announcements | Forum | ABC1001, Start here',
+      'Handout 3 | File | ABC1002, Week 3',
+      'Practice test | Ed lesson | ABC1001, Extras',
+      'How to measure | Ed lesson | ABC1001, Extras',
+      'Empty so far | Ed lesson | ABC1001, Extras',
+    ]);
+    // Only what no site keeps track of has a button.
+    const free = await list(page)
+      .getByRole('button', { name: /^Mark done/ })
+      .allInnerTexts();
+    expect(free.map((words) => words.replace(/\s+/g, ' '))).toEqual([
+      'Mark done Field photos',
+      'Mark done Tide table',
+      'Mark done Learning Capture',
+      'Mark done Practice package',
+      expect.stringContaining('A_file_with'),
+      'Mark done Boat list',
+      'Mark done A map of samples',
+      'Mark done What is a sample?',
+      'Mark done Announcements',
+    ]);
+  });
+
+  test('"Mark done" keeps the row in its place with "Undo", by keyboard, until the next one', async ({
+    open,
+  }) => {
+    const page = await open('todayMaterial');
+    const count = () => list(page).locator('.heading span').innerText();
+    await button(page, 'Mark done Tide table').press('Enter');
+    await toDo(page, 'Marked done in Unidock').waitFor();
+    expect(await focused(page)).toBe('Undo Tide table');
+    expect(await count()).toBe('15');
+    expect((await material(page))[2]).toContain('Tide table');
+    expect(await page.getByText('Tide table is now done').count()).toBe(1);
+    expect(await findings(page)).toEqual([]);
+
+    await page.keyboard.press('Enter');
+    await page.getByText('Tide table is not done any more').waitFor();
+    expect(await focused(page)).toBe('Mark done Tide table');
+    expect(await count()).toBe('16');
+
+    await page.keyboard.press('Enter');
+    await toDo(page, 'Marked done in Unidock').waitFor();
+    await button(page, 'Mark done Field photos').press('Enter');
+    await button(page, 'Undo Field photos').waitFor();
+    expect(await toDo(page, 'Tide table').count()).toBe(0);
+    expect(await count()).toBe('14');
+    expect(await page.evaluate('window.sent')).toEqual([
+      'opened',
+      ...Array(4).fill('markDone'),
+    ]);
+
+    // Later too it can be taken back, in the page of its unit.
+    await page
+      .getByRole('link', { name: /^ABC1001/ })
+      .first()
+      .click();
+    const row = page.locator('.week-items li', { hasText: 'Tide table' });
+    expect(await row.innerText()).toMatch(/Link, Marked done in Unidock/);
+    await row.getByRole('button', { name: 'Undo Tide table' }).press('Enter');
+    await row.getByRole('button', { name: 'Mark done Tide table' }).waitFor();
+    expect(await focused(page)).toBe('Mark done Tide table');
+    await page.getByRole('link', { name: 'Today' }).click();
+    await toDo(page, 'Tide table').waitFor();
+    expect(await toDo(page, 'Field photos').count()).toBe(0);
+  });
+
+  test('a mark on material that could not be saved leaves the row, and it is said', async ({
+    open,
+  }) => {
+    const page = await open('todayMaterialFault');
+    await button(page, 'Mark done Tide table').press('Enter');
+    await page.getByText('Tide table could not be saved').waitFor();
+    expect(await focused(page)).toBe('Mark done Tide table');
+    expect(await list(page).locator('.heading span').innerText()).toBe('16');
+  });
+
+  test.for([
+    ['How to measure', 'Read just now', 'readLesson'],
+    ['Boat list', 'Read just now', 'readItem'],
+    ['Field photos', 'map.pdf', 'readItem'],
+    ['Practice test', 'Start on Ed', undefined],
+  ] as const)(
+    '%s opens as in the page of its unit, and is not done by that',
+    async ([name, words, asked], { open }) => {
+      const page = await open('todayMaterial');
+      await button(page, 'Show 12 more').click();
+      await toDo(page, name).getByRole('link').press('Enter');
+      await page.locator('main').getByText(words).first().waitFor();
+      expect(await page.locator('h1').innerText()).toContain('ABC1001');
+      const sent = ['opened', ...(asked ? [asked] : [])];
+      expect(await page.evaluate('window.sent')).toEqual(sent);
+      // Back on Today it still stands there; the unit opens on its weeks.
+      await page.goBack();
+      await button(page, 'Show 12 more').click();
+      await toDo(page, name).waitFor();
+      await page.getByRole('link', { name: /^ABC1002/ }).click();
+      await page
+        .getByRole('link', { name: /^ABC1001/ })
+        .first()
+        .click();
+      await page.locator('.week-items h2').waitFor();
+      expect(await page.locator('.week-items h2').innerText()).toBe(IN_WEEK);
+      expect(await page.evaluate('window.sent')).toEqual(sent);
+    },
+  );
+
+  test('a folder whose files stand in its week is not read again', async ({
+    open,
+  }) => {
+    const page = await open('todayFolderInWeek');
+    await toDo(page, 'Field photos').getByRole('link').press('Enter');
+    await page.locator('.week-items').getByText('kelp.jpg').waitFor();
+    expect(await page.evaluate('window.sent')).toEqual(['opened']);
+  });
+
+  test('a file opens with one press, and a link leads to Moodle', async ({
+    open,
+  }) => {
+    const page = await open('todayMaterial');
+    await toDo(page, 'Slides 10').getByRole('link').press('Enter');
+    await page.locator('.viewer iframe').waitFor();
+    expect(await page.evaluate('window.sent')).toEqual(['opened', 'openFile']);
+    await page.goBack();
+    const link = toDo(page, 'Tide table').getByRole('link');
+    expect(await link.getAttribute('href')).toMatch(
+      /^https:\/\/learning\.monash\.edu\/mod\/url\/view\.php\?id=\d+$/,
+    );
+    expect(await link.getAttribute('target')).toBe('_blank');
+  });
+
+  test('"Nothing left to do" only when all was read, and gaps have their names', async ({
+    open,
+  }) => {
+    const words = async (name: ScreenName) =>
+      (await list(await open(name)).innerText()).replace(/\s*\n\s*/g, ' | ');
+    expect(await words('todayAllDone')).toBe(
+      'Materials to do | Nothing left to do',
+    );
+    expect(await words('todayMaterialGaps')).toBe(
+      'Materials to do | Not read yet: ABC1004, Ed | Not read in the last update: ABC1003',
+    );
+  });
+
+  test('offline, a mark still works, and what needs a connection cannot be pressed', async ({
+    open,
+  }) => {
+    const page = await open('todayMaterial');
+    await page.context().setOffline(true);
+    await page.getByText('Offline — updated 09:38').waitFor();
+    expect(await toDo(page, 'Tide table').getByRole('link').count()).toBe(0);
+    await button(page, 'Mark done Tide table').click();
+    await button(page, 'Undo Tide table').waitFor();
+  });
+
   const EVERY = [...Object.keys(TODAY_SCREENS), ...ON_TODAY, 'neverRead'];
   test.for(
     EVERY.flatMap((state) => [
@@ -1436,11 +1637,11 @@ describe.concurrent('Today', () => {
       [state as ScreenName, 'zh-CN'] as const,
     ]),
   )(
-    'not a word on grades, materials or marking read: %s, %s',
+    'not a word on grades or marking read: %s, %s',
     async ([state, language], { open }) => {
       const page = await open(state, { at: 'today', language });
       expect(await page.locator('body').innerText()).not.toMatch(
-        /grades?\b|materials?\b|mark (all )?read|成绩|材料|资料|标为已读/i,
+        /grades?\b|mark (all )?read|成绩|标为已读/i,
       );
     },
   );
@@ -1554,11 +1755,14 @@ describe.concurrent('the page of a unit', () => {
     page.getByRole('list', { name: 'Weeks' }).getByRole('button');
   /** Without the texts that stand between them. */
   const items = (page: Page) =>
-    page.locator('.week-items > ul > li:has(> .row)');
+    page.locator('.week-items > ul > li:has(> .row, > .markable)');
+  /** Some rows have a button beside them. */
+  const rows = (page: Page) =>
+    items(page).locator('> .row, > .markable > .row');
   const parts = (page: Page) =>
     page.getByRole('navigation', { name: 'Parts of this unit' });
   const lines = async (page: Page) =>
-    (await items(page).locator('> .row').allInnerTexts()).map((text) =>
+    (await rows(page).allInnerTexts()).map((text) =>
       text.replace(/\s*\(opens in a new tab\)/, '').split('\n'),
     );
   const sent = (page: Page) =>
@@ -1631,7 +1835,7 @@ describe.concurrent('the page of a unit', () => {
       ['Boat list', 'Page'],
       ['Lab questions', 'Quiz'],
     ]);
-    const link = items(page).locator('> a');
+    const link = rows(page).and(page.locator('a'));
     expect(await link.nth(1).getAttribute('href')).toBe(`#${SLIDES_AT}`);
     expect(await link.nth(2).getAttribute('href')).toMatch(
       /^https:\/\/learning\.monash\.edu\/mod\/url\/view\.php\?id=\d+$/,
@@ -1643,6 +1847,58 @@ describe.concurrent('the page of a unit', () => {
     ]);
     // There is nothing to open of one that is not open yet.
     expect(await link.count()).toBe(0);
+  });
+
+  test('what no site keeps track of has "Mark done", also in a completed unit (P-30)', async ({
+    open,
+  }) => {
+    const named = (page: Page) =>
+      page
+        .locator('.week-items')
+        .getByRole('button', { name: /^(Mark done|Undo)/ })
+        .allInnerTexts();
+    for (const state of ['unit', 'unitCompleted'] as const) {
+      const page = await open(state);
+      await rows(page).first().waitFor();
+      expect(
+        (await named(page)).map((words) => words.split(/\s/).at(-1)),
+      ).toEqual([
+        'photos',
+        'table',
+        'Capture',
+        'package',
+        expect.any(String),
+        'list',
+      ]);
+      const progress = await page.locator('.progress').innerText();
+      await button(page, 'Mark done Boat list').press('Enter');
+      await button(page, 'Undo Boat list').waitFor();
+      expect(await focused(page)).toMatch(/^Undo\s*Boat list$/);
+      expect((await lines(page)).at(-2)).toEqual([
+        'Boat list',
+        'Page, Marked done in Unidock',
+      ]);
+      expect(await page.getByText('Boat list is now done').count()).toBe(1);
+      // Progress counts only what the sites keep track of.
+      expect(await page.locator('.progress').innerText()).toBe(progress);
+      expect(await findings(page)).toEqual([]);
+    }
+    const failing = await open('unitFault');
+    await button(failing, 'Mark done Boat list').press('Enter');
+    await failing.getByText('Boat list could not be saved').waitFor();
+    expect(await button(failing, 'Mark done Boat list').count()).toBe(1);
+  });
+
+  test('a package with a mark whose deadline is over needs no press (P-26)', async ({
+    open,
+  }) => {
+    const page = await open('unitWithMark');
+    await rows(page).first().waitFor();
+    expect(await lines(page)).toContainEqual([
+      'Practice package',
+      'Activity, Has a mark on Moodle',
+    ]);
+    expect(await button(page, 'Mark done Practice package').count()).toBe(0);
   });
 
   test('a week shows the text between its items, and those inside it', async ({

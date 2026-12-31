@@ -7,12 +7,12 @@ import {
 } from 'react';
 import type { NewsFilter, Announcements as Saved } from '../core/announcements';
 import type { Command } from '../core/commands';
-import type { Piece } from '../core/material';
+import type { Piece, ToDo } from '../core/material';
 import { isRunning } from '../core/schedule';
 import { type Settings as Chosen, isLapsed, zonesOf } from '../core/settings';
 import { edUnit, type SortedUnit, type UnitKey } from '../core/units';
 import { watchAnnouncements } from '../store/announcements';
-import { watchUnit } from '../store/material';
+import { type Stocks, watchStocks, watchUnit } from '../store/material';
 import type { Overview } from '../store/moodle';
 import { MOODLE_START } from '../university/monash';
 import { Announcements, NewsFilters, NewsLoading } from './Announcements';
@@ -45,6 +45,8 @@ type Props = {
   ) => () => void;
   /** The same for all of one unit. */
   watchOne?: typeof watchUnit;
+  /** The same for the material of all units of this semester. */
+  watchMaterial?: typeof watchStocks;
 };
 
 type Place = Readonly<{
@@ -86,10 +88,14 @@ export function App({
   send,
   watchNews = watchAnnouncements,
   watchOne = watchUnit,
+  watchMaterial = watchStocks,
 }: Props) {
   const [overview, setOverview] = useState<Overview | 'failed'>();
   /** Undefined until the store has answered. */
   const [news, setNews] = useState<{ saved: Saved | undefined }>();
+  const [stocks, setStocks] = useState<{ found: Stocks | undefined }>();
+  /** What was pressed on Today: the page of its unit goes on with it. */
+  const start = useRef<ToDo>(undefined);
   const [filter, setFilter] = useState<NewsFilter>({});
   const [pressed, setPressed] = useState(false);
   /** Which was the last try when a press failed. A later one makes it old. */
@@ -112,6 +118,14 @@ export function App({
         () => setOverview('failed'),
       ),
     [watchNews],
+  );
+  useEffect(
+    () =>
+      watchMaterial(
+        (found) => setStocks({ found }),
+        () => setOverview('failed'),
+      ),
+    [watchMaterial],
   );
   useEffect(() => turnTo(night), [night]);
   useEffect(feelPresses, []);
@@ -262,12 +276,15 @@ export function App({
           />
         ) : page === 'today' ? (
           saved &&
-          news && (
+          news &&
+          stocks && (
             <>
               {signInFirst && <FirstSignIn t={t} syncNow={syncNow} />}
               <Today
                 lists={lists}
                 saved={news.saved}
+                stocks={stocks.found}
+                start={start}
                 failedSince={saved.newsFailed?.since}
                 updating={(updating || !saved.lastTry) && online}
                 edLoading={edLoading}
@@ -311,6 +328,7 @@ export function App({
             isOver={isOver}
             part={part}
             item={item}
+            start={start}
             watch={watchOne}
             fail={() => setOverview('failed')}
             timeZone={zones.shown}

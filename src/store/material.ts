@@ -1,6 +1,10 @@
 import { liveQuery } from 'dexie';
 import { type Announcements, listAnnouncements } from '../core/announcements';
-import { type DeadlineLists, deadlineLists } from '../core/deadlines';
+import {
+  type DeadlineLists,
+  deadlineLists,
+  type Tick,
+} from '../core/deadlines';
 import { planMaterial } from '../core/jobs';
 import {
   type Ask,
@@ -17,6 +21,7 @@ import {
   type SavedWeek,
   type Shelf,
   type Slide,
+  type Stock,
   slidesToKeep,
   type TextFound,
   textToKeep,
@@ -41,7 +46,7 @@ import {
   type SiteState,
   siteState,
 } from './database';
-import { readMoves } from './moodle';
+import { readMoves, readOverview } from './moodle';
 
 /** What the page of one unit shows beside its name (S-06). */
 export type UnitPage = Readonly<{
@@ -51,6 +56,8 @@ export type UnitPage = Readonly<{
   shelf?: Shelf;
   /** Its lessons on Ed, once their list was asked for. */
   ed?: EdShelf;
+  /** All that the student marked done, of whatever unit. */
+  ticks: readonly Tick[];
   /** The same for its deadlines. */
   deadlines?: DeadlineLists;
   news: Announcements;
@@ -111,33 +118,28 @@ export async function readUnit(
   const [dates, ticks, material, announcements, feeds, shelf, lessons] =
     await Promise.all([
       database.dates.filter(({ itemId }) => ids.includes(itemId)).toArray(),
-      database.ticks.bulkGet(ids),
+      database.ticks.toArray(),
       unit && database.material.get(moodleUnit(unit.id)),
       database.announcements.where('unit').anyOf(keys).toArray(),
       database.feeds.bulkGet(keys),
       unit && readShelf(database, unit.id),
       course && readEdShelf(database, course.id),
     ]);
+  const deadlines =
+    last && unit?.lists
+      ? deadlineLists(
+          thisSemester(
+            { ...own, dates, ticks, last, timeZone: moodle.timeZone ?? 'UTC' },
+            here,
+          ),
+        )
+      : undefined;
   return {
     ...(material ? { material } : {}),
     ...(shelf ? { shelf } : {}),
     ...(lessons ? { ed: lessons } : {}),
-    ...(last && unit?.lists
-      ? {
-          deadlines: deadlineLists(
-            thisSemester(
-              {
-                ...own,
-                dates,
-                ticks: ticks.filter((tick) => tick !== undefined),
-                last,
-                timeZone: moodle.timeZone ?? 'UTC',
-              },
-              here,
-            ),
-          ),
-        }
-      : {}),
+    ticks,
+    ...(deadlines ? { deadlines } : {}),
     news: listAnnouncements({
       announcements,
       feeds: feeds.filter((feed) => feed !== undefined),
@@ -149,10 +151,28 @@ export async function readUnit(
   };
 }
 
+/** Everything a page of material is made from. */
+const tablesOf = (database: Database) => [
+  database.units,
+  database.items,
+  database.dates,
+  database.sites,
+  database.moves,
+  database.ticks,
+  database.courses,
+  database.announcements,
+  database.feeds,
+  database.material,
+  database.weeks,
+  database.texts,
+  database.lessons,
+  database.slides,
+];
+
 /** Calls `show` now and after every change. Gives back how to stop. */
-export function watchUnit(
-  key: UnitKey,
-  show: (page: UnitPage | undefined) => void,
+function watch<T>(
+  read: (database: Database) => Promise<T>,
+  show: (found: T) => void,
   fail: (error: unknown) => void,
 ): () => void {
   const opening = openDatabase();
@@ -161,26 +181,7 @@ export function watchUnit(
   opening.then((database) => {
     if (left) return;
     const watching = liveQuery(() =>
-      database.transaction(
-        'r',
-        [
-          database.units,
-          database.items,
-          database.dates,
-          database.sites,
-          database.moves,
-          database.ticks,
-          database.courses,
-          database.announcements,
-          database.feeds,
-          database.material,
-          database.weeks,
-          database.texts,
-          database.lessons,
-          database.slides,
-        ],
-        () => readUnit(database, key),
-      ),
+      database.transaction('r', tablesOf(database), () => read(database)),
     ).subscribe(show, fail);
     stop = () => watching.unsubscribe();
   }, fail);
@@ -193,6 +194,80 @@ export function watchUnit(
     );
   };
 }
+
+export const watchUnit = (
+  key: UnitKey,
+  show: (page: UnitPage | undefined) => void,
+  fail: (error: unknown) => void,
+) => watch((database) => readUnit(database, key), show, fail);
+
+/** What Today's list of material is made from (P-30). */
+export type Stocks = Readonly<{
+  /** One for each unit of this semester. */
+  units: readonly Stock[];
+  ticks: readonly Tick[];
+  /** Codes of units, or a site, of which nothing was read yet. */
+  notRead: readonly string[];
+  /** Codes of units whose material is from before the last sync. */
+  old: readonly string[];
+  /** All of it was read, so that an empty list means nothing is left (H-03). */
+  isAll: boolean;
+}>;
+
+/**
+ * The material of this semester's units. Undefined before the first read of
+ * Moodle, and while another account is signed in (P-17).
+ */
+export async function readStocks(
+  database: Database,
+): Promise<Stocks | undefined> {
+  const { units, lastRead, ed } = await readOverview(database);
+  if (!units || !lastRead) return undefined;
+  const [ticks, materials, courses] = await Promise.all([
+    database.ticks.toArray(),
+    database.material.toArray(),
+    database.lessons.toArray(),
+  ]);
+  const materialOf = new Map(materials.map((one) => [one.id, one]));
+  const lessonsOf = new Map(courses.map((one) => [one.id, one]));
+  const notRead: string[] = [];
+  const old: string[] = [];
+  const stocks = units.semester.map((unit): Stock => {
+    const material = materialOf.get(unit.id);
+    const list =
+      unit.onEd === undefined ? undefined : lessonsOf.get(edUnit(unit.onEd));
+    const isMissing =
+      (unit.on.includes('moodle') && !material) ||
+      (unit.onEd !== undefined && list?.readAt === undefined);
+    if (isMissing) notRead.push(unit.code);
+    else if (
+      (material && material.readAt < lastRead.at) ||
+      list?.emptySince !== undefined ||
+      list?.missed
+    )
+      old.push(unit.code);
+    return {
+      unit,
+      sections: material?.sections ?? [],
+      ...(list ? { list } : {}),
+    };
+  });
+  // Without its list of courses nobody knows which units have lessons there.
+  if (ed.lastRead === undefined) notRead.push('Ed');
+  return {
+    units: stocks,
+    ticks,
+    notRead,
+    old,
+    isAll:
+      units.semester.length > 0 && notRead.length === 0 && old.length === 0,
+  };
+}
+
+export const watchStocks = (
+  show: (found: Stocks | undefined) => void,
+  fail: (error: unknown) => void,
+) => watch(readStocks, show, fail);
 
 /** All that is saved of the material of one unit, once it was read. */
 export async function readShelf(

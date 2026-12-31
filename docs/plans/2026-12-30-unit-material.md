@@ -33,7 +33,7 @@
 | .2 | Moodle's texts are read in Unidock | P0 | text stands in the weeks; a page opens inside Unidock; a folder opens in place | .1 | built 2026-12-30 |
 | .3 | Moodle's PDFs open in Unidock | P1 | a press on the slides shows them, without a Moodle tab | .2 | built 2026-12-30 |
 | .4 | Ed lessons are read in Unidock | P0 | a lesson opens with its slides on the left and the page on the right | .2 | built 2026-12-30 |
-| .5 | Today lists the material still to do | P1 | "Materials to do" on Today, the current week first | .4; the owner's yes to its seven points | draft with the owner |
+| .5 | Today lists the material still to do | P1 | "Materials to do" on Today, the current week first | .4 | built 2026-12-31 |
 
 **Why this order**: .2 is the riskiest. It reads a kind of page Unidock has no reader for, and only that page says which items Moodle ticks just by being viewed. Without that, the background may read no page text at all (P-15 rule 4). It needs .1 to show anything, and .1 rests on a data call that works already. .3 uses the viewer of .2, and so does .4.
 
@@ -118,6 +118,23 @@
 6. **Checked by**: tests: the same week number, none, two that fit, another number; each kind of slide, an unknown one, timed, not released, lessons switched off, "too many requests" in the middle of 115 made-up lessons, a sign-in that ends; and that no request carries the viewing sign or asks for a timed lesson. Screen tests of S-07's lesson states. By hand: one real lesson; how long the first full sync takes.
 7. **At the same time as another**: no.
 
+## .5 · Today lists the material still to do
+
+1. **Status**: approved by the owner 2026-12-31 ("同意，开始做"), built the same day. Checked with made-up data only: every rule by a test that fails when the rule is broken, every state on screen, and the built extension in Edge and Chrome with a made-up Moodle and Ed. Not checked: the list beside the owner's own unit on Moodle, which is theirs to compare.
+2. **Waits for**: .4, because an Ed lesson is one item of the list.
+3. **Files**: `src/core/` (`material`, `commands`), `src/store/` (`material`, `ticks`), `src/entrypoints/background.ts`, `src/pages/` (`Today`, `Unit`, `App`, `parts`, texts, styles), their tests, `tests/screens/`.
+4. **Change** (S-03, P-30, P-15, P-18):
+   - Today gets a panel "Materials to do" below what it shows now. It lists this semester's material that is not done, from all units, however old.
+   - Order: Moodle's current week, then earlier weeks going back, then later ones; within a week as on Moodle. Four show, then "Show {n} more".
+   - Each row has the name, the unit and the week, and opens as in the unit's page.
+   - Left out: assignments and quizzes, what is not open yet, what is no longer on the site, and texts that stand between two items, because there is nothing to open. The last one is not in P-30; the owner approved it with this task.
+   - What Moodle does not track has "Mark done" on Today and in the unit's page, with "Undo" in both, so it can be taken back later too. It is kept on the device; nothing is sent. The button in the unit's page is not in P-30 either, and was approved the same way.
+   - What Moodle or Ed tracks has no button and leaves the list when the site says it is done. Opening something never marks it done.
+   - A unit whose material was not read says so in the panel. An empty list says "Nothing left to do" only when all units were read.
+5. **Done when**: the owner sees on Today the material they have not finished, presses "Mark done" on one that Moodle does not track, and it leaves the list and stays away after the next sync.
+6. **Checked by**: tests: the order with a current week, without one and with two units; each thing that is left out; tracked and not tracked; a mark, undo, and a mark that outlasts a sync and an update of the store; a unit moved to Completed; a unit that could not be read; an item that Moodle begins to track after it was marked; and that no request is made by a mark. Screen tests of the panel empty, with four, with a hundred, by day and night, both languages, 1440 to 320 px, by keyboard, with axe. By hand: the owner compares the list with one unit on Moodle.
+7. **At the same time as another**: no. It is the last.
+
 ## Not in this plan
 
 | Left out | Why now | Comes |
@@ -167,3 +184,7 @@
 - Ed gives a length also for lessons without a timer, and does not name its unit. Unidock takes it for minutes, and shows it only for a timed lesson and only up to 600.
 - When Ed refuses more requests while lessons are read, Ed itself still counts as up to date, because the announcements were read. The page of the unit names a lesson that was missed three times.
 - A PDF over 200 MB is not opened, only offered for download: it would fill the memory of the page.
+- What stands in no week of Moodle, such as a lesson under its own Ed module, comes last on Today: it has no place in "current, earlier, later". P-30 does not say so.
+- An item has one mark (P-15). "Mark done" on a package or a tool that also has a deadline therefore marks that deadline too, and the other way round. A package with a mark on Moodle after its deadline is off the list as well (P-26).
+- "Mark done" on Today leaves the row in its place with "Undo" until the next mark or until the page is left; later it can be taken back in the page of its unit.
+- Until Ed was read for the first time, "Ed" is named as not read in the panel, also when the owner has no unit on Ed yet.

@@ -5,7 +5,7 @@ import { readSettings } from '../../src/core/settings';
 import { pointInTime } from '../../src/core/time';
 import type { Move, UnitKey } from '../../src/core/units';
 import { App } from '../../src/pages/App';
-import type { UnitPage } from '../../src/store/material';
+import type { Stocks, UnitPage } from '../../src/store/material';
 import type { Overview } from '../../src/store/moodle';
 import '../../src/pages/app.css';
 import { isNight, setNight } from '../../src/pages/theme';
@@ -45,6 +45,7 @@ const overview = () =>
     ...ONE_SCREENS,
   })[screen](moves, ticks);
 let showAgain = (_: Overview) => {};
+let showStocks = () => {};
 /** The texts the student has opened, and how the page learns of it. */
 const opened = new Set<string>();
 let showOne = () => {};
@@ -84,11 +85,21 @@ const show = () =>
         );
         return () => {};
       }}
+      watchMaterial={(show) => {
+        showStocks = () => {
+          const saved = overview();
+          show(
+            saved && 'stocks' in saved ? (saved.stocks as Stocks) : undefined,
+          );
+        };
+        showStocks();
+        return () => {};
+      }}
       watchOne={(key, show) => {
-        const saved = overview();
-        const one: Partial<Record<UnitKey, UnitPage>> =
-          saved && 'one' in saved ? (saved.one as object) : {};
         showOne = () => {
+          const saved = overview();
+          const one: Partial<Record<UnitKey, UnitPage>> =
+            saved && 'one' in saved ? (saved.one as object) : {};
           const page = one[key];
           show(page && afterReading(page, opened));
         };
@@ -122,13 +133,17 @@ const show = () =>
         if (command.type === 'moveUnit')
           moves.push({ id: command.unit, to: command.to, at: NOW });
         else if (command.type === 'markDone')
-          ticks = command.done ? [...ticks, { id: command.item, at: NOW }] : [];
+          ticks = command.done
+            ? [...ticks, { id: command.item, at: NOW }]
+            : ticks.filter(({ id }) => id !== command.item);
         else if (command.type === 'changeSetting') {
           settings = { ...settings, [command.name]: command.value };
           return show();
         } else return;
         const saved = overview();
         if (saved) showAgain(saved);
+        showStocks();
+        showOne();
       }}
     />,
   );

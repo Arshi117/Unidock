@@ -1,5 +1,12 @@
+import {
+  asOf,
+  type DeadlineLists,
+  isListed,
+  itemOf,
+  type Tick,
+} from './deadlines';
 import type { PointInTime } from './time';
-import type { UnitKey } from './units';
+import type { SortedUnit, UnitKey } from './units';
 
 /**
  * The material of a unit, section by section. What always holds:
@@ -9,6 +16,8 @@ import type { UnitKey } from './units';
  *   marked as gone.
  * - Done is what the site says. Progress counts only what the site keeps track
  *   of, and Unidock marks nothing done by itself (P-15).
+ * - The student's own press counts only where Moodle keeps no track. It stays
+ *   on this computer, and nothing that is read takes it back (P-30).
  * - The background reads a text only when the page of its week, read in the
  *   same sync, says that viewing does not tick it (P-15 rule 4). Whatever is
  *   not known for sure waits for the student.
@@ -718,3 +727,116 @@ export const lessonsNotRead = ({ list, slides }: EdShelf): SavedLesson[] =>
       mayReadLesson(lesson) &&
       (slides.get(lesson.id)?.missed?.times ?? 0) > QUIET,
   );
+
+/**
+ * What is known of an item beside its completion on Moodle: the student marked
+ * it done here (P-30), or it has a mark there and its deadline is over (P-26).
+ */
+export type Said = ReadonlyMap<string, 'ticked' | 'marked'>;
+
+export function whatIsSaid(
+  ticks: readonly Pick<Tick, 'id'>[],
+  lists: DeadlineLists | undefined,
+  now: PointInTime,
+): Said {
+  const said = new Map<string, 'ticked' | 'marked'>(
+    ticks.map(({ id }) => [id, 'ticked']),
+  );
+  if (!lists) return said;
+  const { check, dated, noDate, done } = asOf(lists, now);
+  const open = new Set([...check, ...dated, ...noDate].map(itemOf));
+  for (const row of done)
+    if (row.progress === 'marked' && !open.has(itemOf(row)))
+      said.set(itemOf(row), 'marked');
+  return said;
+}
+
+/**
+ * Whether the student says that it is done, because Moodle does not. A text
+ * between the items has nothing to do, and an assignment or a quiz is marked
+ * with its deadline (P-27).
+ */
+export const mayMark = (piece: SavedPiece): boolean =>
+  piece.open &&
+  !piece.gone &&
+  !piece.tracked &&
+  !isBetween(piece) &&
+  !isListed(piece.module);
+
+/** What is said of this item, where that counts. */
+export function saidOf(
+  piece: SavedPiece,
+  said: Said,
+): 'ticked' | 'marked' | undefined {
+  const word = said.get(piece.id);
+  return word === 'ticked' && !mayMark(piece) ? undefined : word;
+}
+
+/** All that is saved of one unit that Today's list needs. */
+export type Stock = Readonly<{
+  unit: SortedUnit;
+  sections: readonly SavedSection[];
+  /** Its lessons on Ed, once they were read. */
+  list?: LessonList;
+}>;
+
+/** One line of "Materials to do" on Today (P-30). */
+export type ToDo = Readonly<{
+  id: Piece['id'] | `ed:${number}`;
+  unit: SortedUnit;
+  /** The week or the module it stands in. A title can be empty. */
+  place: Readonly<{ title: string; isWeek: boolean }>;
+}> &
+  (Readonly<{ piece: SavedPiece }> | Readonly<{ lesson: SavedLesson }>);
+
+/** The week of now: Moodle's, or else the latest with something open. */
+const weekOfNow = (weeks: readonly Week[]) =>
+  weeks.find(({ current }) => current) ??
+  weeks
+    .filter((week) => here(week).some(({ open }) => open))
+    .reduce<Week | undefined>(
+      (last, week) => (last && last.number > week.number ? last : week),
+      undefined,
+    );
+
+/**
+ * The material of these units that is not done, however old: the current week,
+ * the earlier ones going back, the later ones, and last what stands in no week.
+ * Within a week the units stand in the order given, each as on its site.
+ */
+export function materialToDo(stocks: readonly Stock[], said: Said): ToDo[] {
+  const found = stocks.flatMap(({ unit, sections, list }) => {
+    const now = weekOfNow(weeksOf(sections))?.number ?? 0;
+    return placesOf(sections, list).flatMap(({ title, week, lessons }) => {
+      const far = week ? week.number - now : 0;
+      const rank = !week ? 3 : far === 0 ? 0 : far < 0 ? 1 : 2;
+      const place = { title, isWeek: week !== undefined };
+      const rows: ToDo[] = [
+        ...(week ? here(week) : [])
+          .filter(
+            (piece) =>
+              piece.open &&
+              !piece.done &&
+              !isBetween(piece) &&
+              !isListed(piece.module) &&
+              !saidOf(piece, said),
+          )
+          .map((piece) => ({ id: piece.id, unit, place, piece })),
+        ...lessons
+          .filter(
+            ({ open, gone, status }) => open && !gone && status !== 'done',
+          )
+          .map((lesson) => ({
+            id: `ed:${lesson.id}` as const,
+            unit,
+            place,
+            lesson,
+          })),
+      ];
+      return rows.map((row) => ({ row, rank, far: Math.abs(far) }));
+    });
+  });
+  return found
+    .sort((a, b) => a.rank - b.rank || a.far - b.far)
+    .map(({ row }) => row);
+}

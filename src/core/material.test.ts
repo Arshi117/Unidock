@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import type { DeadlineLists, Row } from './deadlines';
 import {
   type EdShelf,
   type LessonList,
@@ -6,7 +7,9 @@ import {
   lessonsToKeep,
   lessonsToRead,
   type Material,
+  materialToDo,
   materialToRead,
+  mayMark,
   mayRead,
   missOnce,
   notRead,
@@ -15,7 +18,9 @@ import {
   placesOf,
   placeToOpen,
   progressOf,
+  type Said,
   type SavedLesson,
+  type SavedPiece,
   type SavedSection,
   type SavedSlides,
   type SavedText,
@@ -23,6 +28,8 @@ import {
   type Section,
   type Shelf,
   type Slide,
+  type Stock,
+  saidOf,
   shareOf,
   signOf,
   slideProgress,
@@ -34,8 +41,10 @@ import {
   weekIn,
   weeksOf,
   weekToKeep,
+  whatIsSaid,
 } from './material';
 import { pointInTime } from './time';
+import type { SortedUnit } from './units';
 
 const HOUR = 60 * 60 * 1000;
 const at = (hours: number) => pointInTime(hours * HOUR);
@@ -722,5 +731,229 @@ describe('where a lesson stands (P-31)', () => {
       ),
     );
     expect(placeToOpen(places)?.title).toBe('To do');
+  });
+});
+
+const ROW: Row = {
+  id: 'moodle:1',
+  unitId: 101,
+  unit: 'ABC1234',
+  name: 'Package',
+  dates: [],
+  doubtful: false,
+  gone: false,
+  closed: false,
+};
+const NO_LISTS: DeadlineLists = {
+  check: [],
+  dated: [],
+  noDate: [],
+  done: [],
+  suggested: [],
+};
+const NOTHING_SAID: Said = new Map();
+
+describe('what is said of an item beside its completion (P-26, P-30)', () => {
+  const over = { ...ROW, marked: true as const, dates: [at(5)] };
+
+  test('the press of the student, and a mark once the deadline is over', () => {
+    const lists = {
+      ...NO_LISTS,
+      dated: [over],
+      done: [{ ...ROW, id: 'moodle:3', progress: 'complete' as const }],
+    };
+    const said = whatIsSaid([{ id: 'moodle:2' }], lists, at(6));
+    expect([...said]).toEqual([
+      ['moodle:2', 'ticked'],
+      ['moodle:1', 'marked'],
+    ]);
+    expect(whatIsSaid([], lists, at(4)).size).toBe(0);
+    expect(whatIsSaid([], undefined, at(6)).size).toBe(0);
+  });
+
+  test('a mark does not count while another deadline of the item is open', () => {
+    const later = { ...over, id: 'moodle:1#1', dates: [at(9)] };
+    const lists = { ...NO_LISTS, dated: [over, later] };
+    expect(whatIsSaid([], lists, at(6)).size).toBe(0);
+    expect(whatIsSaid([], lists, at(10)).get('moodle:1')).toBe('marked');
+  });
+
+  test('the student marks only what Moodle does not track, and what can be opened', () => {
+    expect(mayMark(piece(1))).toBe(true);
+    for (const more of [
+      { tracked: true },
+      { open: false },
+      { gone: true },
+      { module: 'assign' },
+      { module: 'quiz' },
+      { module: 'label' },
+      { module: 'cms' },
+    ])
+      expect(mayMark(piece(1, more)), JSON.stringify(more)).toBe(false);
+  });
+
+  test('once Moodle keeps track of it, only its word counts', () => {
+    const said: Said = new Map([
+      ['moodle:1', 'ticked'],
+      ['moodle:2', 'marked'],
+    ]);
+    expect(saidOf(piece(1), said)).toBe('ticked');
+    expect(saidOf(piece(1, { tracked: true }), said)).toBeUndefined();
+    expect(saidOf(piece(2, { tracked: true }), said)).toBe('marked');
+    expect(saidOf(piece(3), said)).toBeUndefined();
+  });
+});
+
+describe('the material that Today lists (P-30)', () => {
+  const unit = (n: number): SortedUnit => ({
+    id: `moodle:${n}`,
+    code: `ABC${n}`,
+    name: `Unit ${n}`,
+    on: ['moodle'],
+  });
+  const stock = (
+    n: number,
+    sections: SavedSection[],
+    lessons?: LessonList,
+  ): Stock => ({
+    unit: unit(n),
+    sections,
+    ...(lessons ? { list: lessons } : {}),
+  });
+  const toDo = (stocks: Stock[], said = NOTHING_SAID) =>
+    materialToDo(stocks, said).map(({ id }) => id.replace('moodle:', ''));
+
+  test('the current week, then back in time, then the later ones, each as on Moodle', () => {
+    const sections = [
+      week(0, [piece(1)]),
+      week(1, [piece(11)]),
+      week(2, [piece(21)]),
+      week(3, [piece(32), piece(31)], { current: true }),
+      week(4, [piece(41)]),
+      week(5, [piece(51)]),
+    ];
+    expect(toDo([stock(1, sections)])).toEqual([
+      '32',
+      '31',
+      '21',
+      '11',
+      '1',
+      '41',
+      '51',
+    ]);
+  });
+
+  test('without a current week it begins with the latest that has something open', () => {
+    const closed = week(4, [piece(41, { open: false })]);
+    const sections = [week(1, [piece(11)]), week(3, [piece(31)]), closed];
+    expect(toDo([stock(1, sections)])).toEqual(['31', '11']);
+    // Moodle's word counts, also when nothing stands in that week.
+    const empty = week(2, [], { current: true });
+    expect(toDo([stock(1, [...sections, empty])])).toEqual(['11', '31']);
+  });
+
+  test('weeks as far from now stand together, the units in their order', () => {
+    const one = [week(1, [piece(11)]), week(2, [piece(12)], { current: true })];
+    const two = [
+      week(5, [piece(25)]),
+      week(6, [piece(26)]),
+      week(7, [piece(27)], { current: true }),
+      week(8, [piece(28)]),
+    ];
+    expect(toDo([stock(1, one), stock(2, two)])).toEqual([
+      '12',
+      '27',
+      '11',
+      '26',
+      '25',
+      '28',
+    ]);
+  });
+
+  test('what is inside a week stands with it', () => {
+    const sections = [
+      week(1, [piece(11)], { current: true }),
+      week(2, [piece(21)]),
+      week(9, [piece(91)], { page: 1 }),
+    ];
+    expect(toDo([stock(1, sections)])).toEqual(['11', '91', '21']);
+  });
+
+  test.each<[string, Partial<SavedPiece>]>([
+    ['an assignment', { module: 'assign' }],
+    ['a quiz', { module: 'quiz' }],
+    ['what is not open yet', { open: false }],
+    ['what is no longer on the site', { gone: true }],
+    ['a text between the items', { module: 'label' }],
+    ['Monash’s own kind of text', { module: 'cms' }],
+    ['what Moodle says is done', { tracked: true, done: true }],
+  ])('%s is left out', (_, more) => {
+    expect(toDo([stock(1, [week(1, [piece(1, more), piece(2)])])])).toEqual([
+      '2',
+    ]);
+  });
+
+  test('what is not done stays, tracked or not, whatever its kind', () => {
+    const pieces = [
+      'page',
+      'resource',
+      'folder',
+      'url',
+      'lti',
+      'forum',
+      'scorm',
+    ].flatMap((module, n) => [
+      piece(n * 2, { module }),
+      piece(n * 2 + 1, { module, tracked: true }),
+    ]);
+    expect(toDo([stock(1, [week(1, pieces)])])).toHaveLength(14);
+  });
+
+  test('a press takes it out, but not once Moodle keeps track of it', () => {
+    const said: Said = new Map([['moodle:1', 'ticked']]);
+    const list = (more: Partial<Piece>) =>
+      toDo([stock(1, [week(1, [piece(1, more)])])], said);
+    expect(list({})).toEqual([]);
+    expect(list({ tracked: true })).toEqual(['1']);
+    expect(list({ tracked: true, done: true })).toEqual([]);
+  });
+
+  test('what has its mark and is over is not to do', () => {
+    const said: Said = new Map([['moodle:1', 'marked']]);
+    const pieces = [piece(1, { module: 'scorm' }), piece(2)];
+    expect(toDo([stock(1, [week(1, pieces)])], said)).toEqual(['2']);
+  });
+
+  test('a lesson is one item in its week, and one without a week comes last', () => {
+    const lessons = list(
+      [
+        lesson(1, { module: 7 }),
+        lesson(2, { name: 'Week 1: Tides', status: 'begun' }),
+        lesson(3, { name: 'Week 1 quiz', timed: true }),
+        lesson(4, { name: 'Week 1', status: 'done' }),
+        lesson(5, { name: 'Week 1', open: false, later: true }),
+        lesson(6, { name: 'Week 1', gone: true }),
+      ],
+      { modules: [{ id: 7, name: 'Extras' }] },
+    );
+    const sections = [
+      week(1, [piece(11)], { current: true }),
+      week(2, [piece(21)]),
+    ];
+    const rows = materialToDo([stock(1, sections, lessons)], NOTHING_SAID);
+    expect(rows.map(({ id }) => id)).toEqual([
+      'moodle:11',
+      'ed:2',
+      'ed:3',
+      'moodle:21',
+      'ed:1',
+    ]);
+    expect(rows.map(({ place }) => place)).toEqual([
+      { title: 'Week 1', isWeek: true },
+      { title: 'Week 1', isWeek: true },
+      { title: 'Week 1', isWeek: true },
+      { title: 'Week 2', isWeek: true },
+      { title: 'Extras', isWeek: false },
+    ]);
   });
 });

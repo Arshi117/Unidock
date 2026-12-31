@@ -143,8 +143,8 @@ export type Command =
       readonly to: Group;
     }
   /**
-   * The student pressed "Mark done", or "Undo" after it (P-26). It is kept in
-   * Unidock only.
+   * The student pressed "Mark done" on a deadline or a piece of material, or
+   * "Undo" after it (P-26, P-30). It is kept in Unidock only.
    */
   | {
       readonly type: 'markDone';

@@ -906,6 +906,20 @@ progress::-webkit-progress-value {
 .row.still:hover {
   background: none;
 }
+/* A piece of material, and beside it what only the student can say of it. */
+.markable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding-right: 10px;
+}
+.notice.alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+.notice.off b {
+  color: var(--mute);
+}
 .row:disabled {
   cursor: default;
 }

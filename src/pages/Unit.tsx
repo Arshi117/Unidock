@@ -4,6 +4,7 @@ import {
   type RefObject,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -19,6 +20,7 @@ import {
   itemPath,
   lessonsNotRead,
   type NotRead as Missing,
+  mayMark,
   mayReadLesson,
   notRead,
   type Piece,
@@ -26,17 +28,21 @@ import {
   piecesOf,
   placesOf,
   placeToOpen,
+  type Said,
   type SavedLesson,
   type SavedPiece,
   type SavedSection,
   type Shelf,
+  saidOf,
   shareOf,
   slideProgress,
+  type ToDo,
   type Week,
   weekPath,
+  whatIsSaid,
 } from '../core/material';
 import type { PointInTime } from '../core/time';
-import type { Group, SortedUnit } from '../core/units';
+import type { Group, SortedUnit, UnitKey } from '../core/units';
 import type { UnitPage, watchUnit } from '../store/material';
 import { ED_START, MOODLE_ORIGIN } from '../university/monash';
 import { Announcements, NAMES } from './Announcements';
@@ -45,7 +51,7 @@ import { Deadlines, Heading, ListRow, Marking, useMarking } from './Deadlines';
 import type { DrawingName } from './drawings';
 import { Ink } from './ink';
 import { useLook } from './look';
-import { MoodleLink, Panel, unitAddress } from './parts';
+import { MarkButton, MoodleLink, Panel, unitAddress, useMarks } from './parts';
 import { fill, type Texts } from './texts';
 import {
   type Content,
@@ -74,6 +80,8 @@ type Props = {
   part: Part;
   /** The text page or the file that is open in the materials. */
   item: Piece['id'] | undefined;
+  /** What the student pressed on Today, until this page has gone on with it. */
+  start: RefObject<ToDo | undefined>;
   watch: typeof watchUnit;
   /** The store cannot be read. */
   fail: () => void;
@@ -96,6 +104,7 @@ export function Unit({
   isOver,
   part,
   item,
+  start,
   watch,
   fail,
   timeZone,
@@ -105,7 +114,7 @@ export function Unit({
   send,
   title,
 }: Props) {
-  const { t, online } = useLook();
+  const { t, now, online } = useLook();
   const [page, setPage] = useState<UnitPage>();
   const [pressed, setPressed] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
@@ -219,7 +228,24 @@ export function Unit({
     setFile(undefined);
     if (seen.current) document.getElementById(rowId(seen.current))?.focus();
   }, [opened]);
+  // It waits for the page: whether a folder lies open in its week stands there.
+  useEffect(() => {
+    const from = start.current;
+    if (!from) return;
+    seen.current = from.id;
+    if (!page) return;
+    start.current = undefined;
+    if ('lesson' in from) {
+      readLesson(from.lesson);
+      setLesson({ id: from.lesson.id });
+    } else if (from.piece.module === 'resource') void openFile(from.piece.id);
+    else if (!isInWeek(from.piece, page.shelf)) void read(from.piece);
+  });
 
+  const said = useMemo(
+    () => whatIsSaid(page?.ticks ?? [], page?.deadlines, now),
+    [page, now],
+  );
   const onMoodle = unit.on.includes('moodle');
   const { done, all } = shareOf(
     piecesOf(page?.material?.sections ?? []),
@@ -288,6 +314,7 @@ export function Unit({
           <Materials
             unit={unit}
             page={page}
+            said={said}
             isOver={isOver}
             updating={updating && !isOver}
             timeZone={timeZone}
@@ -405,6 +432,7 @@ type Reading = Readonly<{
 function Materials({
   unit,
   page: { material, shelf, ed, deadlines, news },
+  said,
   isOver,
   updating,
   timeZone,
@@ -417,9 +445,14 @@ function Materials({
   Props,
   'unit' | 'isOver' | 'updating' | 'timeZone' | 'send' | 'title' | 'item'
 > &
-  Reading & { page: UnitPage; syncNow: () => void }) {
+  Reading & { page: UnitPage; said: Said; syncNow: () => void }) {
   const { t, now, write } = useLook();
-  const { mark, news: said } = useMarking(deadlines ?? NOTHING, send, title);
+  const { mark, news: ofDeadline } = useMarking(
+    deadlines ?? NOTHING,
+    send,
+    title,
+  );
+  const ofPieces = useMarks(send, (piece) => saidOf(piece, said) === 'ticked');
   const next =
     deadlines && !isOver ? inBoxes(deadlines, now, timeZone).next : undefined;
   const newest = isOver ? undefined : news.rows[0];
@@ -522,7 +555,8 @@ function Materials({
   return (
     <Marking value={mark}>
       <div role="status">
-        {said}
+        {ofDeadline}
+        {ofPieces.said}
         {isOld && (
           <p className="banner">
             {fill(t.materialOld, { time: write.since(material.readAt) })}
@@ -571,6 +605,8 @@ function Materials({
           // Back from a text or a lesson: its own week.
           first={places.find(isIn(reading.seen)) ?? placeToOpen(places)}
           reading={reading}
+          said={said}
+          mark={ofPieces.mark}
         >
           {nearest}
         </Weeks>
@@ -669,6 +705,8 @@ function Weeks({
   places,
   first,
   reading,
+  said,
+  mark,
   children,
 }: {
   unit: SortedUnit;
@@ -678,6 +716,8 @@ function Weeks({
   /** The one to show until the student chooses. */
   first: Place | undefined;
   reading: Reading;
+  said: Said;
+  mark: (piece: SavedPiece, done: boolean) => void;
   /** Stands below the chosen week. */
   children: ReactNode;
 }) {
@@ -741,6 +781,8 @@ function Weeks({
                   // Back from a file in it, it lies open again.
                   wasOpen={piece.id === reading.seen}
                   openFile={reading.openFile}
+                  said={saidOf(piece, said)}
+                  mark={mark}
                 />
                 {html && <div className="described">{written(html)}</div>}
               </li>
@@ -812,8 +854,14 @@ function Weeks({
 }
 
 /** Lessons that stand in no module have no name of their own on the left. */
-const titleOf = ({ title, week }: Place, t: Texts) =>
-  title || (week ? t.noTitle : t.lessonsOnEd);
+export const titleOf = (
+  { title, week }: Readonly<{ title: string; week?: unknown }>,
+  t: Texts,
+) => title || (week ? t.noTitle : t.lessonsOnEd);
+
+/** A folder whose files stand on the page of its week has no other page. */
+const isInWeek = ({ id }: SavedPiece, shelf: Shelf | undefined) =>
+  [...(shelf?.weeks.values() ?? [])].some(({ parts }) => parts[id]?.files);
 
 /** One lesson of Ed in its week (S-06). */
 function LessonRow({
@@ -902,34 +950,47 @@ const KINDS: Record<string, readonly [DrawingName, keyof Texts]> = {
   cms: ['page', 'textPart'],
 };
 
+/** The drawing and the word for what an item is. */
+export const kindOf = ({ module }: Pick<Piece, 'module'>) =>
+  KINDS[module] ?? (['page', 'activity'] as const);
+/** Where an item opens inside Unidock. */
+export const addressOf = (unit: UnitKey, { id }: Pick<Piece, 'id'>) =>
+  unitAddress(unit, `text/${id.slice('moodle:'.length)}`);
+
 function Item({
   unit,
   content,
   weekLink,
   wasOpen,
   openFile,
+  said,
+  mark,
 }: {
   unit: SortedUnit;
   content: Content;
   weekLink: string;
   wasOpen: boolean;
   openFile: Reading['openFile'];
+  said: 'ticked' | 'marked' | undefined;
+  mark: (piece: SavedPiece, done: boolean) => void;
 }) {
   const { t } = useLook();
   const [isOpen, setIsOpen] = useState(wasOpen);
   const { piece, part, saved, read } = content;
   const { id, name, module, open, tracked, done, gone } = piece;
-  const [drawing, kind] = KINDS[module] ?? ['page', 'activity'];
-  const isDone = done && !gone;
+  const [drawing, kind] = kindOf(piece);
+  const isDone = (done || said !== undefined) && !gone;
   const state = gone
     ? fill(t.itemGone, { site: 'Moodle' })
     : !open
       ? fill(t.notOpen, { site: 'Moodle' })
       : done
         ? fill(t.complete, { site: 'Moodle' })
-        : tracked
-          ? t.notDoneYet
-          : '';
+        : said
+          ? t[said]
+          : tracked
+            ? t.notDoneYet
+            : '';
   const waits = isText(piece) && isWaiting(content);
   const words = (
     <>
@@ -950,9 +1011,19 @@ function Item({
   const isKept = isText(piece) && saved?.readAt !== undefined;
   if (!canOpen && !isKept)
     return <div className={`${className} still`}>{words}</div>;
-  const address = unitAddress(unit.id, `text/${id.slice('moodle:'.length)}`);
+  const address = addressOf(unit.id, piece);
+  /** With its button, where only the student can say that it is done. */
+  const markable = (row: ReactNode) =>
+    mayMark(piece) && said !== 'marked' ? (
+      <div className="markable">
+        {row}
+        <MarkButton piece={piece} isMarked={said === 'ticked'} mark={mark} />
+      </div>
+    ) : (
+      row
+    );
   if (module === 'page' || module === 'resource')
-    return (
+    return markable(
       <a
         id={rowId(id)}
         className={className}
@@ -963,24 +1034,26 @@ function Item({
         }}
       >
         {words}
-      </a>
+      </a>,
     );
   if (module === 'folder')
     return (
       <>
-        <button
-          id={rowId(id)}
-          type="button"
-          className={className}
-          aria-expanded={isOpen}
-          onClick={() => {
-            // Its files may stand on the page of the week already.
-            if (!isOpen && canOpen && !part?.files) read();
-            setIsOpen(!isOpen);
-          }}
-        >
-          {words}
-        </button>
+        {markable(
+          <button
+            id={rowId(id)}
+            type="button"
+            className={className}
+            aria-expanded={isOpen}
+            onClick={() => {
+              // Its files may stand on the page of the week already.
+              if (!isOpen && canOpen && !part?.files) read();
+              setIsOpen(!isOpen);
+            }}
+          >
+            {words}
+          </button>,
+        )}
         {isOpen && (
           <Files
             content={content}
@@ -994,9 +1067,9 @@ function Item({
   const path = isBetween(piece)
     ? `${weekLink}#module-${id.slice('moodle:'.length)}`
     : itemPath(piece);
-  return (
+  return markable(
     <MoodleLink path={path} className={className}>
       {words}
-    </MoodleLink>
+    </MoodleLink>,
   );
 }
