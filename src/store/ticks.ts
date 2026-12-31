@@ -1,12 +1,17 @@
 import { itemOf, mayTick } from '../core/deadlines';
-import { mayMark, piecesOf } from '../core/material';
+import {
+  isLessonTicked,
+  mayMark,
+  mayMarkLesson,
+  piecesOf,
+} from '../core/material';
 import type { PointInTime } from '../core/time';
 import type { Database } from './database';
 import { readOverview } from './moodle';
 
 /**
  * Marks an item done or takes that back, because the student pressed the button
- * (P-26, P-27, P-30). The only place that writes a tick, so no sync can mark
+ * (P-26, P-27, P-30, P-32). The only place that writes a tick, so no sync can mark
  * anything done by itself, and nothing of it is sent anywhere. A deadline and
  * the material of the same item have one tick (P-15).
  */
@@ -24,7 +29,17 @@ export function markDone(
       .flat()
       .filter((row) => itemOf(row) === id);
     if (rows.some((row) => row.progress === 'ticked')) return;
-    if (!rows.some((row) => mayTick(row, at))) {
+    const lesson = (await database.lessons.toArray())
+      .flatMap(({ lessons }) => lessons)
+      .find((one) => `ed:${one.id}` === id);
+    if (rows.some((row) => mayTick(row, at))) {
+      // It stands in Deadlines, which has the button.
+    } else if (lesson) {
+      // With a date, Ed says itself whether it is done (P-32).
+      if (!mayMarkLesson(lesson))
+        throw new Error('Only Ed can say that this is done');
+      if (isLessonTicked(lesson, await database.ticks.get(id))) return;
+    } else {
       const sections = (await database.material.toArray()).flatMap(
         (material) => material.sections,
       );

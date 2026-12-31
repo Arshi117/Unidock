@@ -545,6 +545,10 @@ h1.date {
   margin: 120px auto 0;
   padding: 34px 38px 32px;
 }
+/* What is known already stands below it. */
+.message:not(:last-child) {
+  margin-block: 24px;
+}
 .message h2 {
   font-size: 28px;
   font-weight: 800;
@@ -1709,6 +1713,11 @@ details[open]::details-content {
   content: "";
   position: absolute;
   inset: 0;
+}
+/* Large enough to be pressed beside the button below it. */
+.fold li:has(.ticked) a {
+  display: inline-block;
+  min-height: 24px;
 }
 .fold small {
   display: block;

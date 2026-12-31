@@ -11,6 +11,7 @@ import '../../src/pages/app.css';
 import { isNight, setNight } from '../../src/pages/theme';
 import {
   afterReading,
+  ED_SCREENS,
   FILES,
   NEWS_SCREENS,
   NOW,
@@ -43,6 +44,7 @@ const overview = () =>
     ...TODAY_SCREENS,
     ...SETTINGS_SCREENS,
     ...ONE_SCREENS,
+    ...ED_SCREENS,
   })[screen](moves, ticks);
 let showAgain = (_: Overview) => {};
 let showStocks = () => {};

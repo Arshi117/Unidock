@@ -21,6 +21,7 @@ import {
   lessonsNotRead,
   type NotRead as Missing,
   mayMark,
+  mayMarkLesson,
   mayReadLesson,
   notRead,
   type Piece,
@@ -51,7 +52,16 @@ import { Deadlines, Heading, ListRow, Marking, useMarking } from './Deadlines';
 import type { DrawingName } from './drawings';
 import { Ink } from './ink';
 import { useLook } from './look';
-import { MarkButton, MoodleLink, Panel, unitAddress, useMarks } from './parts';
+import {
+  lessonAddress,
+  type Markable,
+  MarkButton,
+  MoodleLink,
+  type OpenLesson,
+  Panel,
+  unitAddress,
+  useMarks,
+} from './parts';
 import { fill, type Texts } from './texts';
 import {
   type Content,
@@ -242,7 +252,13 @@ export function Unit({
   });
 
   const said = useMemo(
-    () => whatIsSaid(page?.ticks ?? [], page?.deadlines, now),
+    () =>
+      whatIsSaid(
+        page?.ticks ?? [],
+        page?.deadlines,
+        now,
+        page?.ed?.list.lessons,
+      ),
     [page, now],
   );
   const onMoodle = unit.on.includes('moodle');
@@ -250,6 +266,7 @@ export function Unit({
     piecesOf(page?.material?.sections ?? []),
     page?.ed?.list.lessons ?? [],
     page?.ed?.slides,
+    said,
   );
   return (
     <>
@@ -342,16 +359,21 @@ export function Unit({
             syncNow={isOver ? syncOne : syncAll}
           />
         ) : page.deadlines ? (
-          <Deadlines
-            lists={page.deadlines}
-            timeZone={timeZone}
-            unitId={undefined}
-            send={send}
-            title={title}
-          />
+          <>
+            {onMoodle && unit.updated === undefined && (
+              <p className="banner quiet">{t.onlyFromEd}</p>
+            )}
+            <Deadlines
+              lists={page.deadlines}
+              timeZone={timeZone}
+              unit={undefined}
+              send={send}
+              title={title}
+            />
+          </>
         ) : (
           <Panel className="notices empty">
-            <p>{onMoodle ? t.notReadYet : t.noEdDates}</p>
+            <p>{t.notReadYet}</p>
           </Panel>
         ))}
     </>
@@ -361,11 +383,6 @@ export function Unit({
 /** What a row in the weeks is known by: an item of Moodle or a lesson of Ed. */
 type RowKey = Piece['id'] | `ed:${number}`;
 const lessonKey = ({ id }: Pick<SavedLesson, 'id'>): RowKey => `ed:${id}`;
-/** A lesson, and the slide the student chose in it. */
-export type OpenLesson = Readonly<{ id: number; slide?: number }>;
-/** Where a lesson opens inside Unidock. */
-export const lessonAddress = (unit: UnitKey, { id, slide }: OpenLesson) =>
-  unitAddress(unit, `lesson/${id}${slide ? `/${slide}` : ''}`);
 const rowId = (item: RowKey) => `item-${item}`;
 const moodlePath = ({ id }: SortedUnit) =>
   `/course/view.php?id=${id.slice('moodle:'.length)}`;
@@ -452,7 +469,7 @@ function Materials({
     send,
     title,
   );
-  const ofPieces = useMarks(send, (piece) => saidOf(piece, said) === 'ticked');
+  const ofPieces = useMarks(send, ({ id }) => said.get(id) === 'ticked');
   const next =
     deadlines && !isOver ? inBoxes(deadlines, now, timeZone).next : undefined;
   const newest = isOver ? undefined : news.rows[0];
@@ -717,7 +734,7 @@ function Weeks({
   first: Place | undefined;
   reading: Reading;
   said: Said;
-  mark: (piece: SavedPiece, done: boolean) => void;
+  mark: (piece: Markable, done: boolean) => void;
   /** Stands below the chosen week. */
   children: ReactNode;
 }) {
@@ -804,7 +821,7 @@ function Weeks({
                 onClick={() => choose(place)}
               >
                 <span>{titleOf(place, t)}</span>
-                <Share place={place} ed={ed} />
+                <Share place={place} ed={ed} said={said} />
               </button>
             </li>
           ))}
@@ -838,6 +855,8 @@ function Weeks({
                       ed={ed}
                       address={lessonAddress(unit.id, { id: lesson.id })}
                       read={() => reading.readLesson(lesson)}
+                      isMarked={said.has(lessonKey(lesson))}
+                      mark={mark}
                     />
                   </li>
                 ))}
@@ -867,20 +886,27 @@ function LessonRow({
   ed,
   address,
   read,
+  isMarked,
+  mark,
 }: {
   lesson: SavedLesson;
   ed: EdShelf;
   address: string;
   read: () => void;
+  /** The student marked it done, and that holds (P-32). */
+  isMarked: boolean;
+  mark: (lesson: Markable, done: boolean) => void;
 }) {
   const { t } = useLook();
   const share = slideProgress(lesson, ed.slides.get(lesson.id));
   const isClosed = !lesson.open || lesson.gone;
-  const isDone = lesson.status === 'done' && !lesson.gone;
+  const isDone = (lesson.status === 'done' || isMarked) && !lesson.gone;
   const state = isClosed
     ? closedWords(lesson, t)
     : isDone
-      ? fill(t.complete, { site: 'Ed' })
+      ? isMarked
+        ? t.ticked
+        : fill(t.complete, { site: 'Ed' })
       : lesson.timed
         ? lesson.minutes
           ? fill(t.minutes, { n: lesson.minutes })
@@ -902,7 +928,7 @@ function LessonRow({
   const isKept = ed.slides.get(lesson.id)?.readAt !== undefined;
   if (isClosed && !isKept)
     return <div className={`${className} still`}>{words}</div>;
-  return (
+  const row = (
     <a
       id={rowId(lessonKey(lesson))}
       className={className}
@@ -912,15 +938,35 @@ function LessonRow({
       {words}
     </a>
   );
+  if (!mayMarkLesson(lesson)) return row;
+  return (
+    <div className="markable">
+      {row}
+      <MarkButton
+        piece={{ ...lesson, id: lessonKey(lesson) }}
+        isMarked={isMarked}
+        mark={mark}
+      />
+    </div>
+  );
 }
 
 /** How much of a week is done, of what the sites keep track of. */
-function Share({ place, ed }: { place: Place; ed: EdShelf | undefined }) {
+function Share({
+  place,
+  ed,
+  said,
+}: {
+  place: Place;
+  ed: EdShelf | undefined;
+  said: Said;
+}) {
   const { t } = useLook();
   const { done, all } = shareOf(
     piecesOf(place.week?.sections ?? []),
     place.lessons,
     ed?.slides,
+    said,
   );
   if (all === 0) return null;
   return (
@@ -972,7 +1018,7 @@ function Item({
   wasOpen: boolean;
   openFile: Reading['openFile'];
   said: 'ticked' | 'marked' | undefined;
-  mark: (piece: SavedPiece, done: boolean) => void;
+  mark: (piece: Markable, done: boolean) => void;
 }) {
   const { t } = useLook();
   const [isOpen, setIsOpen] = useState(wasOpen);

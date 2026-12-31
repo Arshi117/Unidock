@@ -6,13 +6,16 @@ import {
   deadlineLists,
   type Item,
   type LastRead,
+  type Row,
   type Saved,
   type SavedDate,
   type SavedItem,
   type SavedUnit,
   suddenlyEmpty,
+  type Tick,
   type UnreadUnit,
   unreadUnits,
+  withLessons,
 } from '../core/deadlines';
 import {
   BELIEVE_EMPTY,
@@ -28,12 +31,19 @@ import {
   unitsWithWork,
   whatWasThere,
 } from '../core/jobs';
-import { toKeep } from '../core/material';
+import {
+  datedLessons,
+  type LessonList,
+  lessonRows,
+  toKeep,
+  unreadLists,
+} from '../core/material';
 import type { SyncOutcome } from '../core/reading';
 import { isRunning, type SyncState } from '../core/schedule';
 import { type PointInTime, pointInTime } from '../core/time';
 import {
   byUnit,
+  edUnit,
   type Group,
   isCompleted,
   isWaiting,
@@ -45,6 +55,7 @@ import {
   sortedUnits,
   thisSemester,
   toSave,
+  type UnitKey,
   withoutCompleted,
 } from '../core/units';
 import {
@@ -556,6 +567,34 @@ async function allSaved(
   );
 }
 
+/**
+ * What the lessons on Ed add to the deadlines of these units (P-32). Slides
+ * hold long texts, so only those of a lesson with a date that has been begun
+ * are read: of all others their number is known without.
+ */
+async function readLessonRows(
+  database: Database,
+  units: readonly SortedUnit[],
+  lists: ReadonlyMap<UnitKey, LessonList>,
+  ticks: readonly Tick[],
+): Promise<Row[]> {
+  const shelves = units.flatMap((unit) => {
+    const list = unit.onEd && lists.get(edUnit(unit.onEd));
+    return list ? [{ unit, courseId: unit.onEd ?? 0, list }] : [];
+  });
+  const begun = shelves
+    .flatMap(({ list }) => datedLessons(list))
+    .filter(({ status }) => status === 'begun');
+  const saved =
+    begun.length === 0
+      ? []
+      : await database.slides.bulkGet(begun.map(({ id }) => id));
+  const slides = new Map(saved.flatMap((one) => (one ? [[one.id, one]] : [])));
+  return shelves.flatMap(({ unit, courseId, list }) =>
+    lessonRows(unit, { courseId, list, slides }, ticks),
+  );
+}
+
 /** How Ed stands beside Moodle: its own last try and last read (G-03). */
 export type EdOverview = Readonly<{
   lastTry?: SyncState['lastTry'];
@@ -566,7 +605,10 @@ export type EdOverview = Readonly<{
 /** What the pages show. */
 export type Overview = SyncState &
   Readonly<{
-    /** Missing before the first read, and while the data is hidden. */
+    /**
+     * Missing before the first read, and while the data is hidden. Before that
+     * of Moodle, which `lastRead` is of, they can hold lessons of Ed alone.
+     */
     lists?: DeadlineLists;
     /** Another account is signed in, so nothing saved is shown, on purpose. */
     hidden: boolean;
@@ -577,7 +619,7 @@ export type Overview = SyncState &
     timeZone?: string;
     /** What the last sync could not read, by unit (G-09). */
     unread: readonly UnreadUnit[];
-    /** Every unit in its group (S-11). Missing whenever `lists` is. */
+    /** Every unit in its group (S-11). Missing whenever `lastRead` is. */
     units?: Readonly<Record<Group, readonly SortedUnit[]>>;
     /** The last try to read announcements on Moodle failed for some unit. */
     newsFailed?: Readonly<{ since?: PointInTime }>;
@@ -598,19 +640,66 @@ export async function readOverview(database: Database): Promise<Overview> {
   });
   const state = { ...defined({ lastTry, running }), ed };
   if (hiddenBy) return { ...state, hidden: true, hiddenBy, unread: [] };
-  const saved = await allSaved(database, { lastRead, timeZone });
-  if (!lastRead || !saved) return { ...state, hidden: false, unread: [] };
-  const failed = (await newsState(database)).filter(
-    ({ feed }) => feed?.failedAt !== undefined,
+  // All at once. After a long row of reads one by one, Dexie loses the
+  // transaction of the page that asks, and nothing can be shown.
+  const [saved, onMoodle, moves, courses, ticks, shelves, news] =
+    await Promise.all([
+      allSaved(database, { lastRead, timeZone }),
+      database.units.toArray(),
+      readMoves(database),
+      database.courses.toArray(),
+      database.ticks.toArray(),
+      database.lessons.toArray(),
+      newsState(database),
+    ]);
+  const units = sortedUnits(onMoodle, moves, courses);
+  const lessonLists = new Map(shelves.map((list) => [list.id, list]));
+  const lessons = await readLessonRows(
+    database,
+    units.semester,
+    lessonLists,
+    ticks,
   );
+  // A course that Ed no longer lists is not asked for.
+  const unlisted = new Set(
+    courses.filter((course) => course.unlisted).map(({ id }) => id),
+  );
+  const notRead =
+    onEd.lastRead === undefined
+      ? []
+      : unreadLists(
+          units.semester.filter(({ onEd = 0 }) => !unlisted.has(onEd)),
+          lessonLists,
+          onEd.lastRead,
+        );
+  if (!lastRead || !saved)
+    return {
+      ...state,
+      hidden: false,
+      ...(lessons.length > 0
+        ? {
+            lists: withLessons(
+              undefined,
+              lessons.map((row) => ({
+                ...row,
+                ...(row.lesson
+                  ? { lesson: { ...row.lesson, onlyOnEd: true } }
+                  : {}),
+              })),
+            ),
+          }
+        : {}),
+      unread: notRead,
+    };
+  const failed = news.filter(({ feed }) => feed?.failedAt !== undefined);
   const since = failed.flatMap(({ feed }) => feed?.readAt ?? []);
   return {
     ...state,
     hidden: false,
-    lists: deadlineLists(saved),
+    lists: withLessons(deadlineLists(saved), lessons),
     lastRead,
     ...(timeZone ? { timeZone } : {}),
-    unread: unreadUnits(saved),
+    unread: [...unreadUnits(saved), ...notRead],
     ...(failed.length === 0
       ? {}
       : {
@@ -618,11 +707,7 @@ export async function readOverview(database: Database): Promise<Overview> {
             ? { since: pointInTime(Math.min(...since)) }
             : {},
         }),
-    units: sortedUnits(
-      await database.units.toArray(),
-      await readMoves(database),
-      await database.courses.toArray(),
-    ),
+    units,
   };
 }
 
@@ -644,6 +729,8 @@ export function watchOverview(
         database.courses,
         database.feeds,
         database.ticks,
+        database.lessons,
+        database.slides,
       ],
       () => readOverview(database),
     ),

@@ -12,18 +12,20 @@ import {
   type SavedUnit,
   type Tick,
   unreadUnits,
+  withLessons as withLessonRows,
 } from '../../src/core/deadlines';
-import type {
-  EdShelf,
-  LessonList,
-  Material,
-  Part,
-  SavedLesson,
-  SavedPiece,
-  SavedText,
-  Shelf,
-  Slide,
-  Stock,
+import {
+  type EdShelf,
+  type LessonList,
+  lessonRows,
+  type Material,
+  type Part,
+  type SavedLesson,
+  type SavedPiece,
+  type SavedText,
+  type Shelf,
+  type Slide,
+  type Stock,
 } from '../../src/core/material';
 import type { SyncOutcome } from '../../src/core/reading';
 import { type PointInTime, pointInTime } from '../../src/core/time';
@@ -184,6 +186,8 @@ type Change = Readonly<{
   courses?: readonly EdCourse[];
   ed?: EdOverview;
   ticks?: readonly Tick[];
+  /** Lessons with their dates (P-32). */
+  shelves?: readonly EdShelf[];
 }>;
 
 function overview({
@@ -195,6 +199,7 @@ function overview({
   courses = [],
   ed = ED_READ,
   ticks = [],
+  shelves = [],
 }: Change = {}): Overview {
   const items: SavedItem[] = [];
   const dates: SavedDate[] = [];
@@ -249,15 +254,21 @@ function overview({
     ticks,
   };
   const saved = thisSemester(everything, sorted);
+  const groups = sortedUnits(all, joinMoves(sorted, all, courses), courses);
+  const rows = groups.semester.flatMap((unit) =>
+    shelves
+      .filter(({ courseId }) => courseId === unit.onEd)
+      .flatMap((shelf) => lessonRows(unit, shelf, ticks)),
+  );
   return {
-    lists: deadlineLists(saved),
+    lists: withLessonRows(deadlineLists(saved), rows),
     hidden: false,
     ed,
     lastRead,
     lastTry: { at: outcome === 'done' ? readAt : READ, outcome },
     timeZone,
     unread: unreadUnits(saved),
-    units: sortedUnits(all, joinMoves(sorted, all, courses), courses),
+    units: groups,
   };
 }
 
@@ -960,6 +971,84 @@ const LESSONS = lessonsOf(
   ],
 );
 
+const DUE_SOON = lesson(521, 'Reading the tide chart', {
+  module: 1,
+  status: 'begun',
+  slides: 2,
+  due: { at: at('2026-10-17T23:55') },
+  datedAt: READ,
+});
+/** Lessons in every state that a date can be in (P-32). */
+const DATED = lessonsOf(
+  901,
+  [{ id: 1, name: 'Week 10' }],
+  [
+    DUE_SOON,
+    lesson(522, 'Sand or silt?', {
+      due: { at: at('2026-10-19T17:00'), closes: true },
+      datedAt: READ,
+    }),
+    lesson(523, 'Shoreline test', {
+      timed: true,
+      minutes: 45,
+      due: { at: at('2026-10-20T10:00') },
+      datedAt: READ,
+    }),
+    lesson(524, 'Moved lesson', {
+      due: { at: at('2026-10-22T23:55') },
+      datedAt: READ,
+      changed: { from: at('2026-10-20T23:55'), at: READ },
+    }),
+    lesson(525, 'Odd date', { due: { unread: true }, datedAt: READ }),
+    lesson(526, 'Closed early', {
+      due: { at: at('2026-10-12T17:00'), closes: true },
+      datedAt: READ,
+    }),
+    lesson(527, 'Taken away', {
+      due: { at: at('2026-10-11T17:00') },
+      datedAt: YESTERDAY,
+      gone: true,
+    }),
+    lesson(528, 'Lost its date', { datedAt: YESTERDAY }),
+    lesson(529, 'Finished lesson', {
+      status: 'done',
+      due: { at: at('2026-10-09T17:00') },
+      datedAt: READ,
+    }),
+    lesson(530, 'Not out yet', {
+      open: false,
+      later: true,
+      due: { at: at('2026-10-30T17:00') },
+      datedAt: READ,
+    }),
+  ],
+  [
+    [
+      521,
+      [
+        slide(30, 'text', 'High and low', {
+          done: true,
+          html: '<p>Twice.</p>',
+        }),
+        slide(31, 'quiz', 'Try it'),
+      ],
+    ],
+  ],
+);
+/** Of a unit that is only on Ed. */
+const DATED_ON_ED = lessonsOf(
+  903,
+  [],
+  [
+    lesson(611, 'Your first session', {
+      due: { at: at('2026-10-16T17:00') },
+      datedAt: READ,
+    }),
+    lesson(612, 'Notes for tutors'),
+  ],
+  [],
+);
+
 /** What can become of a file that was opened. */
 export const FILES: Record<OpenedFile['kind'], OpenedFile> = {
   pdf: { kind: 'pdf', name: 'Estuaries.pdf', blob: madeUpPdf() },
@@ -1057,6 +1146,48 @@ const one =
       one: { 'moodle:1': page({ ...usual, ...(shelf ? { shelf } : {}) }) },
     };
   };
+/** Deadlines and Today with the dates of Ed among Moodle's. */
+export const ED_SCREENS = {
+  edDates: (moves: readonly Move[] = [], ticks: readonly Tick[] = []) => ({
+    ...overview({ ...ON_BOTH, moves, ticks, shelves: [DATED, DATED_ON_ED] }),
+    news: NONE,
+    stocks: ALL_READ,
+    one: {
+      'moodle:1': {
+        ticks,
+        news: NONE,
+        ed: DATED,
+        material: MATERIAL,
+      } satisfies UnitPage,
+    },
+  }),
+  /** One list of lessons was not read in the last sync. */
+  edListUnread: () => {
+    const saved = overview({ ...ON_BOTH, shelves: [DATED_ON_ED] });
+    const unread = { unit: 'ABC1001', onEd: 901, complete: false, items: [] };
+    return { ...saved, unread: [unread], news: NONE, stocks: ALL_READ };
+  },
+  /** Moodle was never read, and Ed was. */
+  edDatesOnly: () => {
+    const { lists } = overview({
+      made: [],
+      units: [],
+      courses: [course(903, 'ABC10**', 'Peer tutors')],
+      shelves: [DATED_ON_ED],
+    });
+    if (!lists) throw new Error('No dates');
+    const dated = lists.dated.map((row) =>
+      row.lesson
+        ? { ...row, lesson: { ...row.lesson, onlyOnEd: true as const } }
+        : row,
+    );
+    return {
+      ...nothing({ ...tried('signedOut'), ed: ED_READ }),
+      lists: { ...lists, dated },
+      news: { ...NONE, noneOnMoodle: true },
+    };
+  },
+};
 const noMaterial = ({ material: _, shelf: __, ...page }: UnitPage): UnitPage =>
   page;
 const material = (change: Partial<Material>) => (page: UnitPage) => ({
@@ -1236,11 +1367,28 @@ export const ONE_SCREENS = {
       [],
     ),
   ),
+  /** Its deadlines are all on Ed. */
+  unitEdDates: (moves: readonly Move[] = [], ticks: readonly Tick[] = []) => {
+    const { lists } = overview({
+      ...ON_BOTH,
+      made: [],
+      moves,
+      shelves: [DATED_ON_ED],
+    });
+    const page = onlyOnEd(DATED_ON_ED)();
+    const one = {
+      ...page.one['ed:903'],
+      ticks,
+      ...(lists ? { deadlines: lists } : {}),
+    };
+    return { ...page, one: { 'ed:903': one } };
+  },
   unitNoLessons: onlyOnEd(lessonsOf(903, [], [], [])),
   unitOnlyOnEd: onlyOnEd(),
 };
 
 export type ScreenName =
+  | keyof typeof ED_SCREENS
   | keyof typeof ONE_SCREENS
   | keyof typeof SCREENS
   | keyof typeof UNIT_SCREENS

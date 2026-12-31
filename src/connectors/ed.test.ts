@@ -13,6 +13,7 @@ import {
   accountAnswer,
   lessonAnswer,
   lessonsAnswer,
+  type MadeUpLesson,
   madeUpEdGate,
   SIGNED_OUT,
   TOKEN,
@@ -353,6 +354,63 @@ describe('lessons', () => {
       return found.ok && found.value.lessons[0]?.sign;
     });
     expect(new Set(signs).size).toBe(signs.length);
+  });
+
+  const dueOf = (more: Partial<MadeUpLesson>) => {
+    const found = readLessons(lessonsAnswer([{ id: 1, ...more }]));
+    if (!found.ok) throw new Error(found.reason);
+    return found.value.lessons[0]?.due;
+  };
+  const DAY = '2026-08-0';
+  const on = (day: number) => ({
+    at: Date.parse(`${DAY}${day}T09:00:00+10:00`),
+  });
+  const written = (day: number) => `${DAY}${day}T09:00:00+10:00`;
+
+  test('the due date is the deadline, the student’s own before the general one, and a closing date only without them (P-32)', () => {
+    expect(dueOf({})).toBeUndefined();
+    expect(dueOf({ due_at: '', locked_at: undefined })).toBeUndefined();
+    expect(dueOf({ due_at: written(1) })).toEqual(on(1));
+    expect(dueOf({ due_at: written(1), effective_due_at: written(2) })).toEqual(
+      on(2),
+    );
+    const closing = { locked_at: written(3) };
+    expect(dueOf(closing)).toEqual({ ...on(3), closes: true });
+    expect(dueOf({ ...closing, effective_locked_at: written(4) })).toEqual({
+      ...on(4),
+      closes: true,
+    });
+    expect(dueOf({ ...closing, due_at: written(1) })).toEqual(on(1));
+    expect(
+      dueOf({ effective_locked_at: written(4), due_at: written(1) }),
+    ).toEqual(on(1));
+  });
+
+  test.each([
+    ['without a zone', '2026-08-01T09:00:00'],
+    ['that is no date', 'soon'],
+    ['of another kind', 1_785_000_000],
+  ])(
+    'a date %s is said to be unreadable, and the list is still read',
+    (_, date) => {
+      expect(dueOf({ due_at: date })).toEqual({ unread: true });
+      expect(dueOf({ locked_at: date })).toEqual({
+        unread: true,
+        closes: true,
+      });
+      // The general date is not taken in place of the student's own.
+      expect(dueOf({ effective_due_at: date, due_at: written(1) })).toEqual({
+        unread: true,
+      });
+    },
+  );
+
+  test('a new date is no reason to read the slides again', () => {
+    const [before, after] = [{}, { due_at: written(1) }].map((more) => {
+      const found = readLessons(lessonsAnswer([{ id: 1, ...more }]));
+      return found.ok && found.value.lessons[0]?.sign;
+    });
+    expect(after).toBe(before);
   });
 
   test('each kind of slide keeps what can be shown, and an unknown one its name', () => {

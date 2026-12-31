@@ -144,7 +144,7 @@ export type Command =
     }
   /**
    * The student pressed "Mark done" on a deadline or a piece of material, or
-   * "Undo" after it (P-26, P-30). It is kept in Unidock only.
+   * "Undo" after it (P-26, P-30, P-32). It is kept in Unidock only.
    */
   | {
       readonly type: 'markDone';
@@ -160,6 +160,9 @@ const isGroup = (value: unknown): value is Group =>
   value === 'semester' || value === 'completed';
 const isItem = (value: unknown): value is `moodle:${number}` =>
   typeof value === 'string' && /^moodle:[1-9]\d*$/.test(value);
+/** What the student can mark done: an item of Moodle or a lesson of Ed. */
+const isMarkable = (value: unknown): value is string =>
+  isItem(value) || (typeof value === 'string' && /^ed:[1-9]\d*$/.test(value));
 const isNumber = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) > 0;
 /** A name that nobody else listens to. */
@@ -180,7 +183,7 @@ export function readCommand(message: unknown): Command | undefined {
   if (message.type === 'markDone') {
     if (!('item' in message) || !('done' in message)) return undefined;
     const { item, done } = message;
-    return isItem(item) && typeof done === 'boolean'
+    return isMarkable(item) && typeof done === 'boolean'
       ? { type: 'markDone', item, done }
       : undefined;
   }

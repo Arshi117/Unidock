@@ -3,7 +3,10 @@ import {
   type DeadlineLists,
   isListed,
   itemOf,
+  NEWS,
+  type Row,
   type Tick,
+  type UnreadUnit,
 } from './deadlines';
 import type { PointInTime } from './time';
 import type { SortedUnit, UnitKey } from './units';
@@ -16,8 +19,9 @@ import type { SortedUnit, UnitKey } from './units';
  *   marked as gone.
  * - Done is what the site says. Progress counts only what the site keeps track
  *   of, and Unidock marks nothing done by itself (P-15).
- * - The student's own press counts only where Moodle keeps no track. It stays
- *   on this computer, and nothing that is read takes it back (P-30).
+ * - The student's own press counts only where Moodle keeps no track, and on a
+ *   lesson of Ed without a date. It stays on this computer. Nothing that is
+ *   read takes it back, but a date on the lesson opens that again (P-30, P-32).
  * - The background reads a text only when the page of its week, read in the
  *   same sync, says that viewing does not tick it (P-15 rule 4). Whatever is
  *   not known for sure waits for the student.
@@ -425,6 +429,16 @@ export function notRead({ unitId, sections, weeks, texts }: Shelf): NotRead[] {
   });
 }
 
+/** The deadline of a lesson: its due date, or else its closing date (P-32). */
+export type LessonDue = Readonly<{
+  /** Missing when it cannot be read and never could. */
+  at?: PointInTime;
+  /** It is a closing date. */
+  closes?: true;
+  /** What Ed says now cannot be read, so `at` is from before. */
+  unread?: true;
+}>;
+
 /**
  * One lesson on Ed as its list has it. Whether reading a timed one starts its
  * clock is unknown, so `mayReadLesson` keeps Unidock from asking for it.
@@ -446,6 +460,8 @@ export type Lesson = Readonly<{
   status: 'new' | 'begun' | 'done';
   /** How many slides it has. */
   slides: number;
+  /** Missing when Ed has set no date. */
+  due?: LessonDue;
   /** Differs when something in it may have changed since. */
   sign: string;
 }>;
@@ -456,7 +472,14 @@ export type LessonsFound = Readonly<{
   lessons: readonly Lesson[];
 }>;
 
-export type SavedLesson = Lesson & Readonly<{ gone?: true }>;
+export type SavedLesson = Lesson &
+  Readonly<{
+    gone?: true;
+    /** The last read in which it had a date. */
+    datedAt?: PointInTime;
+    /** The deadline it had before, and when Unidock saw the new one. */
+    changed?: Readonly<{ from: PointInTime; at: PointInTime }>;
+  }>;
 /** What is saved of the list of one course. */
 export type LessonList = Readonly<{
   id: UnitKey;
@@ -509,6 +532,31 @@ export type ReadableLesson = SavedLesson &
 export const mayReadLesson = (lesson: SavedLesson): lesson is ReadableLesson =>
   lesson.open && !lesson.timed && !lesson.gone;
 
+const MINUTE = 60 * 1000;
+
+/** The lesson as it is now, with what is still to be said of its last date. */
+function withDates(
+  lesson: Lesson,
+  before: SavedLesson | undefined,
+  at: PointInTime,
+): SavedLesson {
+  const { due } = lesson;
+  const { due: old, datedAt, changed } = before ?? {};
+  if (!due) return { ...lesson, ...(datedAt === undefined ? {} : { datedAt }) };
+  const isMoved =
+    due.at !== undefined &&
+    old?.at !== undefined &&
+    // As on Moodle, seconds are no other date.
+    Math.floor(due.at / MINUTE) !== Math.floor(old.at / MINUTE);
+  const news = isMoved && old?.at ? { from: old.at, at } : changed;
+  return {
+    ...lesson,
+    due: due.unread ? { ...old, ...due } : due,
+    datedAt: at,
+    ...(news ? { changed: news } : {}),
+  };
+}
+
 /** What to save of a list. Not believed when it is suddenly empty (P-21). */
 export function lessonsToKeep(
   id: UnitKey,
@@ -526,7 +574,10 @@ export function lessonsToKeep(
     if (at - emptySince < BELIEVE_EMPTY)
       return { list: { ...saved, emptySince }, isBelieved: false };
   }
-  const lessons: SavedLesson[] = [...found.lessons];
+  const known = new Map(before.map((lesson) => [lesson.id, lesson]));
+  const lessons = found.lessons.map((lesson) =>
+    withDates(lesson, known.get(lesson.id), at),
+  );
   let place = 0;
   for (const lesson of before) {
     const now = lessons.findIndex((one) => one.id === lesson.id);
@@ -599,6 +650,93 @@ export function slideProgress(
     };
   return lesson.status === 'new' ? { done: 0, all: lesson.slides } : undefined;
 }
+
+/**
+ * Whether the student says that a lesson is done, because Ed does not: only
+ * one without a date (P-32).
+ */
+export const mayMarkLesson = ({
+  open,
+  gone,
+  due,
+  status,
+}: SavedLesson): boolean => open && !gone && !due && status !== 'done';
+
+/**
+ * Whether what the student said of it still holds. With a date only Ed's word
+ * counts, so the lesson is open again, and a press from before that date does
+ * not come back when the date or the lesson goes.
+ */
+export const isLessonTicked = (
+  { status, gone, due, datedAt }: SavedLesson,
+  tick: Pick<Tick, 'at'> | undefined,
+): boolean =>
+  tick !== undefined &&
+  status !== 'done' &&
+  (!due || gone === true) &&
+  (datedAt === undefined || tick.at >= datedAt);
+
+/** Whether it stands in Deadlines: it has a date, or had one (P-32). */
+const isDated = ({ due, datedAt, gone }: SavedLesson) =>
+  due !== undefined || (datedAt !== undefined && !gone);
+export const datedLessons = ({ lessons }: LessonList) =>
+  lessons.filter(isDated);
+
+/** The lessons of one unit that stand in Deadlines, on Today and on the icon. */
+export function lessonRows(
+  { id, code, name }: Pick<SortedUnit, 'id' | 'code' | 'name'>,
+  { courseId, list, slides }: EdShelf,
+  ticks: readonly Tick[],
+): Row[] {
+  const tickOf = new Map(ticks.map((tick) => [tick.id, tick]));
+  return datedLessons(list).map((lesson): Row => {
+    const { due, gone = false, changed, status } = lesson;
+    const share = slideProgress(lesson, slides.get(lesson.id));
+    const progress =
+      status === 'done'
+        ? 'complete'
+        : isLessonTicked(lesson, tickOf.get(`ed:${lesson.id}`))
+          ? 'ticked'
+          : undefined;
+    return {
+      id: `ed:${lesson.id}`,
+      unitKey: id,
+      unit: code,
+      unitName: name,
+      name: lesson.name,
+      module: ED_LESSON,
+      dates: due?.at === undefined ? [] : [due.at],
+      doubtful: due?.unread ?? false,
+      gone,
+      closed: !lesson.open && !gone,
+      ...(progress ? { progress } : {}),
+      ...(!progress && (gone || !due) ? { canTick: 'always' } : {}),
+      ...(changed && (list.readAt ?? changed.at) - changed.at < NEWS
+        ? { changedFrom: changed.from }
+        : {}),
+      lesson: { saved: lesson, courseId, ...(share ? { share } : {}) },
+    };
+  });
+}
+/** Stands where Moodle's items have the name of their kind. */
+export const ED_LESSON = 'edLesson';
+
+/**
+ * The courses whose list of lessons is not from the last read of Ed, so that a
+ * date in it may be missing (H-03).
+ */
+export const unreadLists = (
+  units: readonly Pick<SortedUnit, 'code' | 'onEd'>[],
+  lists: ReadonlyMap<UnitKey, LessonList>,
+  lastRead: PointInTime,
+): UnreadUnit[] =>
+  units.flatMap(({ code, onEd }) => {
+    if (onEd === undefined) return [];
+    const { readAt, missed } = lists.get(`ed:${onEd}`) ?? {};
+    return readAt !== undefined && readAt >= lastRead && !missed
+      ? []
+      : { unit: code, onEd, complete: false, items: [] };
+  });
 
 /** What the list on the left of a unit leads to. */
 export type Place = Readonly<{
@@ -710,11 +848,14 @@ export function shareOf(
   pieces: readonly SavedPiece[],
   lessons: readonly SavedLesson[],
   slides: ReadonlyMap<number, SavedSlides> | undefined,
+  /** A lesson that the student marked done counts as done (P-32). */
+  said: Said = new Map(),
 ): { done: number; all: number } {
   let { done, all } = progressOf(pieces);
   for (const lesson of lessons) {
     const share = slideProgress(lesson, slides?.get(lesson.id));
-    done += share?.done ?? 0;
+    const isTicked = share && said.has(`ed:${lesson.id}`);
+    done += (isTicked ? share.all : share?.done) ?? 0;
     all += share?.all ?? 0;
   }
   return { done, all };
@@ -735,13 +876,20 @@ export const lessonsNotRead = ({ list, slides }: EdShelf): SavedLesson[] =>
 export type Said = ReadonlyMap<string, 'ticked' | 'marked'>;
 
 export function whatIsSaid(
-  ticks: readonly Pick<Tick, 'id'>[],
+  ticks: readonly Tick[],
   lists: DeadlineLists | undefined,
   now: PointInTime,
+  /** All that are shown: a press on one may hold no more (P-32). */
+  lessons: readonly SavedLesson[] = [],
 ): Said {
   const said = new Map<string, 'ticked' | 'marked'>(
     ticks.map(({ id }) => [id, 'ticked']),
   );
+  const tickOf = new Map(ticks.map((tick) => [tick.id, tick]));
+  for (const lesson of lessons) {
+    const id = `ed:${lesson.id}`;
+    if (!isLessonTicked(lesson, tickOf.get(id))) said.delete(id);
+  }
   if (!lists) return said;
   const { check, dated, noDate, done } = asOf(lists, now);
   const open = new Set([...check, ...dated, ...noDate].map(itemOf));
@@ -824,7 +972,8 @@ export function materialToDo(stocks: readonly Stock[], said: Said): ToDo[] {
           .map((piece) => ({ id: piece.id, unit, place, piece })),
         ...lessons
           .filter(
-            ({ open, gone, status }) => open && !gone && status !== 'done',
+            ({ id, open, gone, status }) =>
+              open && !gone && status !== 'done' && !said.has(`ed:${id}`),
           )
           .map((lesson) => ({
             id: `ed:${lesson.id}` as const,

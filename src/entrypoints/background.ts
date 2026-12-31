@@ -439,8 +439,10 @@ export default defineBackground(() => {
       await showBadge();
       // The page does not wait for this. A sync that was just ending may have
       // missed the move; then the unit is still due.
-      // One that is only on Ed has nothing to read for its deadlines.
-      if (to === 'semester' && !unit.startsWith('ed:'))
+      if (to !== 'semester') return;
+      // Its lessons have deadlines too (P-32).
+      void syncEdIfDue(false);
+      if (!unit.startsWith('ed:'))
         void syncNow().then((outcome) => {
           if (outcome === 'done') return syncIfDue();
         });

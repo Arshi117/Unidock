@@ -1,8 +1,16 @@
 import { describe, expect, test } from 'vitest';
-import type { DeadlineLists, Row } from './deadlines';
 import {
+  type DeadlineLists,
+  mayTick,
+  type Row,
+  withLessons,
+} from './deadlines';
+import {
+  datedLessons,
   type EdShelf,
+  type Lesson,
   type LessonList,
+  lessonRows,
   lessonsNotRead,
   lessonsToKeep,
   lessonsToRead,
@@ -10,6 +18,7 @@ import {
   materialToDo,
   materialToRead,
   mayMark,
+  mayMarkLesson,
   mayRead,
   missOnce,
   notRead,
@@ -37,6 +46,7 @@ import {
   textToKeep,
   toKeep,
   unitProgress,
+  unreadLists,
   type Way,
   weekIn,
   weeksOf,
@@ -736,7 +746,7 @@ describe('where a lesson stands (P-31)', () => {
 
 const ROW: Row = {
   id: 'moodle:1',
-  unitId: 101,
+  unitKey: 'moodle:101',
   unit: 'ABC1234',
   name: 'Package',
   dates: [],
@@ -762,7 +772,7 @@ describe('what is said of an item beside its completion (P-26, P-30)', () => {
       dated: [over],
       done: [{ ...ROW, id: 'moodle:3', progress: 'complete' as const }],
     };
-    const said = whatIsSaid([{ id: 'moodle:2' }], lists, at(6));
+    const said = whatIsSaid([{ id: 'moodle:2', at: at(1) }], lists, at(6));
     expect([...said]).toEqual([
       ['moodle:2', 'ticked'],
       ['moodle:1', 'marked'],
@@ -955,5 +965,209 @@ describe('the material that Today lists (P-30)', () => {
       { title: 'Week 2', isWeek: true },
       { title: 'Extras', isWeek: false },
     ]);
+  });
+});
+
+describe('the date of a lesson (P-32)', () => {
+  const DAY = 24;
+  const due = { at: at(100) };
+  /** Reads one lesson again and again, an hour apart unless said otherwise. */
+  const reads = (...given: (Partial<Lesson> | 'gone' | number)[]) => {
+    let saved: LessonList | undefined;
+    let hour = 0;
+    for (const read of given) {
+      if (typeof read === 'number') {
+        hour = read;
+        continue;
+      }
+      const { gone: _, ...one } = lesson(1, read === 'gone' ? {} : read);
+      saved = lessonsToKeep(
+        'ed:9',
+        {
+          modules: [],
+          lessons: [lesson(2), ...(read === 'gone' ? [] : [one])],
+        },
+        saved,
+        at(hour),
+      ).list;
+      hour += 1;
+    }
+    if (!saved) throw new Error('Nothing was read');
+    return saved;
+  };
+  const UNIT = { id: 'moodle:1', code: 'ABC1234', name: 'Boats' } as const;
+  const rows = (saved: LessonList, ticks: { hour: number }[] = []) =>
+    lessonRows(
+      UNIT,
+      { courseId: 9, list: saved, slides: new Map() },
+      ticks.map(({ hour }) => ({ id: 'ed:1', at: at(hour) })),
+    );
+  const row = (...of: Parameters<typeof rows>) => rows(...of)[0];
+
+  test('it stands where the deadlines of Moodle stand, and one without a date does not', () => {
+    expect(rows(reads({}))).toEqual([]);
+    expect(row(reads({ due }))).toMatchObject({
+      id: 'ed:1',
+      unitKey: 'moodle:1',
+      unit: 'ABC1234',
+      name: 'Lesson 1',
+      dates: [at(100)],
+      doubtful: false,
+      gone: false,
+      closed: false,
+      lesson: { courseId: 9, share: { done: 0, all: 4 } },
+    });
+    const moodle = { ...NO_LISTS, dated: [{ ...ROW, dates: [at(99)] }] };
+    const ids = (lists: DeadlineLists) => lists.dated.map(({ id }) => id);
+    const found = rows(reads({ due }));
+    expect(ids(withLessons(moodle, found))).toEqual(['moodle:1', 'ed:1']);
+    const later = { ...NO_LISTS, dated: [{ ...ROW, dates: [at(101)] }] };
+    expect(ids(withLessons(later, found))).toEqual(['ed:1', 'moodle:1']);
+    // What was given stays as it was.
+    expect(ids(later)).toEqual(['moodle:1']);
+    expect(ids(withLessons(undefined, found))).toEqual(['ed:1']);
+  });
+
+  test('it is done when Ed says so, and only then', () => {
+    const done = reads({ due, status: 'done' });
+    expect(row(done)).toMatchObject({ progress: 'complete' });
+    const lists = withLessons(undefined, rows(done));
+    expect([lists.done.length, lists.dated.length]).toEqual([1, 0]);
+    const begun = row(reads({ due, status: 'begun' }), [{ hour: 5 }]);
+    expect(begun).not.toHaveProperty('progress');
+    expect(begun && mayTick(begun, at(200))).toBe(false);
+  });
+
+  test('a moved date says for a week what it was, seconds aside', () => {
+    const moved = reads({ due }, { due: { at: at(200) } });
+    expect(row(moved)).toMatchObject({
+      dates: [at(200)],
+      changedFrom: at(100),
+    });
+    const again = [{ due }, { due: { at: at(200) } }] as const;
+    const late = reads(...again, 7 * DAY + 1, { due: { at: at(200) } });
+    expect(row(late)).not.toHaveProperty('changedFrom');
+    const second = { at: pointInTime(at(100) + 59_999) };
+    expect(row(reads({ due }, { due: second }))).not.toHaveProperty(
+      'changedFrom',
+    );
+  });
+
+  test('one that cannot be read is to check, with the last date that was known', () => {
+    const unread = { unread: true } as const;
+    expect(row(reads({ due: unread }))).toMatchObject({
+      dates: [],
+      doubtful: true,
+    });
+    const known = reads({ due }, { due: unread });
+    expect(row(known)).toMatchObject({ dates: [at(100)], doubtful: true });
+    expect(withLessons(undefined, rows(known)).check).toHaveLength(1);
+    expect(row(reads({ due }, { due: unread }, { due }))).toMatchObject({
+      dates: [at(100)],
+      doubtful: false,
+    });
+    // The student cannot say that it is done: Ed can.
+    const [one] = rows(known);
+    expect(one && mayTick(one, at(500))).toBe(false);
+  });
+
+  test('without its date it stays, under those without one, until it is done', () => {
+    const lost = reads({ due }, {});
+    const [one] = rows(lost);
+    expect(one).toMatchObject({ dates: [], canTick: 'always' });
+    expect(withLessons(undefined, rows(lost)).noDate).toHaveLength(1);
+    expect(one && mayTick(one, at(2))).toBe(true);
+    expect(row(lost, [{ hour: 2 }])).toMatchObject({ progress: 'ticked' });
+    expect(row(reads({ due }, { status: 'done' }))).toMatchObject({
+      progress: 'complete',
+    });
+    expect(rows(reads({ due }, {}, 'gone'))).toEqual([]);
+  });
+
+  test('taken away by Ed it stays with its date, says so, and can be marked', () => {
+    const gone = reads({ due }, 'gone');
+    expect(row(gone)).toMatchObject({
+      dates: [at(100)],
+      gone: true,
+      canTick: 'always',
+    });
+    expect(row(gone, [{ hour: 2 }])).toMatchObject({ progress: 'ticked' });
+    const back = reads({ due }, 'gone', 3, { due });
+    expect(row(back, [{ hour: 2 }])).toMatchObject({ gone: false });
+    expect(row(back, [{ hour: 2 }])).not.toHaveProperty('progress');
+  });
+
+  test('one marked by hand is open again once it has a date, and the mark does not come back', () => {
+    const marked = [{ hour: 1 }];
+    const dated = reads({}, 2, { due });
+    expect(row(dated, marked)).not.toHaveProperty('progress');
+    // Neither when the date goes, nor when the lesson does.
+    const lost = reads({}, 2, { due }, {});
+    expect(row(lost, marked)).not.toHaveProperty('progress');
+    expect(row(lost, [{ hour: 3 }])).toMatchObject({ progress: 'ticked' });
+    const gone = reads({}, 2, { due }, 'gone');
+    expect(row(gone, marked)).not.toHaveProperty('progress');
+  });
+
+  test('one that is not released says that it is closed', () => {
+    const closed = reads({ due, open: false, later: true });
+    expect(row(closed)).toMatchObject({ closed: true, dates: [at(100)] });
+  });
+
+  test('the student marks only a lesson without a date that is open and not complete', () => {
+    expect(mayMarkLesson(lesson(1))).toBe(true);
+    expect(mayMarkLesson(lesson(1, { status: 'begun' }))).toBe(true);
+    expect(mayMarkLesson(lesson(1, { timed: true }))).toBe(true);
+    for (const more of [
+      { due },
+      { due: { unread: true } },
+      { status: 'done' },
+      { open: false },
+      { gone: true },
+    ] as const)
+      expect(mayMarkLesson(lesson(1, more)), JSON.stringify(more)).toBe(false);
+  });
+
+  test('a mark takes it out of the material to do, and counts it as done', () => {
+    const lessons = [lesson(1), lesson(2, { due }), lesson(3)];
+    const ticks = [1, 2].map((id) => ({ id: `ed:${id}`, at: at(1) }));
+    const said = whatIsSaid(ticks, undefined, at(2), lessons);
+    expect([...said.keys()]).toEqual(['ed:1']);
+    const stock = {
+      unit: { ...UNIT, on: ['moodle' as const] },
+      sections: [],
+      list: list(lessons),
+    };
+    expect(materialToDo([stock], said).map(({ id }) => id)).toEqual([
+      'ed:2',
+      'ed:3',
+    ]);
+    expect(shareOf([], lessons, undefined, said)).toEqual({ done: 4, all: 12 });
+  });
+
+  test('a list that the last read of Ed did not get is named (H-03)', () => {
+    const units = [
+      { code: 'A' },
+      { code: 'B', onEd: 1 },
+      { code: 'C', onEd: 2 },
+      { code: 'D', onEd: 3 },
+      { code: 'E', onEd: 4 },
+      { code: 'F', onEd: 5 },
+    ];
+    const lists = new Map(
+      [
+        list([], { id: 'ed:1', readAt: at(5) }),
+        list([], { id: 'ed:2', readAt: at(4) }),
+        list([], { id: 'ed:3', readAt: at(5), missed: { times: 1 } }),
+        { id: 'ed:4' as const, modules: [], lessons: [] },
+      ].map((one) => [one.id, one]),
+    );
+    expect(unreadLists(units, lists, at(5)).map(({ unit }) => unit)).toEqual([
+      'C',
+      'D',
+      'E',
+      'F',
+    ]);
+    expect(datedLessons(list([lesson(1)]))).toEqual([]);
   });
 });

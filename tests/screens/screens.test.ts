@@ -9,6 +9,7 @@ import { build, type PreviewServer, preview } from 'vite';
 import { afterAll, test as anyTest, beforeAll, describe, expect } from 'vitest';
 import { ED_FILES } from '../../src/core/announcements';
 import {
+  ED_SCREENS,
   type FILES,
   NEWS_SCREENS,
   NOW,
@@ -92,6 +93,7 @@ type Way = Readonly<{
 const ONLY_ON_ED = new Set<ScreenName>([
   'unitOnlyOnEd',
   'unitEdLessons',
+  'unitEdDates',
   'unitNoLessons',
 ]);
 
@@ -245,6 +247,7 @@ const NAMES = Object.keys({
   ...TODAY_SCREENS,
   ...SETTINGS_SCREENS,
   ...ONE_SCREENS,
+  ...ED_SCREENS,
 }) as ScreenName[];
 /** States that Today shares with Deadlines, and shows in its own way. */
 const ON_TODAY = [
@@ -255,6 +258,9 @@ const ON_TODAY = [
   'cannotRead',
   'otherAccount',
   'untracked',
+  'edDates',
+  'edListUnread',
+  'edDatesOnly',
 ] as const;
 const LOOKS = [
   { now: DAY, language: 'en' },
@@ -398,6 +404,7 @@ describe.concurrent('every state', () => {
     ['unit', { at: 'unit/moodle:1/announcements' }],
     ['unit', { at: 'unit/moodle:1/deadlines' }],
     ['unitOnlyOnEd', { at: 'unit/ed:903/deadlines' }],
+    ['unitEdDates', { at: 'unit/ed:903/deadlines' }],
     ...Object.values(TEXTS_AT).map((at): [ScreenName, Way] => ['unit', { at }]),
     ['unit', { at: SLIDES_AT }],
     ...[
@@ -460,6 +467,8 @@ describe.concurrent('every state', () => {
       'unitCompleted',
       'unitLessons',
       'unitEdLessons',
+      'edDates',
+      'edDatesOnly',
     ] as const)
       test(`${state}: fits into a window of ${width} px`, async ({ open }) => {
         const page = await open(state, { width, height: 720 });
@@ -1492,9 +1501,14 @@ describe.concurrent('Today', () => {
       'Mark done Practice package',
       expect.stringContaining('A_file_with'),
       'Mark done Boat list',
+      // Nor does Ed of a lesson that has no date (P-32).
+      'Mark done Lesson 10: Sampling a shoreline',
       'Mark done A map of samples',
       'Mark done What is a sample?',
       'Mark done Announcements',
+      'Mark done Practice test',
+      'Mark done How to measure',
+      'Mark done Empty so far',
     ]);
   });
 
@@ -2615,7 +2629,7 @@ describe.concurrent('the page of a unit', () => {
     );
     expect(await main.innerText()).not.toMatch(/Moodle/);
     await parts(page).getByRole('link', { name: 'Deadlines' }).click();
-    await page.getByText('does not read dates on Ed yet').waitFor();
+    await page.getByText('Not read yet').waitFor();
     await parts(page).getByRole('link', { name: 'Announcements' }).click();
     await page.getByRole('heading', { name: 'Tutors wanted' }).waitFor();
   });
@@ -3175,5 +3189,170 @@ describe.concurrent('Announcements', () => {
     await page.locator('main a').first().waitFor({ state: 'detached' });
     expect(await page.locator('main a').count()).toBe(0);
     expect(await page.locator('.text').innerText()).toContain('the tide table');
+  });
+});
+
+describe.concurrent('dates of lessons on Ed (P-32)', () => {
+  const cardOf = async (page: Page, name: string) => {
+    await page.locator('main').getByRole('button', { name }).first().click();
+    return card(page);
+  };
+
+  test('they stand among those of Moodle, each with how it stands on Ed', async ({
+    open,
+  }) => {
+    const page = await open('edDates');
+    const main = await page.locator('main').innerText();
+    for (const name of [
+      'Reading the tide chart',
+      'Sand or silt?',
+      'Shoreline test',
+      'Moved lesson',
+      'Odd date',
+      'Closed early',
+      'Taken away',
+      'Not out yet',
+      'Your first session',
+      'Lab notebook 3',
+    ])
+      expect(main).toContain(name);
+    // Without a date, and never one: it is no deadline.
+    expect(main).not.toContain('Notes for tutors');
+    const says = async (name: string) => {
+      const words = await (await cardOf(page, name)).innerText();
+      await page.keyboard.press('Escape');
+      return words;
+    };
+    expect(await says('Reading the tide chart')).toMatch(
+      /1 of 2 slides done.*Not done, as far as Ed shows.*Open the lesson.*Open on Ed/s,
+    );
+    expect(await says('Sand or silt?')).toMatch(/Closes Mon 19 Oct, 17:00/);
+    expect(await says('Closed early')).toMatch(
+      /Overdue, closed Mon 12 Oct, 17:00/,
+    );
+    const timed = await says('Shoreline test');
+    expect(timed).toMatch(/45 minutes.*Start on Ed/s);
+    expect(timed).not.toContain('Open the lesson');
+    expect(await says('Moved lesson')).toMatch(/changed from/);
+    expect(await says('Odd date')).toMatch(
+      /Check the date on Ed\. Date could not be read/,
+    );
+    expect(await says('Taken away')).toMatch(/No longer on Ed.*Mark done/s);
+    for (const name of ['Reading the tide chart', 'Closed early', 'Odd date'])
+      expect(await says(name)).not.toContain('Mark done');
+  });
+
+  test('a lesson opens inside Unidock, by keyboard', async ({ open }) => {
+    const page = await open('edDates');
+    const shown = await cardOf(page, 'Reading the tide chart');
+    await shown.getByRole('link', { name: 'Open the lesson' }).press('Enter');
+    // On the first slide that is not done.
+    await page.getByRole('heading', { name: 'Try it' }).waitFor();
+    expect(new URL(page.url()).hash).toMatch(/^#unit\/moodle:1\/lesson\/521/);
+  });
+
+  test('one that is gone, or lost its date, is marked done there, and opened again', async ({
+    open,
+  }) => {
+    const page = await open('edDates');
+    const shown = await cardOf(page, 'Taken away');
+    await shown.getByRole('button', { name: 'Mark done' }).press('Enter');
+    const row = page.locator('details[open] li', { hasText: 'Taken away' });
+    await row.getByText('Marked done in Unidock').waitFor();
+    await row.getByRole('button', { name: /^Undo/ }).press('Enter');
+    await page.locator('.trouble b', { hasText: 'Taken away' }).waitFor();
+    // Without a date it has its button in the list of those.
+    await page
+      .locator('summary', { hasText: '1 without a date' })
+      .press('Enter');
+    await button(page, 'Mark done Lost its date').press('Enter');
+    const lost = page.locator('details[open] li', { hasText: 'Lost its date' });
+    await lost.getByText('Marked done in Unidock').waitFor();
+    expect(await focused(page)).toBe('Undo Lost its date');
+    await page.keyboard.press('Enter');
+    await button(page, 'Mark done Lost its date').waitFor();
+    expect(await focused(page)).toBe('Mark done Lost its date');
+  });
+
+  test('the filter has a unit that is only on Ed', async ({ open }) => {
+    const page = await open('edDates');
+    await page.locator('.top').getByRole('button').first().click();
+    await card(page)
+      .getByRole('button', { name: /ABC10\*\*/ })
+      .click();
+    const main = page.locator('main');
+    await main.getByText('Your first session').first().waitFor();
+    expect(await main.innerText()).not.toContain('Lab notebook 3');
+  });
+
+  test('Today has them too', async ({ open }) => {
+    const page = await open('edDates', { at: 'today' });
+    const main = await page.locator('main').innerText();
+    for (const name of ['Closed early', 'Odd date', 'Reading the tide chart'])
+      expect(main).toContain(name);
+    expect(main).toMatch(/Check the date on Ed/);
+  });
+
+  test('a list that was not read is named, with the way to it', async ({
+    open,
+  }) => {
+    for (const at of ['deadlines', 'today'] as const) {
+      const page = await open('edListUnread', { at });
+      const link = page.getByRole('link', {
+        name: /^ABC1001 \(there may be more/,
+      });
+      expect(await link.getAttribute('href')).toBe(
+        'https://edstem.org/au/courses/901/lessons',
+      );
+    }
+  });
+
+  test('before Moodle was read those of Ed are shown, and that the others are missing', async ({
+    open,
+  }) => {
+    for (const at of ['deadlines', 'today'] as const) {
+      const page = await open('edDatesOnly', { at });
+      await page.getByText('Only dates from Ed are here so far').waitFor();
+      await page.getByText('Your first session').first().waitFor();
+      expect(await page.locator('main').innerText()).toMatch(
+        /Sign in to Moodle|Open Moodle/,
+      );
+      const shown = await cardOf(page, 'Your first session');
+      // No unit has a page yet that could open it.
+      expect(await shown.innerText()).not.toContain('Open the lesson');
+      expect(await shown.innerText()).toContain('Open on Ed');
+    }
+  });
+
+  test('a unit that is only on Ed has its deadlines on its own page', async ({
+    open,
+  }) => {
+    const page = await open('unitEdDates', { at: 'unit/ed:903/deadlines' });
+    await page.getByText('Your first session').first().waitFor();
+    expect(await page.locator('main').innerText()).not.toContain(
+      'Not read yet',
+    );
+  });
+
+  test('a lesson without a date is marked done in its unit and counts, and "Undo" takes it back', async ({
+    open,
+  }) => {
+    const page = await open('unitEdDates');
+    const row = page.locator('.week-items li', { hasText: 'Notes for tutors' });
+    const progress = () => page.locator('.progress').innerText();
+    const before = await progress();
+    await row.getByRole('button', { name: /^Mark done/ }).press('Enter');
+    await row.getByText('Marked done in Unidock').waitFor();
+    expect(await focused(page)).toMatch(/^Undo\s*Notes for tutors$/);
+    expect(await progress()).not.toBe(before);
+    expect(await findings(page)).toEqual([]);
+    // One with a date has no button.
+    const dated = page.locator('.week-items li', {
+      hasText: 'Your first session',
+    });
+    expect(await dated.getByRole('button').count()).toBe(0);
+    await page.keyboard.press('Enter');
+    await row.getByRole('button', { name: /^Mark done/ }).waitFor();
+    expect(await progress()).toBe(before);
   });
 });

@@ -14,11 +14,21 @@ import {
   mayTick,
   type Row,
 } from '../core/deadlines';
+import { mayReadLesson } from '../core/material';
 import type { PointInTime } from '../core/time';
+import type { UnitKey } from '../core/units';
 import { Ink, KindIcon, kindName } from './ink';
 import { useLook } from './look';
-import { closeCard, MoodleLink, Panel, Short, WithCard } from './parts';
+import {
+  closeCard,
+  lessonAddress,
+  MoodleLink,
+  Panel,
+  Short,
+  WithCard,
+} from './parts';
 import { fill, type Texts } from './texts';
+import { closedWords, lessonPath } from './Viewer';
 
 /** A box shows this many before "Show more". */
 const SHORT = 7;
@@ -29,8 +39,8 @@ type Props = {
   lists: DeadlineLists;
   /** The zone that says what "this week" is. */
   timeZone: string;
-  /** Only this unit's. */
-  unitId: number | undefined;
+  /** Only this one's. */
+  unit: UnitKey | undefined;
   send: (command: Command) => Promise<void>;
   /** Takes the focus when what was pressed is gone, and its row not in sight. */
   title: RefObject<HTMLElement | null>;
@@ -43,13 +53,20 @@ export const Marking = createContext<(row: Row, done: boolean) => void>(
 const undoId = (row: Row) => `undo-${itemOf(row)}`;
 
 /** The Deadlines page (S-04): boxes, with this week as a timeline. */
-export function Deadlines({ lists, timeZone, unitId, send, title }: Props) {
+export function Deadlines({ lists, timeZone, unit, send, title }: Props) {
   const { t, now, write } = useLook();
   const { mark, news } = useMarking(lists, send, title);
-  const boxes = inBoxes(lists, now, timeZone, unitId);
+  const boxes = inBoxes(lists, now, timeZone, unit);
   const { next, overdue, check, thisWeek } = boxes;
   const alone = next !== undefined && thisWeek.length === 0;
   const trouble = overdue.length + check.length > 0;
+  const toCheck = fill(t.check, {
+    site: check.every(({ lesson }) => lesson)
+      ? 'Ed'
+      : check.some(({ lesson }) => lesson)
+        ? t.bothSites
+        : 'Moodle',
+  });
   const week = (
     <Panel className="week">
       <Heading n={thisWeek.length}>{t.thisWeek}</Heading>
@@ -81,9 +98,9 @@ export function Deadlines({ lists, timeZone, unitId, send, title }: Props) {
             {check.length > 0 && (
               <>
                 {overdue.length > 0 ? (
-                  <h3>{t.check}</h3>
+                  <h3>{toCheck}</h3>
                 ) : (
-                  <Heading n={check.length}>{t.check}</Heading>
+                  <Heading n={check.length}>{toCheck}</Heading>
                 )}
                 <Rows rows={check} cap={WIDE} />
               </>
@@ -101,7 +118,23 @@ export function Deadlines({ lists, timeZone, unitId, send, title }: Props) {
         </Panel>
       </div>
       <Fold rows={boxes.noDate} title={t.noDateCount}>
-        {(row) => <Line row={row} note={row.closed ? t.closed : undefined} />}
+        {(row) => (
+          <Line row={row} note={closedNote(row, t)}>
+            {mayTick(row, now) && (
+              <small className="ticked">
+                <button
+                  type="button"
+                  id={itemOf(row)}
+                  className="button"
+                  onClick={() => mark(row, true)}
+                >
+                  {t.markDone}
+                  <span className="unseen"> {nameOf(row, t)}</span>
+                </button>
+              </small>
+            )}
+          </Line>
+        )}
       </Fold>
       <Fold
         rows={boxes.suggested}
@@ -223,25 +256,40 @@ export function Heading({
 
 /** The state of a row, where it is not the usual one. */
 function useWord(row: Row): string {
-  const { t, write } = useLook();
+  const { t, now, write } = useLook();
   if (isHandedIn(row)) return t.submitted;
-  if (row.gone) return t.noLongerListed;
-  if (row.changedFrom)
-    return fill(t.changedFrom, { date: write.date(row.changedFrom) });
-  return row.progress === 'draft' ? t.draft : '';
+  if (row.gone) return goneWords(row, t);
+  const [at = now] = row.dates;
+  return [
+    row.lesson?.saved.due?.closes && (at < now ? t.isClosed : t.closes),
+    row.changedFrom
+      ? fill(t.changedFrom, { date: write.date(row.changedFrom) })
+      : row.progress === 'draft' && t.draft,
+  ]
+    .filter(Boolean)
+    .join(t.comma);
 }
 
-const nameOf = (row: Row, t: Texts) => row.name || t.noName;
+/** Whether it is a lesson that can be read inside Unidock. */
+const opensHere = ({ lesson }: Row) =>
+  lesson !== undefined && !lesson.onlyOnEd && mayReadLesson(lesson.saved);
+const siteOf = ({ lesson }: Row) => (lesson ? 'Ed' : 'Moodle');
+const nameOf = (row: Row, t: Texts) =>
+  row.name || (row.lesson ? t.noTitle : t.noName);
+const goneWords = (row: Row, t: Texts) =>
+  row.lesson ? closedWords(row.lesson.saved, t) : t.noLongerListed;
+/** Why it has no date, or cannot be opened yet. */
+const closedNote = ({ closed, lesson }: Row, t: Texts) =>
+  closed ? (lesson ? closedWords(lesson.saved, t) : t.closed) : undefined;
 
-/** What to look up on Moodle: both dates, or the one that is missing. */
-const doubtOf = (
-  { dates }: Row,
-  t: Texts,
-  written: (at: PointInTime) => string,
-) =>
-  dates.length > 0
-    ? fill(t.checkThese, { dates: dates.map(written).join(` ${t.or} `) })
-    : `${t.check}. ${t.dateUnread}.`;
+/** What to look up on its site: both dates, or the one that is missing. */
+const doubtOf = (row: Row, t: Texts, written: (at: PointInTime) => string) =>
+  row.dates.length > 0
+    ? fill(t.checkThese, {
+        site: siteOf(row),
+        dates: row.dates.map(written).join(` ${t.or} `),
+      })
+    : `${fill(t.check, { site: siteOf(row) })}. ${t.dateUnread}.`;
 
 /** A deadline that opens its card beside it. */
 function Deadline({
@@ -271,6 +319,8 @@ function Card({ row }: { row: Row }) {
   const { t, now, write, others, online } = useLook();
   const mark = useContext(Marking);
   const { dates, doubtful, changedFrom, gone, progress, suggested } = row;
+  const { saved, share, courseId = 0 } = row.lesson ?? {};
+  const closes = saved?.due?.closes;
   const [first] = dates;
   const done = progress !== undefined && progress !== 'draft';
   const both = (written: (at: PointInTime) => string) =>
@@ -278,12 +328,12 @@ function Card({ row }: { row: Row }) {
   const when = doubtful
     ? doubtOf(row, t, write.full)
     : first === undefined
-      ? row.closed
-        ? t.closed
-        : t.noDate
+      ? (closedNote(row, t) ?? t.noDate)
       : first < now && !done
-        ? fill(t.wasDue, { time: write.full(first) })
-        : write.full(first);
+        ? fill(closes ? t.hasClosed : t.wasDue, { time: write.full(first) })
+        : closes
+          ? fill(t.closesAt, { time: write.full(first) })
+          : write.full(first);
   const lines = [
     when,
     ...others.map(
@@ -291,8 +341,16 @@ function Card({ row }: { row: Row }) {
         dates.length > 0 && fill(t.otherClock, { zone, time: both(plain) }),
     ),
     changedFrom && fill(t.changedFrom, { date: write.full(changedFrom) }),
-    gone && t.noLongerListed,
-    progress ? t[progress] : t.notDone,
+    gone && goneWords(row, t),
+    saved && first !== undefined && closedNote(row, t),
+    saved?.timed &&
+      saved.open &&
+      !gone &&
+      (saved.minutes ? fill(t.minutes, { n: saved.minutes }) : t.timed),
+    share &&
+      share.all > 0 &&
+      fill(t.slidesDone, { done: share.done, n: share.all }),
+    fill(progress ? t[progress] : t.notDone, { site: siteOf(row) }),
     suggested && fill(t.suggestedDate, { date: write.full(suggested) }),
   ].filter((line) => typeof line === 'string');
   return (
@@ -309,9 +367,30 @@ function Card({ row }: { row: Row }) {
         ))}
       </ul>
       <div className="actions">
-        <MoodleLink path={row.path} className="button">
-          {t.openOnMoodle}
-        </MoodleLink>
+        {saved ? (
+          <>
+            {opensHere(row) && (
+              <a
+                className="button"
+                href={lessonAddress(row.unitKey, { id: saved.id })}
+              >
+                {t.openLesson}
+              </a>
+            )}
+            <MoodleLink
+              path={lessonPath(courseId, saved.id)}
+              className="button"
+            >
+              {saved.timed && saved.open && !gone
+                ? t.startOnEd
+                : fill(t.openOn, { site: 'Ed' })}
+            </MoodleLink>
+          </>
+        ) : (
+          <MoodleLink path={row.path} className="button">
+            {t.openOnMoodle}
+          </MoodleLink>
+        )}
         {mayTick(row, now) && (
           <button
             type="button"
@@ -339,7 +418,9 @@ function Next({ row }: { row: Row }) {
   const word = useWord(row);
   const [at] = row.dates;
   if (at === undefined) return null;
-  const kind = kindName(row.module, t).toLowerCase();
+  const name = kindName(row.module, t);
+  // The name of a site keeps its capital.
+  const kind = row.lesson ? name : name.toLowerCase();
   return (
     <Deadline row={row} className="hero">
       <span className="fx" aria-hidden="true" />
@@ -538,11 +619,20 @@ function Line({
   children?: ReactNode;
 }) {
   const { t } = useLook();
+  const { saved, courseId = 0 } = row.lesson ?? {};
   return (
     <>
       <span>{date}</span>
       <span>
-        <MoodleLink path={row.path}>{nameOf(row, t)}</MoodleLink>
+        {saved && opensHere(row) ? (
+          <a href={lessonAddress(row.unitKey, { id: saved.id })}>
+            {nameOf(row, t)}
+          </a>
+        ) : (
+          <MoodleLink path={saved ? lessonPath(courseId, saved.id) : row.path}>
+            {nameOf(row, t)}
+          </MoodleLink>
+        )}
         {note && <small>{note}</small>}
         {children}
       </span>
@@ -554,17 +644,17 @@ function Line({
 /** Chooses one unit, or all. */
 export function UnitFilter({
   lists,
-  unitId,
+  unit: chosenKey,
   choose,
 }: {
   lists: DeadlineLists;
-  unitId: number | undefined;
-  choose: (unitId: number | undefined) => void;
+  unit: UnitKey | undefined;
+  choose: (unit: UnitKey | undefined) => void;
 }) {
   const { t, now } = useLook();
   const units = unitChoices(lists, now);
   if (units.length === 0) return null;
-  const chosen = units.find((unit) => unit.id === unitId);
+  const chosen = units.find((unit) => unit.id === chosenKey);
   const all = {
     id: undefined,
     unit: t.all,

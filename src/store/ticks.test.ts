@@ -2,12 +2,18 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { Item } from '../core/deadlines';
-import { materialToDo, type SavedPiece, whatIsSaid } from '../core/material';
+import {
+  materialToDo,
+  type SavedLesson,
+  type SavedPiece,
+  whatIsSaid,
+} from '../core/material';
 import { pointInTime } from '../core/time';
 import { type Database, openDatabase } from './database';
 import { readStocks, readUnit } from './material';
 import { type Overview, readOverview, watchOverview } from './moodle';
 import { markDone } from './ticks';
+import { moveUnit } from './units';
 
 const READ = pointInTime(1000);
 const at = (n: number) => pointInTime(READ + n);
@@ -221,5 +227,128 @@ describe('material (P-30)', () => {
     await expect(
       markDone(database, 'moodle:11', true, at(1)),
     ).rejects.toThrow();
+  });
+});
+
+describe('a lesson of Ed (P-32)', () => {
+  const due = { at: pointInTime(5000) };
+  const keep = (more: Partial<SavedLesson> = {}, readAt = READ) =>
+    database.lessons.put({
+      id: 'ed:9',
+      modules: [],
+      readAt,
+      lessons: [
+        {
+          id: 1,
+          name: 'Tides',
+          open: true,
+          timed: false,
+          status: 'new',
+          slides: 1,
+          sign: '',
+          ...more,
+        },
+      ],
+    });
+  beforeEach(async () => {
+    await database.units.update(101, { name: 'Boats - S2 2026' });
+    await database.courses.put({
+      id: 9,
+      written: 'ABC1234',
+      code: 'ABC1234',
+      name: 'Boats',
+      session: 'Semester 2',
+      year: '2026',
+    });
+    await database.sites.put({
+      site: 'ed',
+      accountId: 70,
+      otherAccount: false,
+      lastTry: { at: READ, outcome: 'done' },
+      lastRead: READ,
+    });
+  });
+  const tick = (more: Partial<SavedLesson>) =>
+    keep(more).then(() => markDone(database, 'ed:1', true, at(1)));
+
+  test('without a date it can be marked, stays so after a restart, and be opened again', async () => {
+    await tick({});
+    await markDone(database, 'ed:1', true, at(2));
+    database.close();
+    database = await openDatabase();
+    expect(await database.ticks.toArray()).toEqual([{ id: 'ed:1', at: at(1) }]);
+    await markDone(database, 'ed:1', false, at(3));
+    expect(await database.ticks.count()).toBe(0);
+  });
+
+  test('it can be marked before Moodle was ever read', async () => {
+    await database.sites.delete('moodle');
+    await database.units.clear();
+    await tick({});
+    expect(await database.ticks.count()).toBe(1);
+  });
+
+  test.each<[string, Partial<SavedLesson>]>([
+    ['with a date', { due }],
+    ['with a date that cannot be read', { due: { unread: true } }],
+    ['complete on Ed', { status: 'done' }],
+    ['not open', { open: false }],
+    ['without a date and gone', { gone: true }],
+  ])('one %s cannot be marked', async (_, more) => {
+    await expect(tick(more)).rejects.toThrow();
+    expect(await database.ticks.count()).toBe(0);
+  });
+
+  test('gone with a date, or without the date it had, it is marked in Deadlines', async () => {
+    for (const more of [
+      { due, datedAt: READ, gone: true as const },
+      { datedAt: READ },
+    ]) {
+      await tick(more);
+      expect(await done()).toEqual(['ticked']);
+      await markDone(database, 'ed:1', false, at(2));
+    }
+  });
+
+  test('a mark from before the date can be made anew once the date is gone', async () => {
+    await tick({});
+    await keep({ datedAt: at(5) }, at(6));
+    expect(await done()).toEqual([]);
+    await markDone(database, 'ed:1', true, at(7));
+    expect(await done()).toEqual(['ticked']);
+  });
+
+  test('its date is there before Moodle was read, and only leads to Ed', async () => {
+    await keep({ due });
+    const { lists, unread } = await readOverview(database);
+    expect(lists?.dated.map(({ id, unitKey }) => [id, unitKey])).toEqual([
+      ['ed:1', 'moodle:101'],
+    ]);
+    expect(lists?.dated[0]?.lesson).not.toHaveProperty('onlyOnEd');
+    expect(unread).toEqual([]);
+    await database.sites.delete('moodle');
+    await database.units.clear();
+    const before = await readOverview(database);
+    expect(before.lists?.dated).toMatchObject([
+      { unitKey: 'ed:9', lesson: { onlyOnEd: true } },
+    ]);
+    expect(before).not.toHaveProperty('units');
+  });
+
+  test('in a completed unit it is in no list, but on the page of the unit', async () => {
+    await keep({ due });
+    await moveUnit(database, 'moodle:101', 'completed', at(1));
+    expect((await readOverview(database)).lists?.dated).toEqual([]);
+    const page = await readUnit(database, 'moodle:101');
+    expect(page?.deadlines?.dated.map(({ id }) => id)).toEqual(['ed:1']);
+  });
+
+  test('a list that was not read is named', async () => {
+    await keep({ due }, pointInTime(READ - 1));
+    expect((await readOverview(database)).unread).toEqual([
+      { unit: 'ABC1234', onEd: 9, complete: false, items: [] },
+    ]);
+    await database.courses.update(9, { unlisted: true });
+    expect((await readOverview(database)).unread).toEqual([]);
   });
 });

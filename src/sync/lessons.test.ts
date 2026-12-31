@@ -20,6 +20,8 @@ import { pointInTime } from '../core/time';
 import { type Database, openDatabase } from '../store/database';
 import { moveAnyUnit, readEdSyncState } from '../store/ed';
 import { readEdShelf, readUnit } from '../store/material';
+import { readOverview } from '../store/moodle';
+import { markDone } from '../store/ticks';
 import { readLesson, syncEd, syncEdUnit } from './run';
 
 const NONE: Answer = { kind: 'none' };
@@ -406,4 +408,56 @@ test('the page of a unit gets its lessons, also when it is only on Ed', async ()
   const page = await readUnit(database, 'ed:9002');
   expect(page?.ed?.list.lessons.map(({ id }) => id)).toEqual([1]);
   expect(page).not.toHaveProperty('material');
+});
+
+describe('the dates of lessons (P-32)', () => {
+  const inDays = (days: number) =>
+    new Date(clock + days * DAY).toISOString().replace('.000Z', 'Z');
+  const lists = async () => (await readOverview(database)).lists;
+
+  test('cost no request more, and a mark is not sent, holds, and ends with a date', async () => {
+    const without = { 9001: many(1), 9002: many(0) };
+    await read({ lessons: without });
+    clock += MINUTE;
+    await markDone(database, 'ed:1', true, pointInTime(clock));
+    expect((await read({ lessons: without })).asked).toEqual([
+      'list 9001',
+      'list 9002',
+    ]);
+    expect(await database.ticks.count()).toBe(1);
+    const dated = { ...without, 9001: many(1, { due_at: inDays(3) }) };
+    expect((await read({ lessons: dated })).asked).toEqual([
+      'list 9001',
+      'list 9002',
+    ]);
+    expect((await lists())?.dated).toMatchObject([{ id: 'ed:1' }]);
+    const done = {
+      ...without,
+      9001: many(1, { due_at: inDays(3), status: 'completed' }),
+    };
+    await read({ lessons: done });
+    expect((await lists())?.dated).toEqual([]);
+    expect((await lists())?.done).toMatchObject([
+      { id: 'ed:1', progress: 'complete' },
+    ]);
+  });
+
+  test('a list that Ed refuses is named until it is read again', async () => {
+    const lessons = { 9001: many(1, { due_at: inDays(3) }), 9002: many(0) };
+    await read({ lessons });
+    const unread = async () =>
+      (await readOverview(database)).unread.map(({ onEd }) => onEd);
+    expect(await unread()).toEqual([]);
+    await read({
+      lessons,
+      lessonsInstead: (request) =>
+        request.ed === 'lessons' && request.courseId === 9001
+          ? REFUSED
+          : undefined,
+    });
+    expect(await unread()).toEqual([9001]);
+    expect((await lists())?.dated).toHaveLength(1);
+    await read({ lessons });
+    expect(await unread()).toEqual([]);
+  });
 });

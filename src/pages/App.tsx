@@ -20,14 +20,14 @@ import { Banners } from './Banners';
 import { Below, Deadlines, Loading, UnitFilter } from './Deadlines';
 import { dateWriter, zoneName } from './dates';
 import { type Look, LookProvider, useNow, useOnline } from './look';
-import { MoodleLink, Panel } from './parts';
+import { MoodleLink, type OpenLesson, Panel } from './parts';
 import { feelPresses } from './press';
 import { Settings } from './Settings';
 import { isEdLoading, PAGES, type PageName, SidePanel } from './SidePanel';
 import { Today } from './Today';
 import { fill, type Texts, texts } from './texts';
 import { isNight, turnTo } from './theme';
-import { isPart, type OpenLesson, type Part, Unit } from './Unit';
+import { isPart, type Part, Unit } from './Unit';
 import { Units } from './Units';
 
 type Props = {
@@ -105,7 +105,7 @@ export function App({
   const [pressed, setPressed] = useState(false);
   /** Which was the last try when a press failed. A later one makes it old. */
   const [faultAfter, setFaultAfter] = useState<number>();
-  const [unitId, setUnitId] = useState<number>();
+  const [unitKey, setUnitKey] = useState<UnitKey>();
   const { page, unit: asked, part = 'materials', item, lesson } = usePlace();
   const main = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -224,15 +224,17 @@ export function App({
   const chosen =
     lists &&
     Object.values(lists).some((rows) =>
-      rows.some((row) => row.unitId === unitId),
+      rows.some((row) => row.unitKey === unitKey),
     )
-      ? unitId
+      ? unitKey
       : undefined;
   const rows = saved?.hidden ? [] : (news?.saved?.rows ?? []);
   const newsFilter = rows.some((row) => row.unit === filter.unit)
     ? filter
     : { ...filter, unit: undefined };
-  const signInFirst = !lists && saved?.lastTry?.outcome === 'signedOut';
+  /** Ed's dates may be there already (P-32). */
+  const signInFirst =
+    !saved?.lastRead && saved?.lastTry?.outcome === 'signedOut';
   const edLoading = isEdLoading(saved, online);
   const hasDate = page === 'today' || page === 'deadlines';
 
@@ -252,7 +254,7 @@ export function App({
             {unit && <span> {unit.name}</span>}
           </h1>
           {page === 'deadlines' && lists && (
-            <UnitFilter lists={lists} unitId={chosen} choose={setUnitId} />
+            <UnitFilter lists={lists} unit={chosen} choose={setUnitKey} />
           )}
           {page === 'announcements' && rows.length > 0 && (
             <NewsFilters rows={rows} filter={newsFilter} choose={setFilter} />
@@ -346,14 +348,17 @@ export function App({
           />
         ) : page === 'units' && units ? (
           <Units units={units} send={send} title={title} />
-        ) : lists ? (
-          <Deadlines
-            lists={lists}
-            timeZone={zones.shown}
-            unitId={chosen}
-            send={send}
-            title={title}
-          />
+        ) : page === 'deadlines' && lists ? (
+          <>
+            {signInFirst && <FirstSignIn t={t} syncNow={syncNow} />}
+            <Deadlines
+              lists={lists}
+              timeZone={zones.shown}
+              unit={chosen}
+              send={send}
+              title={title}
+            />
+          </>
         ) : saved && (updating || !saved.lastTry) && online ? (
           <Loading page={page} />
         ) : (

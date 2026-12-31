@@ -4,6 +4,7 @@ import type { Announcement } from '../core/announcements';
 import type {
   EdModule,
   Lesson,
+  LessonDue,
   LessonsFound,
   ReadableLesson,
   Slide,
@@ -227,6 +228,11 @@ const InList = v.object({
   first_viewed_at: Maybe(v.string()),
   last_viewed_slide_id: Maybe(v.number()),
   updated_at: Maybe(v.string()),
+  // Of any kind: one that cannot be read must not cost the whole list (P-32).
+  due_at: v.optional(v.unknown()),
+  effective_due_at: v.optional(v.unknown()),
+  locked_at: v.optional(v.unknown()),
+  effective_locked_at: v.optional(v.unknown()),
 });
 const Lessons = v.object({
   lessons: v.array(InList),
@@ -234,6 +240,27 @@ const Lessons = v.object({
 });
 /** Longer than any test: then the number means something else. */
 const MOST_MINUTES = 600;
+
+/** The first of these that Ed has set. Undefined when it has set none. */
+function firstDate(...written: unknown[]): LessonDue | undefined {
+  const set = written.find(
+    (one) => one !== undefined && one !== null && one !== '',
+  );
+  if (set === undefined) return undefined;
+  const at = v.safeParse(Time, set);
+  return at.success ? { at: pointInTime(at.output) } : { unread: true };
+}
+
+/**
+ * The deadline of a lesson: the date that holds for this student before the
+ * general one, and a closing date only where there is no other (P-32).
+ */
+function dueOf(one: v.InferOutput<typeof InList>): LessonDue | undefined {
+  const due = firstDate(one.effective_due_at, one.due_at);
+  if (due) return due;
+  const closing = firstDate(one.effective_locked_at, one.locked_at);
+  return closing && { ...closing, closes: true };
+}
 
 /** The lessons of one course, in the order of Ed's own page. */
 export function readLessons(answer: Answer): Read<LessonsFound> {
@@ -256,6 +283,7 @@ export function readLessons(answer: Answer): Read<LessonsFound> {
       const timed = one.is_timed !== false;
       const minutes = one.timer_duration ?? 0;
       const later = one.state === 'scheduled';
+      const due = dueOf(one);
       return {
         id: one.id,
         name: one.title.trim(),
@@ -271,6 +299,8 @@ export function readLessons(answer: Answer): Read<LessonsFound> {
               ? 'begun'
               : 'new',
         slides: one.slide_count,
+        ...(due ? { due } : {}),
+        // Without the date, which is no reason to read the slides again.
         sign: JSON.stringify([
           one.title,
           one.updated_at,

@@ -260,3 +260,52 @@ test('data from before the lessons is kept whole, and no lesson is claimed', asy
   expect(page).not.toHaveProperty('ed');
   now.close();
 });
+
+test('lessons that were read before their dates stay, and count as not read until the next sync', async () => {
+  const old = new Dexie('unidock');
+  old.version(12).stores({
+    units: 'id',
+    items: 'id',
+    dates: 'id',
+    sites: 'site',
+    jobs: 'id',
+    moves: 'id',
+    courses: 'id',
+    announcements: 'id, unit',
+    feeds: 'id',
+    ticks: 'id',
+    settings: 'id',
+    material: 'id',
+    weeks: 'id, unit',
+    texts: 'id, unit',
+    materialJobs: 'id',
+    lessons: 'id',
+    slides: 'id, unit',
+  });
+  await old.open();
+  const list = {
+    id: 'ed:9',
+    modules: [],
+    readAt: 5,
+    lessons: [{ id: 1, name: 'Tides', open: true, status: 'new' }],
+  };
+  const records = {
+    courses: { id: 9, written: 'ABC1234', code: 'ABC1234', name: 'Boats' },
+    slides: { id: 1, unit: 'ed:9', slides: [] },
+    ticks: { id: 'moodle:11', at: 3 },
+    sites: { site: 'ed', accountId: 70, otherAccount: false, lastRead: 5 },
+  };
+  await old.table('lessons').put(list);
+  for (const [table, record] of Object.entries(records))
+    await old.table(table).put(record);
+  old.close();
+
+  const now = await openDatabase();
+  for (const [table, record] of Object.entries(records))
+    expect(await now.table(table).toArray()).toEqual([record]);
+  expect(await now.lessons.toArray()).toEqual([
+    { ...list, missed: { times: 1 } },
+  ]);
+  expect((await readOverview(now)).unread).toMatchObject([{ onEd: 9 }]);
+  now.close();
+});

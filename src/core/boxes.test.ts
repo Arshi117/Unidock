@@ -3,6 +3,7 @@ import { inBoxes, onToday, unitChoices } from './boxes';
 import type { DeadlineLists, Row } from './deadlines';
 import { dueSoon } from './schedule';
 import { pointInTime } from './time';
+import type { UnitKey } from './units';
 
 const ZONE = 'Australia/Melbourne';
 const at = (melbourne: string) =>
@@ -12,7 +13,7 @@ const NOW = at('2026-10-14T09:41');
 
 const row = (id: string, time?: string, more: Partial<Row> = {}): Row => ({
   id,
-  unitId: 1,
+  unitKey: 'moodle:1',
   unit: 'ABC1001',
   unitName: 'Coastal Biology',
   name: id,
@@ -31,8 +32,8 @@ const lists = (more: Partial<DeadlineLists>): DeadlineLists => ({
   ...more,
 });
 /** The rows of each box that has any, by name. */
-const boxes = (given: Partial<DeadlineLists>, unitId?: number) => {
-  const { next, ...others } = inBoxes(lists(given), NOW, ZONE, unitId);
+const boxes = (given: Partial<DeadlineLists>, unit?: UnitKey) => {
+  const { next, ...others } = inBoxes(lists(given), NOW, ZONE, unit);
   const filled = Object.entries(others)
     .filter(([, rows]) => rows.length > 0)
     .map(([box, rows]) => [box, rows.map(({ id }) => id)]);
@@ -128,7 +129,9 @@ describe('each deadline stands in one box', () => {
       done: [{ id: 'a', progress: 'marked' }],
     });
     // Nothing is left to be looked at in the unit.
-    expect(unitChoices(given, NOW)).toMatchObject([{ id: 1, open: 0 }]);
+    expect(unitChoices(given, NOW)).toMatchObject([
+      { id: 'moodle:1', open: 0 },
+    ]);
   });
 
   test('nothing is lost or shown twice', () => {
@@ -203,7 +206,7 @@ describe('Today: what is overdue, to check, or due in the next seven days', () =
         row('2', '2026-10-01T12:00'),
         row('3', '2026-10-15T12:00'),
         // Of another week, but not yet seven days away.
-        { ...row('4', '2026-10-19T12:00'), unitId: 9, unit: 'A hub' },
+        { ...row('4', '2026-10-19T12:00'), unitKey: 'moodle:9', unit: 'A hub' },
         row('5', '2026-10-24T12:00'),
       ],
     });
@@ -244,14 +247,16 @@ test('the filter leaves one unit, and lists pages that are no unit last', () => 
   const given = {
     dated: [
       row('a', '2026-10-16T12:00'),
-      row('b', '2026-10-15T12:00', { unitId: 2, unit: 'ABC1002' }),
+      row('b', '2026-10-15T12:00', { unitKey: 'moodle:2', unit: 'ABC1002' }),
     ],
-    check: [{ ...row('c'), unitId: 9, unit: 'A hub' }].map(
+    check: [{ ...row('c'), unitKey: 'moodle:9' as const, unit: 'A hub' }].map(
       ({ unitName: _, ...hub }) => hub,
     ),
-    done: [row('d', '2026-10-01T12:00', { unitId: 2, unit: 'ABC1002' })],
+    done: [
+      row('d', '2026-10-01T12:00', { unitKey: 'moodle:2', unit: 'ABC1002' }),
+    ],
   };
-  expect(boxes(given, 2)).toEqual({ next: 'b', done: ['d'] });
+  expect(boxes(given, 'moodle:2')).toEqual({ next: 'b', done: ['d'] });
   expect(
     unitChoices(lists(given), NOW).map(({ unit, name, open }) => [
       unit,

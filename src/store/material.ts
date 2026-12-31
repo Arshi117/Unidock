@@ -4,6 +4,7 @@ import {
   type DeadlineLists,
   deadlineLists,
   type Tick,
+  withLessons,
 } from '../core/deadlines';
 import { planMaterial } from '../core/jobs';
 import {
@@ -12,6 +13,7 @@ import {
   type Lesson,
   type LessonList,
   type LessonsFound,
+  lessonRows,
   lessonsToKeep,
   type Material,
   materialToRead,
@@ -35,6 +37,7 @@ import {
   edUnit,
   findUnit,
   moodleUnit,
+  sortedUnits,
   thisSemester,
   type UnitKey,
 } from '../core/units';
@@ -58,7 +61,7 @@ export type UnitPage = Readonly<{
   ed?: EdShelf;
   /** All that the student marked done, of whatever unit. */
   ticks: readonly Tick[];
-  /** The same for its deadlines. */
+  /** Its deadlines on both sites, once one of them was read. */
   deadlines?: DeadlineLists;
   news: Announcements;
 }>;
@@ -125,7 +128,7 @@ export async function readUnit(
       unit && readShelf(database, unit.id),
       course && readEdShelf(database, course.id),
     ]);
-  const deadlines =
+  const onMoodle =
     last && unit?.lists
       ? deadlineLists(
           thisSemester(
@@ -133,6 +136,18 @@ export async function readUnit(
             here,
           ),
         )
+      : undefined;
+  const self = Object.values(
+    sortedUnits(own.units, here, course ? [course] : []),
+  ).flat();
+  const rows = lessons
+    ? self.flatMap((unit) => lessonRows(unit, lessons, ticks))
+    : [];
+  // A unit that is only on Ed has all its deadlines there.
+  const isEdRead = !unit && lessons?.list.readAt !== undefined;
+  const deadlines =
+    onMoodle || isEdRead || rows.length > 0
+      ? withLessons(onMoodle, rows)
       : undefined;
   return {
     ...(material ? { material } : {}),
@@ -221,13 +236,15 @@ export type Stocks = Readonly<{
 export async function readStocks(
   database: Database,
 ): Promise<Stocks | undefined> {
-  const { units, lastRead, ed } = await readOverview(database);
-  if (!units || !lastRead) return undefined;
+  // These come first: the overview is a long read, and Dexie can lose the
+  // transaction of the page after one.
   const [ticks, materials, courses] = await Promise.all([
     database.ticks.toArray(),
     database.material.toArray(),
     database.lessons.toArray(),
   ]);
+  const { units, lastRead, ed } = await readOverview(database);
+  if (!units || !lastRead) return undefined;
   const materialOf = new Map(materials.map((one) => [one.id, one]));
   const lessonsOf = new Map(courses.map((one) => [one.id, one]));
   const notRead: string[] = [];

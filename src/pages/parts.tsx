@@ -7,15 +7,20 @@ import {
   useState,
 } from 'react';
 import type { Command } from '../core/commands';
-import type { SavedPiece } from '../core/material';
 import type { UnitKey } from '../core/units';
 import { MOODLE_ORIGIN } from '../university/monash';
 import { useLook } from './look';
-import { fill } from './texts';
+import { fill, type Texts } from './texts';
 
 /** The address of a unit's page, and of one part of it, inside Unidock. */
 export const unitAddress = (key: UnitKey, part?: string) =>
   `#unit/${key}${part ? `/${part}` : ''}`;
+
+/** A lesson, and the slide the student chose in it. */
+export type OpenLesson = Readonly<{ id: number; slide?: number }>;
+/** Where a lesson opens inside Unidock. */
+export const lessonAddress = (unit: UnitKey, { id, slide }: OpenLesson) =>
+  unitAddress(unit, `lesson/${id}${slide ? `/${slide}` : ''}`);
 
 /** A pane of frosted glass that holds text. */
 export function Panel({
@@ -193,19 +198,24 @@ export function closeCard(event: { currentTarget: HTMLElement }) {
   event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
 }
 
+/** A piece of material or a lesson of Ed, as the button beside it needs it. */
+export type Markable = Readonly<{ id: string; name: string }>;
+const markedName = ({ id, name }: Markable, t: Texts) =>
+  name || (id.startsWith('ed:') ? t.noTitle : t.noName);
+
 /**
- * What the student marks of the material (P-30): sends it, and says how that
+ * What the student marks of the material (P-30, P-32): sends it, and says how that
  * went. The button that was pressed stays where it is and turns into the other
  * one, so the keyboard stays with it.
  */
 export function useMarks(
   send: (command: Command) => Promise<void>,
-  isMarked: (piece: SavedPiece) => boolean,
+  isMarked: (piece: Markable) => boolean,
 ) {
   const { t } = useLook();
-  const [last, setLast] = useState<{ piece: SavedPiece; done: boolean }>();
-  const [failed, setFailed] = useState<SavedPiece>();
-  const mark = async (piece: SavedPiece, done: boolean) => {
+  const [last, setLast] = useState<{ piece: Markable; done: boolean }>();
+  const [failed, setFailed] = useState<Markable>();
+  const mark = async (piece: Markable, done: boolean) => {
     setFailed(undefined);
     setLast({ piece, done });
     try {
@@ -215,15 +225,16 @@ export function useMarks(
       setFailed(piece);
     }
   };
-  const nameOf = ({ name }: SavedPiece) => name || t.noName;
   const said = failed ? (
-    <p className="banner">{fill(t.markFailed, { name: nameOf(failed) })}</p>
+    <p className="banner">
+      {fill(t.markFailed, { name: markedName(failed, t) })}
+    </p>
   ) : (
     last &&
     isMarked(last.piece) === last.done && (
       <span className="unseen">
         {fill(last.done ? t.isNowDone : t.isNotDone, {
-          name: nameOf(last.piece),
+          name: markedName(last.piece, t),
         })}
       </span>
     )
@@ -237,9 +248,9 @@ export function MarkButton({
   isMarked,
   mark,
 }: {
-  piece: SavedPiece;
+  piece: Markable;
   isMarked: boolean;
-  mark: (piece: SavedPiece, done: boolean) => void;
+  mark: (piece: Markable, done: boolean) => void;
 }) {
   const { t } = useLook();
   return (
@@ -249,7 +260,7 @@ export function MarkButton({
       onClick={() => mark(piece, !isMarked)}
     >
       {isMarked ? t.undo : t.markDone}
-      <span className="unseen"> {piece.name || t.noName}</span>
+      <span className="unseen"> {markedName(piece, t)}</span>
     </button>
   );
 }

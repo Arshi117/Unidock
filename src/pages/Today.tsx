@@ -10,7 +10,7 @@ import {
   itemPath,
   materialToDo,
   mayMark,
-  type SavedPiece,
+  mayMarkLesson,
   type ToDo,
   whatIsSaid,
 } from '../core/material';
@@ -30,6 +30,8 @@ import { Ink } from './ink';
 import { useLook } from './look';
 import {
   closeCard,
+  lessonAddress,
+  type Markable,
   MarkButton,
   MoodleLink,
   Panel,
@@ -39,7 +41,7 @@ import {
   WithCard,
 } from './parts';
 import { fill } from './texts';
-import { addressOf, kindOf, lessonAddress, titleOf } from './Unit';
+import { addressOf, kindOf, titleOf } from './Unit';
 import { isHere } from './Viewer';
 
 /** So many unread announcements stand there before "Show more". */
@@ -293,7 +295,16 @@ function Materials({
 }: Pick<Props, 'lists' | 'send' | 'start'> & { stocks: Stocks }) {
   const { t, now } = useLook();
   const rows = useMemo(
-    () => materialToDo(units, whatIsSaid(ticks, lists, now)),
+    () =>
+      materialToDo(
+        units,
+        whatIsSaid(
+          ticks,
+          lists,
+          now,
+          units.flatMap(({ list }) => list?.lessons ?? []),
+        ),
+      ),
     [units, ticks, lists, now],
   );
   /**
@@ -301,11 +312,11 @@ function Materials({
    * be taken back there.
    */
   const [kept, setKept] = useState<{ row: ToDo; at: number }>();
-  const isIn = (id: ToDo['id']) => rows.some((row) => row.id === id);
+  const isIn = (id: string) => rows.some((row) => row.id === id);
   const { mark, said } = useMarks(send, ({ id }) => !isIn(id));
   const shown =
     kept && !isIn(kept.row.id) ? rows.toSpliced(kept.at, 0, kept.row) : rows;
-  const press = (row: ToDo) => (piece: SavedPiece, done: boolean) => {
+  const press = (row: ToDo) => (piece: Markable, done: boolean) => {
     if (done) setKept({ row, at: rows.indexOf(row) });
     void mark(piece, done);
   };
@@ -347,7 +358,7 @@ function Material({
 }: {
   row: ToDo;
   isMarked: boolean;
-  mark: (piece: SavedPiece, done: boolean) => void;
+  mark: (piece: Markable, done: boolean) => void;
   /** Before the page of its unit opens. */
   open: () => void;
 }) {
@@ -398,11 +409,17 @@ function Material({
         {words}
       </MoodleLink>
     );
-  if (!piece || !mayMark(piece)) return line;
+  const markable =
+    'lesson' in row ? mayMarkLesson(row.lesson) : mayMark(row.piece);
+  if (!markable) return line;
   return (
     <div className="markable">
       {line}
-      <MarkButton piece={piece} isMarked={isMarked} mark={mark} />
+      <MarkButton
+        piece={'lesson' in row ? { ...row.lesson, id: row.id } : row.piece}
+        isMarked={isMarked}
+        mark={mark}
+      />
     </div>
   );
 }

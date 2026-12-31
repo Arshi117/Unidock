@@ -123,6 +123,10 @@ export type MadeUpLesson = Readonly<{
   first_viewed_at?: string | null;
   last_viewed_slide_id?: number | null;
   updated_at?: string | null;
+  due_at?: unknown;
+  effective_due_at?: unknown;
+  locked_at?: unknown;
+  effective_locked_at?: unknown;
   slides?: readonly MadeUpSlide[];
 }>;
 export type MadeUpModule = Readonly<{ id: number; name: string }>;
@@ -135,6 +139,8 @@ const lessonFields = ({ slides = [{ id: 1 }], ...lesson }: MadeUpLesson) => ({
   course_id: 9001,
   created_at: '2026-07-01T09:00:00+10:00',
   due_at: null,
+  effective_due_at: null,
+  effective_locked_at: null,
   first_viewed_at: null,
   index: null,
   is_hidden: false,
@@ -142,6 +148,7 @@ const lessonFields = ({ slides = [{ id: 1 }], ...lesson }: MadeUpLesson) => ({
   is_unlisted: false,
   kind: 'content',
   last_viewed_slide_id: null,
+  locked_at: null,
   module_id: null,
   openable: true,
   slide_count: slides.length,

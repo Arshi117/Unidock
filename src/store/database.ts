@@ -151,6 +151,16 @@ export async function openDatabase(): Promise<Database> {
     .version(11)
     .stores({ weeks: 'id, unit', texts: 'id, unit', materialJobs: 'id' });
   database.version(12).stores({ lessons: 'id', slides: 'id, unit' });
+  // These lists were read without the dates on them, which nobody has looked
+  // at. So they count as not read by the last sync, until the next one (H-03).
+  database.version(13).upgrade((change) =>
+    change
+      .table('lessons')
+      .toCollection()
+      .modify((list: LessonList & { missed?: unknown }) => {
+        list.missed = { times: 1 };
+      }),
+  );
   await database.open();
   return database;
 }

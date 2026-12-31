@@ -347,13 +347,14 @@ describe('a unit on Ed', () => {
   const news = async (key: UnitKey) =>
     (await readUnit(database, key))?.news.rows.map(({ id }) => id);
 
-  test('only: its page has its announcements, and claims no material or deadlines', async () => {
+  test('only: its page has its announcements, and claims no material', async () => {
     await sync();
     await ed('all', { threads: { 9002: [thread(5)] } });
     expect(await findSites(database, 'ed:9002')).toEqual({ courseId: 9002 });
     const page = await readUnit(database, 'ed:9002');
     expect(page).not.toHaveProperty('material');
-    expect(page).not.toHaveProperty('deadlines');
+    // Its lessons were read, and none has a date.
+    expect(page?.deadlines?.dated).toEqual([]);
     expect(await news('ed:9002')).toEqual(['ed:5']);
   });
 

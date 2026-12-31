@@ -78,7 +78,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 
 ### screens
 
-- Command: `npm run screens` (exit 0 = pass; two to four minutes, longer on a busy computer; needs Microsoft Edge on this computer, and downloads no browser). Parts of it may run side by side with `-t`, each with its own `SCREENS_PART` in the environment and `--maxConcurrency=3`; no more than two on a computer with 16 GB
+- Command: `npm run screens` (exit 0 = pass; two to four minutes, longer on a busy computer; needs Microsoft Edge on this computer, and downloads no browser). Parts of it may run side by side with `-t`, each with its own `SCREENS_PART` in the environment and `--maxConcurrency=3`; no more than two on a computer with 16 GB. Two parts of about the same length: `-t '^every state (?!.*by night, in zh-CN)'` and `-t '^(?!every state )|^every state .*by night, in zh-CN'`
 - Proves: Today, Deadlines, Announcements, the page of a unit, Manage units and Settings in the installed Edge, on the made-up data in `tests/screens/made-up.ts`, in every state this version can be in, by day and by night, in both languages:
   - axe finds no fault, and no text on glass is fainter than AA against the least favourable point behind it;
   - every control is reached by keyboard and shows a ring, a card gives the focus back, and nothing is wider than the window from 1440 down to 320 px;

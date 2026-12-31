@@ -1,3 +1,4 @@
+import { ED_LESSON } from '../core/material';
 import { DRAWINGS, type DrawingName } from './drawings';
 import type { Texts } from './texts';
 
@@ -21,14 +22,15 @@ export function Ink({
   );
 }
 
-const KINDS: Record<string, 'assignment' | 'quiz'> = {
-  assign: 'assignment',
-  quiz: 'quiz',
+const KINDS: Record<string, readonly [DrawingName, keyof Texts]> = {
+  assign: ['assignment', 'assignment'],
+  quiz: ['quiz', 'quiz'],
+  [ED_LESSON]: ['lesson', 'edLesson'],
 };
 
 /** The kind of an item in words. */
 export const kindName = (module: string | undefined, t: Texts) =>
-  t[KINDS[module ?? ''] ?? 'activity'];
+  t[KINDS[module ?? '']?.[1] ?? 'activity'];
 
 /** The drawing for a kind, as a tick or in red ink when that is its state. */
 export function KindIcon({
@@ -40,7 +42,7 @@ export function KindIcon({
   state?: 'handedIn' | 'late' | undefined;
   big?: boolean;
 }) {
-  const name = KINDS[module ?? ''] ?? 'page';
+  const name = KINDS[module ?? '']?.[0] ?? 'page';
   return (
     <span className={`icon ${state ?? ''}`} aria-hidden="true">
       <Ink name={state === 'handedIn' ? 'tick' : name} big={big} />

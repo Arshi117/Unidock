@@ -1,4 +1,6 @@
+import type { SavedLesson } from './material';
 import { type PointInTime, sameOnTheClock } from './time';
+import type { UnitKey } from './units';
 
 export type Unit = Readonly<{
   /** Moodle's number of the course. */
@@ -98,8 +100,8 @@ export type LastRead = Readonly<{
 
 export type Row = Readonly<{
   id: string;
-  /** Moodle's number of the course, or 0 when it is not known. */
-  unitId: number;
+  /** Of the unit it stands in; `moodle:0` when that is not known. */
+  unitKey: UnitKey;
   /** The unit's code, or the page's name where there is none (P-03). */
   unit: string;
   /** The unit's name beside its code. Missing on pages that are no unit. */
@@ -110,9 +112,9 @@ export type Row = Readonly<{
   path?: string;
   /** Soonest first. More than one only when they disagree; the first counts. */
   dates: readonly PointInTime[];
-  /** The student should look at the date on Moodle (P-20). */
+  /** The student should look at the date on its site (P-20). */
   doubtful: boolean;
-  /** Moodle had it once and does not list it any more. */
+  /** Its site had it once and does not list it any more. */
   gone: boolean;
   /** Not open to the student yet. */
   closed: boolean;
@@ -127,6 +129,16 @@ export type Row = Readonly<{
   suggested?: PointInTime;
   /** The deadline until a few days ago (S-04). */
   changedFrom?: PointInTime;
+  /** Only of a lesson on Ed (P-32). All others are on Moodle. */
+  lesson?: Readonly<{
+    saved: SavedLesson;
+    /** Ed's number of its course. */
+    courseId: number;
+    /** Before Moodle's first read no unit has a page to open it in. */
+    onlyOnEd?: true;
+    /** How many of its slides are done, where that is known. */
+    share?: Readonly<{ done: number; all: number }>;
+  }>;
 }>;
 
 /** Every row stands in one list, only `suggested` repeats some of them. */
@@ -158,7 +170,9 @@ export type Saved = Readonly<{
 export type UnreadUnit = Readonly<{
   unit: string;
   /** The unit's page on Moodle. */
-  path: string;
+  path?: string;
+  /** Ed's number of the course, when its lessons are what was not read. */
+  onEd?: number;
   /** False when there may be items that Unidock does not know. */
   complete: boolean;
   items: readonly Readonly<{ id: string; name: string; path?: string }>[];
@@ -329,10 +343,51 @@ function isTicked(
 }
 
 /** For so long a new date says which one it replaced (S-04). */
-const NEWS = 7 * 24 * 60 * 60 * 1000;
+export const NEWS = 7 * 24 * 60 * 60 * 1000;
 
 const bySoonest = (a: Row, b: Row) =>
   (a.dates[0] ?? 0) - (b.dates[0] ?? 0) || a.id.localeCompare(b.id);
+
+const empty = () => ({
+  check: [] as Row[],
+  dated: [] as Row[],
+  noDate: [] as Row[],
+  done: [] as Row[],
+  suggested: [] as Row[],
+});
+
+/** Puts each row into the one list it stands in. */
+function sortInto(lists: ReturnType<typeof empty>, rows: readonly Row[]) {
+  for (const one of rows) {
+    if (isDone(one.progress)) lists.done.push(one);
+    else if (one.doubtful) lists.check.push(one);
+    else if (one.dates.length > 0) lists.dated.push(one);
+    // Without a date and gone from its site, there is nothing to miss.
+    else if (!one.gone) lists.noDate.push(one);
+  }
+}
+
+function inOrder(lists: ReturnType<typeof empty>): DeadlineLists {
+  for (const list of [lists.check, lists.dated, lists.noDate])
+    list.sort(bySoonest);
+  lists.done.sort((a, b) => bySoonest(b, a));
+  lists.suggested.sort((a, b) => (a.suggested ?? 0) - (b.suggested ?? 0));
+  return lists;
+}
+
+/** The same lists with the lessons of Ed among them (P-32). */
+export function withLessons(
+  /** Missing as long as Moodle was never read. */
+  moodle: DeadlineLists | undefined,
+  rows: readonly Row[],
+): DeadlineLists {
+  const lists = empty();
+  if (moodle)
+    for (const name of Object.keys(lists) as (keyof DeadlineLists)[])
+      lists[name].push(...moodle[name]);
+  sortInto(lists, rows);
+  return inOrder(lists);
+}
 
 /** "ABC1234 - Boats" beside the code ABC1234 is "Boats". */
 export function withoutCode(name: string, code: string): string {
@@ -351,13 +406,7 @@ export function deadlineLists(saved: Saved): DeadlineLists {
   const datesOf = Map.groupBy(dates, (date) => date.itemId);
   const tickOf = new Map(saved.ticks?.map((tick) => [tick.id, tick]));
 
-  const lists = {
-    check: [] as Row[],
-    dated: [] as Row[],
-    noDate: [] as Row[],
-    done: [] as Row[],
-    suggested: [] as Row[],
-  };
+  const lists = empty();
   // An item without a record still has its date shown, without a name.
   for (const itemId of new Set([...itemById.keys(), ...datesOf.keys()])) {
     const item = itemById.get(itemId);
@@ -380,7 +429,7 @@ export function deadlineLists(saved: Saved): DeadlineLists {
         : tickable(item, outcome.gone);
       return {
         id,
-        unitId: item?.unitId ?? 0,
+        unitKey: `moodle:${item?.unitId ?? 0}`,
         unit: unit?.code ?? unit?.name ?? '',
         ...(unit?.code ? { unitName: withoutCode(unit.name, unit.code) } : {}),
         name: item?.name ?? '',
@@ -412,21 +461,11 @@ export function deadlineLists(saved: Saved): DeadlineLists {
           ).map((outcome, i) =>
             row(outcome, i === 0 ? itemId : `${itemId}#${i}`),
           );
-    for (const one of rows) {
-      if (isDone(one.progress)) lists.done.push(one);
-      else if (one.doubtful) lists.check.push(one);
-      else if (one.dates.length > 0) lists.dated.push(one);
-      // Without a date and gone from Moodle, there is nothing to miss.
-      else if (!one.gone) lists.noDate.push(one);
-    }
+    sortInto(lists, rows);
     const first = rows[0] ?? row({ dates: [] });
     if (suggested && !isDone(first.progress)) lists.suggested.push(first);
   }
-  for (const list of [lists.check, lists.dated, lists.noDate])
-    list.sort(bySoonest);
-  lists.done.sort((a, b) => bySoonest(b, a));
-  lists.suggested.sort((a, b) => (a.suggested ?? 0) - (b.suggested ?? 0));
-  return lists;
+  return inOrder(lists);
 }
 
 /**

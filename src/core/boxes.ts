@@ -1,6 +1,7 @@
 import { asOf, type DeadlineLists, type Row } from './deadlines';
 import { isSoon } from './schedule';
 import { type PointInTime, pointInTime, weeksFrom } from './time';
+import type { UnitKey } from './units';
 
 /** The Deadlines page: each deadline stands in one box only (S-04). */
 export type Boxes = Readonly<{
@@ -24,10 +25,10 @@ export const isHandedIn = (row: Row) => row.progress === 'submitted';
 const first = (row: Row) => row.dates[0] ?? pointInTime(0);
 
 /** What Deadlines and Today have in common, so that they never disagree. */
-function sorted(read: DeadlineLists, now: PointInTime, unitId?: number) {
+function sorted(read: DeadlineLists, now: PointInTime, unit?: UnitKey) {
   const lists = asOf(read, now);
   const mine = (rows: readonly Row[]) =>
-    unitId === undefined ? rows : rows.filter((row) => row.unitId === unitId);
+    unit === undefined ? rows : rows.filter((row) => row.unitKey === unit);
   const stillShown = (row: Row) =>
     isHandedIn(row) && !row.doubtful && first(row) >= now;
 
@@ -52,9 +53,9 @@ export function inBoxes(
   now: PointInTime,
   zone: string,
   /** Only this unit's. */
-  unitId?: number,
+  unit?: UnitKey,
 ): Boxes {
-  const { open, handedIn, ...boxes } = sorted(read, now, unitId);
+  const { open, handedIn, ...boxes } = sorted(read, now, unit);
   const [next, ...others] = open;
   const rest = byDate([...others, ...handedIn]);
   const week = (row: Row) => weeksFrom(now, first(row), zone);
@@ -85,7 +86,7 @@ export function onToday(read: DeadlineLists, now: PointInTime): Today {
 }
 
 export type UnitChoice = Readonly<{
-  id: number;
+  id: UnitKey;
   unit: string;
   name?: string;
   /** How many rows are still to be looked at. */
@@ -103,14 +104,14 @@ export function unitChoices(
   const all = [...open, ...lists.done, ...lists.suggested];
   const byUnit = Map.groupBy(
     all.filter((row) => row.unit),
-    (row) => row.unitId,
+    (row) => row.unitKey,
   );
   return [...byUnit]
     .map(([id, [row]]) => ({
       id,
       unit: row?.unit ?? '',
       ...(row?.unitName ? { name: row.unitName } : {}),
-      open: open.filter((one) => one.unitId === id).length,
+      open: open.filter((one) => one.unitKey === id).length,
     }))
     .sort(
       (a, b) =>

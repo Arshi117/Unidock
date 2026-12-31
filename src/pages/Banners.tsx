@@ -143,6 +143,9 @@ export function Banners({
       {!hidden && lastRead && zoneNotice && (
         <ZoneNotice send={send} title={title} />
       )}
+      {!hidden && overview?.lists && !lastRead && (
+        <Banner quiet>{t.onlyFromEd}</Banner>
+      )}
       {unread.length > 0 && <Unread units={unread} syncNow={syncNow} />}
     </div>
   );
@@ -251,10 +254,10 @@ function Unread({
     ...items.map(({ id, name, path }) => ({ key: id, name, path })),
     ...units
       .filter((unit) => !unit.complete)
-      .map(({ unit, path }) => ({
-        key: path,
+      .map(({ unit, path, onEd }) => ({
+        key: `${path ?? onEd}`,
         name: fill(t.mayBeMore, { unit }),
-        path,
+        path: path ?? `${ED_START}courses/${onEd}/lessons`,
       })),
   ];
   const shown = all ? links : links.slice(0, SHOWN);

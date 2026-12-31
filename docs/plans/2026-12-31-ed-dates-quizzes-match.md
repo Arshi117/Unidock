@@ -29,7 +29,7 @@
 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
-| .1 | Dates of Ed lessons are deadlines | P0 | a lesson with a date stands in Deadlines, on Today and in the number on the icon; one without has "Mark done" | P-32, stored | not started |
+| .1 | Dates of Ed lessons are deadlines | P0 | a lesson with a date stands in Deadlines, on Today and in the number on the icon; one without has "Mark done" | P-32, stored | built, waits for the owner's look |
 | .2 | Quizzes of Ed are read in Unidock | P1 | a quiz slide shows its questions, own answers and what was right | a look, and a time (below) | not started |
 | .3 | Code tasks of Ed are read in Unidock | P1 | a code slide shows its starter code and the last result | .2 | not started |
 | .4 | Fix the match with Ed | P1 | "More", "Fix the match with Ed" on the page of a unit, and it stays that way | — | dropped |
@@ -58,7 +58,9 @@
 
 ## .1 · Dates of Ed lessons are deadlines
 
-1. **Status**: not started.
+1. **Status**: built on 2026-12-31.
+   - Checked with made-up data: all of 6, except the last sentence. In the built extension, in Edge and in Chrome, with both sites replaced by made-up ones on this computer: Ed's dates while Moodle was never read, the number on the icon and its "?", a lesson that Ed calls complete, a mark by hand that sends no request, stays after a sync and ends with a date, a list that Ed refuses, and seven loads of the page in a row.
+   - Not checked: anything on the owner's account. No lesson with a date was ever seen on the real Ed, so what the fields hold there, and what a closing date does, is known by name only (E5).
 2. **Waits for**: nothing. P-32 is stored.
 3. **Files**: `src/connectors/` (`ed`, `ed.fixture`), `src/core/` (`deadlines`, `boxes`, `schedule`, `material`, `units`, `commands`), `src/store/` (`database`, `moodle`, `material`, `ticks`), `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/pages/` (`App`, `Deadlines`, `Today`, `Unit`, `parts`, `Banners`, `drawings`, texts, styles), their tests, `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (P-15, P-18, P-20, P-21, P-32, S-03, S-04, S-06, D-08, D-11):
@@ -147,4 +149,7 @@ Dropped by the owner on 2026-12-31. What follows is kept for the day it is neede
 
 ## Found on the way
 
-Nothing yet.
+- `src/pages/ink.tsx` was not in the file list of .1. It holds the drawing and the name of each kind, so "Ed lesson" had to be added there.
+- A page that reads many things from the store one after another can lose its transaction in the browser, and then says that the saved data cannot be opened. Seen in the first build of .1, in about half of all loads, and gone since the overview is read in one step (42 loads in Edge and Chrome). The tests in Node.js do not show it, not even when the code is broken on purpose. Only the built extension with saved data of both sites does.
+- After the update, the lists of lessons saved before count as not read until the next sync, because nobody had looked at the dates in them. So the icon can show "?" and Deadlines can name units for a moment (H-03).
+- Until Moodle was read for the first time no unit has a page in Unidock, so a lesson with a date leads to Ed then.
