@@ -22,4 +22,4 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 | UD-16 | Show Moodle's pictures that lie on its file store | `claude/ud-16-moodle-pictures` | 2026-12-28 | done |
 | UD-17 | Plan 3: work with a mark leaves Overdue | `claude/ud-17-marks-and-done` | 2026-12-29 | done |
 | UD-18 | Plan 4: Today, language and time zone, signing in again by itself | `claude/ud-18-today-settings-sign-in` | 2026-12-29 | done |
-| UD-19 | Plan 5: the page of a unit, its material and Ed lessons | `claude/ud-19-unit-material` | 2026-12-30 | in progress |
+| UD-19 | Plan 5: the page of a unit, its material and Ed lessons | `claude/ud-19-unit-material` | 2026-12-30 | done |

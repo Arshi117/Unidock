@@ -1,6 +1,6 @@
 # Development plan 5: the page of a unit, its material and Ed lessons
 
-- State: approved by the owner 2026-12-30 ("批准计划", UD-19). The three decisions it had left open were approved the same day (P-30, P-31, D-22).
+- State: approved by the owner 2026-12-30 ("批准计划", UD-19). The three decisions it had left open were approved the same day (P-30, P-31, D-22). All five tasks are built. Finished: the owner signed it off 2026-12-31 ("签字，合并到 main").
 - Goal: the owner opens a unit, sees its material week by week, and reads it inside Unidock, Ed lessons included.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-05, P-08, P-12, P-14, P-15, P-17, P-18, P-21, P-25; H-02 to H-06), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-06, S-07, G-02 to G-09), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-08, D-10, D-13, D-17, D-19), the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html).
 - Follows [plan 4](2026-12-29-today-settings-sign-in.md) and takes over from its "Not in this plan": the unit page, Ed lessons, "New materials". It overturns nothing.
