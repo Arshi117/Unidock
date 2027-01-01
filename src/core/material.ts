@@ -516,6 +516,8 @@ export type Slide = Readonly<{
   html?: string;
   /** Where the PDF lies. */
   file?: string;
+  /** Where the video is, as staff gave it. */
+  video?: string;
   /** The number of the code task. */
   task?: number;
 }>;

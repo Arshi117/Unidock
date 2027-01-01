@@ -289,6 +289,38 @@ test('a lesson with a code task is read again for its number, and no other', asy
   now.close();
 });
 
+test('a lesson with a video is read again for its address, and no other', async () => {
+  const old = new Dexie('unidock');
+  old.version(18).stores({ slides: 'id, unit' });
+  await old.open();
+  const slides = [
+    { kind: 'video' },
+    { kind: 'text', html: '<p>A</p><object type="video" title=""></object>' },
+    { kind: 'text', html: '<p>A video</p>' },
+    { kind: 'pdf' },
+  ].map((slide, n) => ({
+    id: n + 1,
+    unit: 'ed:9',
+    sign: 'a',
+    readAt: 5,
+    slides: [{ id: n + 7, name: '', done: true, ...slide }],
+  }));
+  await old.table('slides').bulkPut(slides);
+  old.close();
+
+  const now = await openDatabase();
+  const kept = await now.slides.toArray();
+  expect(kept.map(({ sign }) => sign)).toEqual([
+    undefined,
+    undefined,
+    'a',
+    'a',
+  ]);
+  // Nothing but the sign is gone, so they can be read until then.
+  expect(kept.map((one) => ({ ...one, sign: 'a' }))).toEqual(slides);
+  now.close();
+});
+
 test('lessons that were read before their dates stay, and count as not read until the next sync', async () => {
   const old = new Dexie('unidock');
   old.version(12).stores({

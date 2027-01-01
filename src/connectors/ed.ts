@@ -405,6 +405,7 @@ const OneLesson = v.object({
         passage: Written,
         challenge_id: v.optional(v.unknown()),
         file_url: Written,
+        video_url: Written,
       }),
     ),
   }),
@@ -444,6 +445,9 @@ export function readSlides(answer: Answer, id: number): Read<Slide[]> {
             : {}),
           ...(kind === 'pdf' && URL.canParse(slide.file_url)
             ? { file: slide.file_url }
+            : {}),
+          ...(kind === 'video' && URL.canParse(slide.video_url)
+            ? { video: slide.video_url }
             : {}),
         };
       }),
@@ -696,7 +700,6 @@ const PLAIN = new Set(['span', 'span-ref', 'label', 'mention']);
 /** What cannot be shown here. The page writes a line for it (P-14). */
 const PARTS = {
   file: 'file',
-  video: 'video',
   'web-snippet': 'web',
   cast: 'recording',
   codecast: 'recording',
@@ -719,8 +722,8 @@ export function toHtml(content: string): string {
   if (!content.trim()) return '';
   const $ = load(content, { xml: true });
   type Node = ReturnType<typeof $.root>[0]['children'][number];
-  const part = (kind: string, name = '') =>
-    `<object type="${kind}" title="${escaped(name)}"></object>`;
+  const part = (kind: string, name = '', address = '') =>
+    `<object type="${kind}" title="${escaped(name)}"${address && ` data="${escaped(address)}"`}></object>`;
   const all = (nodes: readonly Node[]) => nodes.map(one).join('');
   const one = (node: Node): string => {
     if (node.type === 'text') return escaped(node.data);
@@ -731,6 +734,8 @@ export function toHtml(content: string): string {
       value ? ` ${as}="${escaped(value)}"` : '';
     const inside = () => all(children);
     if (has(SAME, name)) return `<${SAME[name]}>${inside()}</${SAME[name]}>`;
+    // The address of a video, from which the page makes its player (D-13).
+    if (name === 'video') return part('video', attribs.title, attribs.src);
     if (has(PARTS, name)) return part(PARTS[name], attribs.filename);
     if (PLAIN.has(name)) return inside();
     switch (name) {

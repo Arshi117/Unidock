@@ -196,6 +196,21 @@ export async function openDatabase(): Promise<Database> {
   database.version(17).stores({ worths: 'id' });
   database.version(18).stores({ graded: 'id' });
   database.version(19).stores({ tools: 'id, unit' });
+  // Where a video is was not kept before, as above.
+  database.version(20).upgrade((change) =>
+    change
+      .table('slides')
+      .toCollection()
+      .modify((saved: SavedSlides & { sign?: string }) => {
+        if (
+          saved.slides.some(
+            ({ kind, html }) =>
+              kind === 'video' || html?.includes('<object type="video"'),
+          )
+        )
+          delete saved.sign;
+      }),
+  );
   await database.open();
   return database;
 }

@@ -815,6 +815,10 @@ const savedText = (name: string, more: Partial<SavedText>): SavedText => ({
   readAt: READ,
   ...more,
 });
+/** Videos on YouTube and Panopto, one of which its player refuses. */
+export const FILM = 'aB3_-fGh1jK';
+export const REFUSED = 'refused-000';
+export const PANOPTO = '0a1b2c3d-0000-4000-8000-00000000000a';
 /** What was read of the pages of Coastal Biology. */
 const SHELF: Pick<Shelf, 'weeks' | 'texts'> = {
   weeks: new Map([
@@ -860,7 +864,7 @@ const SHELF: Pick<Shelf, 'weeks' | 'texts'> = {
   texts: new Map(
     [
       savedText('How an estuary fills', {
-        html: `<h3>Salt below, fresh above</h3><p>The river flows out <i>over</i> the sea.</p><p><img src="${MOODLE_FILE}" alt="The salt wedge"></p><iframe title="Tide film" src="https://example.com/film"></iframe><table><tr><th>Tide</th><th>Salt</th></tr><tr><td>High</td><td>31</td></tr></table>`,
+        html: `<h3>Salt below, fresh above</h3><p>The river flows out <i>over</i> the sea.</p><p><img src="${MOODLE_FILE}" alt="The salt wedge"></p><iframe title="Tide film" src="https://example.com/film"></iframe><table><tr><th>Tide</th><th>Salt</th></tr><tr><td>High</td><td>31</td></tr></table><div class="mediaplugin"><iframe title="The wedge in a tank" src="https://www.youtube.com/embed/${FILM}?si=made-up"></iframe></div>`,
       }),
       savedText('Old lab plan', { html: '<p>Meet at the pier.</p>' }),
       savedText('Field photos', {
@@ -997,6 +1001,36 @@ const LESSONS = lessonsOf(
       ),
     ],
     [507, []],
+  ],
+);
+
+const film = (address: string, name = '') =>
+  `<object type="video" title="${name}" data="${address}"></object>`;
+const onYouTube = (id: string, more = '') =>
+  `https://www.youtube.com/watch?v=${id}${more}`;
+const onPanopto = `https://monash.au.panopto.com/Panopto/Pages/Viewer.aspx?id=${PANOPTO}`;
+/** A lesson with videos between its texts, and slides that are one. */
+const FILMS = lessonsOf(
+  901,
+  [{ id: 1, name: 'Week 10' }],
+  [lesson(571, 'Films of the shore', { module: 1, slides: 5 })],
+  [
+    [
+      571,
+      [
+        slide(71, 'text', 'Watch these in order', {
+          html: `<p>First the tide.</p>${film(onYouTube(FILM, '&amp;t=90'), 'The tide comes in')}<p>Then the pier, and <a href="${onYouTube(FILM)}">one more if you like</a>.</p>${film(onPanopto)}<p>The last one is on another site.</p>${film('https://www.youtube.com.example.com/watch?v=aB3_-fGh1jK', 'A look-alike')}`,
+        }),
+        slide(72, 'video', 'The pier in winter', { video: onPanopto }),
+        slide(73, 'video', 'Not there yet'),
+        slide(74, 'text', 'Five short ones', {
+          html: [1, 2, 3, 4, 5]
+            .map((n) => film(onYouTube(`made-up-00${n}`), `Short ${n}`))
+            .join(''),
+        }),
+        slide(75, 'text', 'Taken down', { html: film(onYouTube(REFUSED)) }),
+      ],
+    ],
   ],
 );
 
@@ -1546,6 +1580,8 @@ export const VIDEO_SCREENS = {
   videosNone: videos([NO_ECHO], [TUTORS]),
   videosEmpty: videos([{ ...ECHO, lectures: [] }, NO_ECHO]),
   videosCut: videos([{ ...ECHO, isCut: true }, NO_ECHO]),
+  /** They stand in the lessons and the pages too. */
+  videosInTexts: one({}, withLessons(FILMS)),
   videosCompleted: videos(undefined, undefined, { moves: inCompleted(1) }),
 };
 

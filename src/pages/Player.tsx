@@ -1,23 +1,17 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ECHO_ORIGIN } from '../university/monash';
+import { YOUTUBE_ORIGIN } from '../university/monash';
+import {
+  ASK_YOUTUBE,
+  originalOf,
+  PLAYERS,
+  playerOf,
+  saysItFailed,
+  type Video,
+} from '../university/players';
 import { Ink } from './ink';
 import { useLook } from './look';
 import { MoodleLink } from './parts';
 import { fill } from './texts';
-
-/** A video by its number on the site whose player shows it (D-13). */
-export type Video = Readonly<{ on: 'echo360'; id: string }>;
-
-const SITES = { echo360: 'Echo360' } as const satisfies Record<
-  Video['on'],
-  string
->;
-
-/** The player, and where the video is on its own site. */
-const addresses = ({ id }: Video) => {
-  const page = `${ECHO_ORIGIN}/lesson/${encodeURIComponent(id)}/classroom`;
-  return { player: page, original: page };
-};
 
 /**
  * One video at its place (P-36): a box with "Play", and after that press the
@@ -26,25 +20,26 @@ const addresses = ({ id }: Video) => {
  */
 export function Player({
   video,
-  name,
-  isPlaying,
-  play,
+  name: given,
+  starts = false,
   instead,
 }: {
   video: Video;
   name: string;
-  isPlaying: boolean;
-  play: () => void;
+  /** The student pressed on it already, in a list of videos. */
+  starts?: boolean;
   /** Stands in the box while the video cannot be played. */
   instead?: ReactNode;
 }) {
   const { t, online } = useLook();
   const caption = useRef<HTMLElement>(null);
-  const site = SITES[video.on];
-  const { player, original } = addresses(video);
+  const [isPressed, setIsPressed] = useState(starts);
   // One that plays stays, whatever happens to the network or the sign-in.
   const [isShown, setIsShown] = useState(false);
-  if (isPlaying && online && !instead && !isShown) setIsShown(true);
+  const [isFailed, setIsFailed] = useState(false);
+  if (isPressed && online && !instead && !isShown) setIsShown(true);
+  const site = PLAYERS[video.on];
+  const name = given || fill(t.videoOn, { site });
   return (
     <figure className="video">
       <button
@@ -55,15 +50,19 @@ export function Player({
         {t.skipVideo}
       </button>
       <div className="screen">
-        {isShown ? (
-          <Frame key={player} address={player} name={name} />
+        {isFailed ? (
+          <div className="instead">
+            <p role="status">{t.videoFailed}</p>
+          </div>
+        ) : isShown ? (
+          <Frame video={video} name={name} fail={() => setIsFailed(true)} />
         ) : (
           (instead ?? (
             <button
               type="button"
               className="play"
               disabled={!online}
-              onClick={play}
+              onClick={() => setIsPressed(true)}
             >
               <Ink name="play" />
               <b>{online ? t.play : t.needsConnection}</b>
@@ -74,7 +73,7 @@ export function Player({
       </div>
       <figcaption ref={caption} tabIndex={-1}>
         <span>{name}</span>{' '}
-        <MoodleLink path={original} className="button">
+        <MoodleLink path={originalOf(video)} className="button">
           {fill(t.openOn, { site })}
         </MoodleLink>
       </figcaption>
@@ -82,16 +81,45 @@ export function Player({
   );
 }
 
-/** The button that was pressed is gone, so the keyboard goes on in the player. */
-function Frame({ address, name }: { address: string; name: string }) {
+function Frame({
+  video,
+  name,
+  fail,
+}: {
+  video: Video;
+  name: string;
+  fail: () => void;
+}) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const failed = useRef(fail);
+  failed.current = fail;
+  // The button that was pressed is gone, so the keyboard goes on in the player.
   useEffect(() => frame.current?.focus(), []);
+  // Only YouTube says when it cannot play a video, and only once it is asked.
+  const tells = video.on === 'youtube';
+  useEffect(() => {
+    if (!tells) return;
+    const hear = ({ source, origin, data }: MessageEvent) => {
+      if (
+        source === frame.current?.contentWindow &&
+        origin === YOUTUBE_ORIGIN &&
+        saysItFailed(data)
+      )
+        failed.current();
+    };
+    window.addEventListener('message', hear);
+    return () => window.removeEventListener('message', hear);
+  }, [tells]);
   return (
     <iframe
       ref={frame}
-      src={address}
+      src={playerOf(video)}
       title={name}
       allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+      onLoad={() =>
+        tells &&
+        frame.current?.contentWindow?.postMessage(ASK_YOUTUBE, YOUTUBE_ORIGIN)
+      }
     />
   );
 }

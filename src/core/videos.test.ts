@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 import type { SavedPiece, SavedSection } from './material';
 import { pointInTime } from './time';
 import {
-  isLectureId,
   type Lecture,
   lecturesToKeep,
   recordingsOf,
@@ -130,18 +129,4 @@ test('a full list takes the place of the old one', () => {
       isCut: true,
     }),
   );
-});
-
-test.each([
-  ['G_1f-2_2026-10-12T09:00:00.000_2026-10-12T10:00:00.000', true],
-  ['', false],
-  ['../login', false],
-  ['a/b', false],
-  ['a?b', false],
-  ['a b', false],
-  ['a%2Fb', false],
-  ['a'.repeat(201), false],
-  [5, false],
-])('%s as the number of a lecture: %s', (id, isOne) => {
-  expect(isLectureId(id)).toBe(isOne);
 });

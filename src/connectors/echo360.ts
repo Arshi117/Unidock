@@ -2,8 +2,9 @@ import { load } from 'cheerio/slim';
 import * as v from 'valibot';
 import { type Read, type Reason, read, unread } from '../core/reading';
 import { pointInTime } from '../core/time';
-import { isLectureId, type Lecture, type LecturesFound } from '../core/videos';
+import type { Lecture, LecturesFound } from '../core/videos';
 import { ECHO_ORIGIN } from '../university/monash';
+import { isLectureId } from '../university/players';
 import { type Answer, type EchoRequest, type Gate, isSection } from './gate';
 
 /**

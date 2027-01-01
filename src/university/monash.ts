@@ -29,6 +29,10 @@ export const ED_SIGN_IN = 'authToken:au';
 
 /** Monash's region of Echo360, which keeps the recordings of lectures. */
 export const ECHO_ORIGIN = 'https://echo360.net.au';
+/** Monash's own address at Panopto, which keeps other videos of staff. */
+export const PANOPTO_ORIGIN = 'https://monash.au.panopto.com';
+/** YouTube's address for players on other pages. */
+export const YOUTUBE_ORIGIN = 'https://www.youtube-nocookie.com';
 
 const UNIT_CODE = /(?<![A-Za-z0-9])[A-Z]{3}\d{4}(?!\d)/g;
 

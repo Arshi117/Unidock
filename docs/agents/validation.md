@@ -88,6 +88,7 @@ Each check is listed as: name, command, what it proves, when to run it.
   - the grades of a unit show each part with its mark, highest mark and feedback, and no grades, no grade page and a page that was not read are three different sentences;
   - percentages are typed and saved by keyboard, count only after "Save", and the page says when the total is missing or not complete;
   - no player is loaded before the student's press, by an address alone or while Unidock signs in; the way to the original and "Skip this video" stand with each video; the made-up player shows nothing of the real ones;
+  - a video in a text stands at its place, one that plays goes on when the network goes and comes, and an address that only looks like one of the three sites never becomes a player;
   - the page of a unit says what was not read, what is not open and what is gone, and leads to Moodle or Ed for what Unidock does not show.
 - The page is shown by a test page (`tests/screens/main.tsx`), not by the loaded extension, because the state, the clock and the language cannot be set there. So loading, the icon, updating and real syncs are still tried by hand, and likeness to the mock is judged by the owner.
 
@@ -100,7 +101,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### permissions
 
 - Command: `python3 scripts/check_permissions.py`, after a build (exit 0 = pass)
-- Proves, from the manifest that was built: the permissions and sites equal `permissions.json`, where each has its reason; the extension's ID is unchanged (D-02); no web page may talk to Unidock; scripts come only from the package, pictures from there and the addresses under `pictures`, and frames from those under `frames`.
+- Proves, from the manifest that was built: the permissions and sites equal `permissions.json`, where each has its reason; the extension's ID is unchanged (D-02); no web page may talk to Unidock; scripts come only from the package, pictures from there and the addresses under `pictures`, and frames from those under `frames`. The sites under `headers` have one header rule each, which holds only for frames on Unidock's own pages, and nothing else is asked of them.
 - A new permission is added to `permissions.json` in the task that needs it.
 
 ## Not yet

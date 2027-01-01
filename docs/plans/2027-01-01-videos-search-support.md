@@ -32,7 +32,7 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
 | .1 | Lecture recordings play in Unidock | P0 | "Videos" on the page of a unit lists its lectures; a press plays one | questions 1, 2, 3 | built |
-| .2 | Videos in lessons and pages play in place | P0 | an Ed lesson with YouTube and Panopto videos plays them between its texts | .1; questions 1, 2, 3 | not started |
+| .2 | Videos in lessons and pages play in place | P0 | an Ed lesson with YouTube and Panopto videos plays them between its texts | .1; questions 1, 2, 3 | built |
 | .3 | Every video of a unit in one list | P1 | "Videos" also lists those of lessons and pages; under an open slide stand its own | .1, .2 | not started |
 | .4 | Search across all units | P0 | typing in the side panel finds units, deadlines, material, texts and announcements | question 1 | not started |
 | .5 | Student support | P1 | a page with 38 links in 8 groups, and your Moodle pages that are no units | nothing | not started |
@@ -64,7 +64,8 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 
 1. **Status**: built 2027-01-01, not yet tried by the owner. The look of question 2 was done the same day, with the owner's yes; what it showed is under "Found on the way".
    - Checked: all tests and screen tests named in point 6, with made-up answers, and twelve faults put into the code on purpose, each of which made a test fail.
-   - Not checked: a real lecture inside Unidock, in Chrome or Edge, and whether its player starts by itself after the press. The owner tries both.
+   - Also checked while .2 was built: the built extension in Chrome and Edge with made-up sites on this computer. It finds the recording link, signs in through a tab behind, closes that tab, lists the lectures and plays one with that sign-in. No other tool was opened.
+   - Not checked: a real lecture inside Unidock, and whether its player starts by itself after the press. The owner tries both.
 2. **Waits for**: the owner's answers to questions 1, 2 and 3. The look comes first.
 3. **Files**: new `src/connectors/echo360.ts` with a fixture, `src/core/videos.ts`, `src/store/videos.ts`, `src/sync/recordings.ts`, `src/pages/Videos.tsx`, `src/pages/Player.tsx`. Changed: `src/connectors/` (`gate`, `moodle`, `moodle.fixture`), `src/core/commands.ts`, `src/store/database.ts`, `src/university/monash.ts`, `src/entrypoints/background.ts`, `src/pages/` (`App`, `Unit`, `SidePanel`, texts, drawings, styles), `wxt.config.ts`, `permissions.json`, `scripts/check_permissions.py`, `scripts/check_layers.py`, `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (P-09, P-36, S-06, S-07, D-06 to D-09, D-13):
@@ -79,7 +80,10 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 
 ## .2 · Videos in lessons and pages play in place
 
-1. **Status**: not started.
+1. **Status**: built 2027-01-01, not yet tried by the owner.
+   - Checked: all tests and screen tests named in point 6, and ten faults put in on purpose, each of which was caught.
+   - Checked in the built extension, in Chrome and Edge: with made-up sites on this computer, both header rules work on Unidock's pages and change nothing on other pages. A real public YouTube video played with sound at once after the press, and for a number that does not exist the page said that the video can't be played.
+   - Not checked: a real Panopto video, which needs the owner's sign-in.
 2. **Waits for**: .1; the look of question 2 at one Ed lesson and one Moodle page.
 3. **Files**: new: a file with the two header rules. Changed: `src/connectors/` (`ed`, `ed.fixture`), `src/core/` (`videos`, `material`), `src/store/database.ts`, `src/pages/` (`Cleaned`, `Player`, `Viewer`, texts, styles), `wxt.config.ts`, `permissions.json`, `scripts/check_permissions.py`, `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (P-09, P-14, P-36, S-07, D-13):
@@ -172,4 +176,6 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
   - The recording link ended at Echo360's page of the unit without any input, and Moodle did not tick the activity. That page's address holds the number of the list.
   - The list names each lecture with its start in UTC. An entry of a kind nobody has seen is not left out in silence: the page says that Echo360 lists something more. Signed out, Echo360 sends the request on to a sign-in; for an unknown list it answers with a server error.
   - On Ed, a video between the texts is a `video` element with a YouTube or Panopto address, and a video slide holds its address apart. On Moodle, YouTube is an embedded frame, and a file that Moodle plays itself stays a link.
+- A text is no longer made anew when the network goes or comes, because that would stop a video that plays. Its links and pictures are changed where they stand.
+- Announcements from Ed that are older than the part a sync reads again keep a line in place of a video, with the way to Ed.
 - Two tabs behind can now be open at once, one for Ed and one for Echo360, so the background program remembers all of them and closes each.

@@ -132,8 +132,7 @@ export function Videos({
           <Player
             video={{ on: 'echo360', id: lecture.id }}
             name={name}
-            isPlaying={playing === lecture.id}
-            play={() => setPlaying(lecture.id)}
+            starts={playing === lecture.id}
             {...(online && (state === 'reading' || isOut)
               ? { instead: signIn(found?.links ?? []) }
               : {})}

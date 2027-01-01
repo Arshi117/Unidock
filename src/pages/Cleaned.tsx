@@ -1,8 +1,11 @@
 import DOMPurify from 'dompurify';
-import { useLayoutEffect, useRef } from 'react';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ED_FILES } from '../core/announcements';
 import { MOODLE_FILES } from '../university/monash';
+import { type Video, videoAt } from '../university/players';
 import { useLook } from './look';
+import { Player } from './Player';
 import { fill, type Texts } from './texts';
 
 /** What may stand in a text from outside. Everything else is taken out. */
@@ -28,8 +31,12 @@ type Place = Readonly<{
   link: string;
   site: string;
   t: Texts;
-  online: boolean;
 }>;
+
+/** A video in a text, and the element in which its player stands. */
+type Placed = Readonly<{ place: HTMLElement; video: Video; name: string }>;
+/** Pictures that did not come, by what stands there instead. */
+type Lost = Map<ChildNode, HTMLImageElement>;
 
 /**
  * Pictures come only from the places where the two sites keep files. Any other
@@ -66,16 +73,33 @@ function line(name: string, href: string, words: string) {
   return place;
 }
 
-/**
- * Links open in a tab of their own. Without a network, or without a usable
- * address, only their words stay.
- */
-function finishLinks(within: ParentNode, { t, online }: Place) {
+/** Where each link of a shown text leads, also while it is only words. */
+const ways = new WeakMap<Element, string>();
+
+/** Of a link without a usable address, only its words stay. */
+function keepWays(within: ParentNode) {
   for (const way of within.querySelectorAll('a')) {
-    if (!online || !way.getAttribute('href')) {
-      way.replaceWith(...way.childNodes);
+    const to = way.getAttribute('href');
+    if (to) ways.set(way, to);
+    else way.replaceWith(...way.childNodes);
+  }
+}
+
+/**
+ * Links open in a tab of their own. Without a network only their words stay.
+ * This changes the text where it stands, so that a video goes on playing.
+ */
+function turnLinks(within: ParentNode, online: boolean, t: Texts) {
+  for (const way of within.querySelectorAll('a')) {
+    const to = ways.get(way);
+    // The links under a video are not from the text.
+    if (!to) continue;
+    way.querySelector(':scope > .unseen')?.remove();
+    if (!online) {
+      for (const name of ['href', 'target', 'rel']) way.removeAttribute(name);
       continue;
     }
+    way.href = to;
     way.target = '_blank';
     way.rel = 'noreferrer';
     const more = document.createElement('span');
@@ -85,21 +109,60 @@ function finishLinks(within: ParentNode, { t, online }: Place) {
   }
 }
 
+/** YouTube's own title for a player whose video nobody named. */
+const NO_NAME = /^YouTube video player$/i;
+const nameOf = (part: Element) => {
+  const name = part.getAttribute('title')?.trim() ?? '';
+  return NO_NAME.test(name) ? '' : name;
+};
+
 /**
- * The text without anything that could run, and with a line in place of what
- * is not shown, so that nothing vanishes (P-14).
+ * The video in a part, when it is one that Unidock can play. Moodle writes the
+ * address of some into a part inside it.
  */
-function clean(html: string, where: Place) {
-  const { link, site, t } = where;
+function videoIn(part: Element, link: string): Video | undefined {
+  const inside = part.querySelector('source[src], a.mediafallbacklink[href]');
+  for (const written of [
+    part.getAttribute('src'),
+    part.getAttribute('data'),
+    inside?.getAttribute('src') ?? inside?.getAttribute('href') ?? null,
+  ]) {
+    const video = videoAt(address(written, link)?.href ?? '');
+    if (video) return video;
+  }
+  return undefined;
+}
+
+/**
+ * The text without anything that could run, with a place for each video, and
+ * with a line in place of what is not shown, so that nothing vanishes (P-14).
+ */
+function clean(
+  html: string,
+  { link, site, t }: Place,
+  isOnline: RefObject<boolean>,
+  lost: Lost,
+): { text: DocumentFragment; videos: readonly Placed[] } {
   // A document of its own, in which nothing runs and nothing is loaded.
   const page = new DOMParser().parseFromString(html, 'text/html');
   const opensOn = fill(t.opensOn, { site });
+  // No text can guess the words that mark such a place.
+  const mark = crypto.randomUUID();
+  const found: Omit<Placed, 'place'>[] = [];
   for (const part of page.body.querySelectorAll(PARTS)) {
     if (part.parentElement?.closest(PARTS)) continue;
+    const video = videoIn(part, link);
+    if (video) {
+      const place = document.createElement('div');
+      place.textContent = `${mark} ${found.length}`;
+      found.push({ video, name: nameOf(part) });
+      part.replaceWith(place);
+      continue;
+    }
     const kind =
       PART_NAMES.get(part.getAttribute('type') ?? part.localName) ??
       'partOther';
-    const name = part.getAttribute('title')?.trim() || t[kind];
+    const name = nameOf(part) || t[kind];
     part.replaceWith(line(name, link, opensOn));
   }
   for (const picture of page.body.querySelectorAll('img')) {
@@ -135,22 +198,35 @@ function clean(html: string, where: Place) {
   if (!cleaned) {
     const words = new DocumentFragment();
     words.append(page.body.textContent);
-    return words;
+    return { text: words, videos: [] };
   }
-  finishLinks(cleaned, where);
+  keepWays(cleaned);
+  const places = new Map(
+    [...cleaned.querySelectorAll('div')].map((one) => [one.textContent, one]),
+  );
+  const videos = found.flatMap((one, n) => {
+    const place = places.get(`${mark} ${n}`);
+    place?.replaceChildren();
+    return place ? { ...one, place } : [];
+  });
   // A picture can still fail to come: no network, or Moodle keeps it in a
   // place that the content policy does not know. It is named then (P-14).
   for (const picture of cleaned.querySelectorAll('img'))
     picture.addEventListener('error', () => {
+      const put = (instead: ChildNode) => {
+        picture.replaceWith(instead);
+        lost.set(instead, picture);
+      };
       // In a link the name is enough: that link is the way, and none can stand
       // in another.
       if (isEmoji(picture.alt) || picture.closest('a'))
-        return picture.replaceWith(picture.alt);
+        return put(document.createTextNode(picture.alt));
       const instead = line(picture.alt, link, opensOn);
-      finishLinks(instead, where);
-      picture.replaceWith(instead);
+      keepWays(instead);
+      turnLinks(instead, isOnline.current, t);
+      put(instead);
     });
-  return cleaned;
+  return { text: cleaned, videos };
 }
 
 /**
@@ -169,8 +245,34 @@ export function Cleaned({
 }) {
   const { t, online } = useLook();
   const place = useRef<HTMLDivElement>(null);
+  const isOnline = useRef(online);
+  isOnline.current = online;
+  const lost = useRef<Lost>(new Map());
+  const [videos, setVideos] = useState<readonly Placed[]>([]);
   useLayoutEffect(() => {
-    place.current?.replaceChildren(clean(html, { link, site, t, online }));
+    lost.current = new Map();
+    const made = clean(html, { link, site, t }, isOnline, lost.current);
+    place.current?.replaceChildren(made.text);
+    setVideos(made.videos);
+  }, [html, link, site, t]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: for each new text
+  useLayoutEffect(() => {
+    if (place.current) turnLinks(place.current, online, t);
+    if (!online) return;
+    // Missed without a network, a picture may come now.
+    for (const [instead, picture] of lost.current) {
+      lost.current.delete(instead);
+      instead.replaceWith(picture);
+      // biome-ignore lint/correctness/noSelfAssign: this asks for it again
+      picture.src = picture.src;
+    }
   }, [html, link, site, t, online]);
-  return <div className="text" ref={place} />;
+  return (
+    <>
+      <div className="text" ref={place} />
+      {videos.map(({ place, video, name }, n) =>
+        createPortal(<Player video={video} name={name} />, place, String(n)),
+      )}
+    </>
+  );
 }

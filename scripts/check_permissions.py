@@ -10,7 +10,9 @@ tool or a content script counts too (invariant 4 in the architecture; D-06).
 Also checks that the extension's ID is still the one the saved data belongs to
 (D-02), that no web page may talk to Unidock (D-01), that scripts come only
 from the package, pictures from there and the listed addresses, frames from
-what is listed (D-13), and that requests reach only the listed sites (D-22).
+what is listed (D-13), that requests reach only the listed sites (D-22), and
+that the header rules change only the two players, only in frames on Unidock's
+own pages (D-13).
 
 Exit code 0 when equal, 1 with the differences otherwise.
 """
@@ -42,6 +44,26 @@ def sources(policy, kind):
     return None
 
 
+def rule_problems(manifest, allowed):
+    """One rule for each site under "headers", and none for anything else."""
+    files = [r.get("path", "") for r in manifest.get("declarative_net_request", {}).get("rule_resources", [])]
+    rules = [rule for name in files for rule in json.loads((MANIFEST.parent / name).read_text(encoding="utf-8"))]
+    found, sites = [], []
+    for rule in rules:
+        action, where = rule.get("action", {}), rule.get("condition", {})
+        name = f"header rule {rule.get('id')}"
+        if set(action) not in ({"type", "requestHeaders"}, {"type", "responseHeaders"}) or action["type"] != "modifyHeaders":
+            found.append(f"{name}: may only change headers of a question or of an answer")
+        if set(where) != {"initiatorDomains", "requestDomains", "resourceTypes"}:
+            found.append(f"{name}: must say for which page, site and kind it holds, and nothing else")
+        if where.get("initiatorDomains") != [allowed["extension_id"]] or where.get("resourceTypes") != ["sub_frame"]:
+            found.append(f"{name}: must hold only for frames on Unidock's own pages")
+        sites += [f"https://{site}/*" for site in where.get("requestDomains", [])]
+    if sorted(sites) != sorted(allowed["headers"]):
+        found.append("header rules: must be for the sites under headers in permissions.json only")
+    return found
+
+
 def problems(manifest, allowed):
     found = []
     built = {name: set(manifest.get(name, [])) for name in LISTS}
@@ -60,8 +82,10 @@ def problems(manifest, allowed):
         found.append("content_security_policy: pictures must come from the addresses in permissions.json only")
     if sorted(sources(policy, "frame-src") or []) != sorted(allowed["frames"]):
         found.append("content_security_policy: frames must show what permissions.json lists only")
+    found += rule_problems(manifest, allowed)
     # The browser holds requests that a site sends on elsewhere to this list.
-    hosts = [host.removesuffix("/*") for host in allowed["host_permissions"]]
+    # Of a site with a header rule, nothing is asked.
+    hosts = [host.removesuffix("/*") for host in allowed["host_permissions"] if host not in allowed["headers"]]
     if sorted(sources(policy, "connect-src") or []) != sorted(hosts):
         found.append("content_security_policy: requests must reach the sites in permissions.json only")
     return found

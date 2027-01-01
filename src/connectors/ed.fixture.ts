@@ -104,6 +104,7 @@ export type MadeUpSlide = Readonly<{
   status?: string;
   content?: string;
   file_url?: string;
+  video_url?: string;
   is_hidden?: boolean;
   index?: number;
   passage?: string;

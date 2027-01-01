@@ -1,0 +1,38 @@
+[
+  {
+    "id": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "referer",
+          "operation": "set",
+          "value": "https://obpedamgmfpikjjkbhgcjmdfllihnpfa/"
+        }
+      ]
+    },
+    "condition": {
+      "initiatorDomains": ["obpedamgmfpikjjkbhgcjmdfllihnpfa"],
+      "requestDomains": ["www.youtube-nocookie.com"],
+      "resourceTypes": ["sub_frame"]
+    }
+  },
+  {
+    "id": 2,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "content-security-policy",
+          "operation": "set",
+          "value": "frame-ancestors chrome-extension://obpedamgmfpikjjkbhgcjmdfllihnpfa"
+        }
+      ]
+    },
+    "condition": {
+      "initiatorDomains": ["obpedamgmfpikjjkbhgcjmdfllihnpfa"],
+      "requestDomains": ["monash.au.panopto.com"],
+      "resourceTypes": ["sub_frame"]
+    }
+  }
+]

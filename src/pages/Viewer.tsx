@@ -26,9 +26,11 @@ import {
   type Submission,
 } from '../core/material';
 import { ED_START, MOODLE_ORIGIN, MOODLE_START } from '../university/monash';
+import { videoAt } from '../university/players';
 import { Cleaned } from './Cleaned';
 import { Ink } from './ink';
 import { useLook } from './look';
+import { Player } from './Player';
 import { MoodleLink, Panel } from './parts';
 import { fill, type Texts } from './texts';
 
@@ -737,12 +739,15 @@ function SlideContent({
 }) {
   const { t } = useLook();
   const { kind, html, file } = slide;
+  const video = slide.video && videoAt(slide.video);
   const isFile = kind === 'pdf' && file !== undefined && canOpen;
   return (
     <>
       {html && <Cleaned html={html} link={link} site="Ed" />}
       {isFile ? (
         <SlideFile slide={slide} link={file} fetchSlide={fetchSlide} />
+      ) : video ? (
+        <Player video={video} name={slide.name} />
       ) : kind === 'quiz' ? (
         quiz
       ) : slide.task !== undefined ? (

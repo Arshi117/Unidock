@@ -6,6 +6,8 @@ import {
   MOODLE_FILE_STORE,
   MOODLE_FILES,
   MOODLE_ORIGIN,
+  PANOPTO_ORIGIN,
+  YOUTUBE_ORIGIN,
 } from './src/university/monash';
 
 // The public half of Unidock's own key. It fixes the extension's ID, and with
@@ -15,6 +17,8 @@ const PUBLIC_KEY =
   'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt/rnqSMBINan2xK+pp+e9FlWR/eM4xxA2cTVIuQyH7bnXmFw98SSA2WFo4eb+8PhnMjRAdVkt6n1Qcre3QKN7coIt8sqyGX1SgKzhMYY7CDsY1HM1g4YLNNyLnNoNMV8Iv27mp4+GLzm+osG16GEfiocc1KrU4+wjdoBUq0gO2yjsYsrOT/naJb9NqVeqgznn1tVrIF8yFEJ6Nnk0P1Pzb/9uqxvbNDy9mW2Sm0W52vVWB5Cm8aG9GJG6AJ8CjoxiWJkXcpwsAcLN+EslLUD+5Xms5CuJlf/n2LUTSD8NAWkNCaUE1xUBXdW9SLb5KyHuJRE8QqBxtkmuZ8o+PvJaQIDAQAB';
 
 const ICON_SIZES = [16, 32, 48, 128];
+/** What YouTube and Panopto need before they play inside Unidock (D-13). */
+const HEADER_RULES = 'header-rules.json';
 
 export default defineConfig({
   srcDir: 'src',
@@ -33,6 +37,10 @@ export default defineConfig({
           relativeDest: `icon/${size}.png`,
         });
       }
+      files.push({
+        absoluteSrc: `${wxt.config.root}/${HEADER_RULES}`,
+        relativeDest: HEADER_RULES,
+      });
     },
   },
   manifest: {
@@ -43,14 +51,24 @@ export default defineConfig({
     // Lowest version with the browser's own Temporal (D-11).
     minimum_chrome_version: '144',
     // Must equal permissions.json; scripts/check_permissions.py compares them.
-    permissions: ['unlimitedStorage', 'alarms', 'storage'],
+    permissions: [
+      'unlimitedStorage',
+      'alarms',
+      'storage',
+      'declarativeNetRequestWithHostAccess',
+    ],
     host_permissions: [
       `${MOODLE_ORIGIN}/*`,
       `${ED_ORIGIN}/*`,
       `${MOODLE_FILE_STORE}/*`,
       `${ED_FILES}/*`,
       `${ECHO_ORIGIN}/*`,
+      `${PANOPTO_ORIGIN}/*`,
+      `${YOUTUBE_ORIGIN}/*`,
     ],
+    declarative_net_request: {
+      rule_resources: [{ id: 'players', enabled: true, path: HEADER_RULES }],
+    },
     icons: Object.fromEntries(
       ICON_SIZES.map((size) => [size, `icon/${size}.png`]),
     ),
@@ -63,7 +81,7 @@ export default defineConfig({
         // This holds for the background program too, whose gate reads them. It
         // also stops a request that a site sends on to any other address.
         // That no page makes requests is held by scripts/check_layers.py.
-        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN} ${MOODLE_FILE_STORE} ${ED_FILES} ${ECHO_ORIGIN}; frame-src blob: ${ECHO_ORIGIN}; base-uri 'none'; form-action 'none'`,
+        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN} ${MOODLE_FILE_STORE} ${ED_FILES} ${ECHO_ORIGIN}; frame-src blob: ${ECHO_ORIGIN} ${PANOPTO_ORIGIN} ${YOUTUBE_ORIGIN}; base-uri 'none'; form-action 'none'`,
     },
   },
 });

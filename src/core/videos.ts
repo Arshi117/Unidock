@@ -8,8 +8,8 @@ import type { UnitKey } from './units';
  * 1. A tool of a unit is opened only when Moodle's own page says that it leads
  *    to Echo360. Of any other, only that is known (sync/recordings.test.ts).
  * 2. The address of a player is made here, from a checked number, never taken
- *    from a text or an answer (isLectureId; only pages/Player.tsx may, which
- *    scripts/check_layers.py holds).
+ *    from a text or an answer (university/players.test.ts; only pages/Player.tsx
+ *    may make a frame for it, which scripts/check_layers.py holds).
  * 3. No player is loaded before the student's press (tests/screens).
  * 4. Of a lecture only its name, date and number are kept, no recording and
  *    nothing of how much was watched (connectors/echo360.test.ts).
@@ -52,10 +52,6 @@ export type SavedTool = Readonly<{
   /** Since when a list that had lectures comes back empty (P-21). */
   emptySince?: PointInTime;
 }>;
-
-/** Echo360 knows a lecture by letters, digits and a few signs. */
-export const isLectureId = (value: unknown): value is string =>
-  typeof value === 'string' && /^\w[\w.:-]{0,199}$/.test(value);
 
 /** A list that stays empty for this long is believed, as in material.ts. */
 const BELIEVE_EMPTY = 24 * 60 * 60 * 1000;

@@ -527,11 +527,11 @@ h1.date {
   flex: 1 1 340px;
 }
 /* Nothing is underlined, so links in a sentence are bold. */
-:is(.banner, .text, .note) a:not(.button) {
+:is(.banner, .text, .note) a[href]:not(.button) {
   border-radius: 6px;
   font-weight: 700;
 }
-:is(.banner, .text, .note) a:not(.button):hover {
+:is(.banner, .text, .note) a[href]:not(.button):hover {
   background: var(--raised);
 }
 .banner .button {
@@ -920,6 +920,13 @@ progress::-webkit-progress-value {
   align-items: center;
   justify-content: space-between;
   padding: 10px 2px 0;
+}
+/* Between the parts of a text. */
+.text .video {
+  margin: 4px 0 16px;
+}
+.text .video .screen p {
+  margin: 0;
 }
 .video .skip {
   margin-bottom: 8px;
@@ -1646,8 +1653,12 @@ button.grade:hover {
 .text small {
   color: var(--mute);
 }
-.text a {
+.text a[href] {
   color: var(--ink);
+}
+/* Without a network it is only words. */
+.text a:not([href]) {
+  cursor: inherit;
 }
 /* The writer's own underline marks a word, not a link. */
 .text u {

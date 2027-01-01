@@ -11,10 +11,13 @@ import { ED_FILES } from '../../src/core/announcements';
 import {
   ED_SCREENS,
   type FILES,
+  FILM,
   LECTURE,
   NEWS_SCREENS,
   NOW,
   ONE_SCREENS,
+  PANOPTO,
+  REFUSED,
   SCREENS,
   type ScreenName,
   SETTINGS_SCREENS,
@@ -54,7 +57,7 @@ beforeAll(async () => {
       port: 0,
       headers: {
         'content-security-policy':
-          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://d25zr1xy094zys.cloudfront.net https://static.au.edusercontent.com; font-src 'self'; frame-src blob: https://echo360.net.au",
+          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://d25zr1xy094zys.cloudfront.net https://static.au.edusercontent.com; font-src 'self'; frame-src blob: https://echo360.net.au https://monash.au.panopto.com https://www.youtube-nocookie.com",
       },
     },
   });
@@ -121,7 +124,8 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
     if (url.startsWith(address)) return route.continue();
     if (url.startsWith(ED_FILES) && !url.endsWith('/missing'))
       return route.fulfill(PICTURE);
-    if (url === PLAYER) return route.fulfill(MADE_UP_PLAYER);
+    if (PLAYERS.some((player) => url.startsWith(player)))
+      return route.fulfill(MADE_UP_PLAYER);
     return route.abort();
   });
   const page = await context.newPage();
@@ -170,10 +174,23 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
 
 /** Where Echo360 shows the lecture that the tests open. */
 const PLAYER = `https://echo360.net.au/lesson/${encodeURIComponent(LECTURE)}/classroom`;
+const PLAYERS = [
+  PLAYER,
+  'https://www.youtube-nocookie.com/embed/',
+  'https://monash.au.panopto.com/Panopto/Pages/Embed.aspx?',
+];
+/** Like YouTube's, it says what is wrong only once it was asked. */
 const MADE_UP_PLAYER = {
   contentType: 'text/html',
-  body: '<!doctype html><html lang="en"><title>Made up</title><main><h1>Player</h1><button>Pause</button></main></html>',
+  body: `<!doctype html><html lang="en"><title>Made up</title><main><h1>Player</h1><button>Pause</button></main><script>
+addEventListener('message', ({ data, source }) => {
+  if (JSON.parse(data).event === 'listening' && location.pathname.endsWith('/${REFUSED}'))
+    source.postMessage('{"event":"onError","info":150}', '*');
+});
+</script></html>`,
 };
+/** A lesson with videos between its texts. */
+const FILMS_AT = 'unit/moodle:1/lesson/571';
 const LECTURE_AT = `unit/moodle:1/video/${LECTURE}` as const;
 
 const PICTURE = {
@@ -439,6 +456,10 @@ describe.concurrent('every state', () => {
       (name): [ScreenName, Way] => [name, { at: LECTURE_AT }],
     ),
     ['videos', { at: 'unit/moodle:1/video/e' }],
+    ...['71', '72', '73', '74'].map((slide): [ScreenName, Way] => [
+      'videosInTexts',
+      { at: `${FILMS_AT}/${slide}` },
+    ]),
     ['videos', { at: 'unit/moodle:1/video/gone' }],
     ...[
       [IN_WEEK, LESSON, 'Where to start'] as const,
@@ -3549,7 +3570,7 @@ describe.concurrent('Announcements', () => {
     await text
       .getByText('The way there Opens on Moodle')
       .waitFor({ timeout: 5000 });
-    expect(await text.locator('a').count()).toBe(0);
+    expect(await text.getByRole('link').count()).toBe(0);
     await moodleSendsPicturesTo(page, place);
     await network(true);
     await pictureShown(page);
@@ -3776,9 +3797,17 @@ describe.concurrent('Announcements', () => {
     const page = await open('news');
     await page.context().setOffline(true);
     await page.evaluate(() => dispatchEvent(new Event('offline')));
-    await page.locator('main a').first().waitFor({ state: 'detached' });
-    expect(await page.locator('main a').count()).toBe(0);
+    await expect.poll(() => page.locator('main a[href]').count()).toBe(0);
     expect(await page.locator('.text').innerText()).toContain('the tide table');
+    // As plain words, which nobody takes for a link.
+    const word = page.locator('.text a').first();
+    expect(
+      await word.evaluate((one) => {
+        const { color, textDecorationLine } = getComputedStyle(one);
+        const around = getComputedStyle(one.parentElement as Element);
+        return [color === around.color, textDecorationLine];
+      }),
+    ).toEqual([true, 'none']);
   });
 });
 
@@ -4135,4 +4164,131 @@ describe.concurrent('the videos of a unit', () => {
     const without = await open('unit');
     expect(await button(without, /^Echo360/).count()).toBe(0);
   });
+});
+
+describe.concurrent('videos between texts', () => {
+  const boxes = (page: Page) => page.locator('.text .video');
+  const frames = (page: Page) => page.locator('.viewer iframe');
+  const sources = (page: Page) =>
+    frames(page).evaluateAll((all) =>
+      all.map((one) => (one as HTMLIFrameElement).src),
+    );
+  const YOUTUBE = `https://www.youtube-nocookie.com/embed/${FILM}?autoplay=1&enablejsapi=1&rel=0&start=90`;
+  const ON_PANOPTO = `https://monash.au.panopto.com/Panopto/Pages/Embed.aspx?id=${PANOPTO}&autoplay=true`;
+
+  test('each stands at its place, and no player is there before "Play"', async ({
+    open,
+  }) => {
+    const page = await open('videosInTexts', { at: `${FILMS_AT}/71` });
+    await boxes(page).nth(1).waitFor();
+    const more = '(opens in a new tab)';
+    expect((await page.locator('.text').innerText()).replace(/\s+/g, ' ')).toBe(
+      [
+        'First the tide.',
+        'Skip this video Play The tide comes in',
+        `The tide comes in Open on YouTube ${more}`,
+        `Then the pier, and one more if you like ${more} .`,
+        'Skip this video Play Panopto video',
+        `Panopto video Open on Panopto ${more}`,
+        'The last one is on another site.',
+        `A look-alike Opens on Ed ${more}`,
+      ].join(' '),
+    );
+    expect(await sources(page)).toEqual([]);
+    expect(
+      await page
+        .getByRole('link', { name: 'Open on YouTube' })
+        .getAttribute('href'),
+    ).toBe(`https://www.youtube.com/watch?v=${FILM}&t=90s`);
+    // One in a sentence stays a link.
+    expect(
+      await page.getByRole('link', { name: 'one more' }).getAttribute('href'),
+    ).toBe(`https://www.youtube.com/watch?v=${FILM}`);
+  });
+
+  test('"Play" loads that one alone, by keyboard, and Tab leads past it', async ({
+    open,
+  }) => {
+    const page = await open('videosInTexts', { at: `${FILMS_AT}/71` });
+    await button(page, 'Play The tide comes in').press('Enter');
+    await frames(page).waitFor();
+    expect(await sources(page)).toEqual([YOUTUBE]);
+    expect(await frames(page).getAttribute('title')).toBe('The tide comes in');
+    await button(page, 'Skip this video').first().press('Enter');
+    await page.keyboard.press('Tab');
+    expect(await focused(page)).toMatch(/^Open on YouTube/);
+    await button(page, 'Play Panopto video').press('Enter');
+    await frames(page).nth(1).waitFor();
+    expect(await sources(page)).toEqual([YOUTUBE, ON_PANOPTO]);
+    // Nothing is marked, and nothing is asked of Ed.
+    expect(await page.evaluate('window.sent')).toEqual(['opened']);
+  });
+
+  test('one that plays goes on when the network goes and comes, and the links follow', async ({
+    open,
+  }) => {
+    const page = await open('videosInTexts', { at: `${FILMS_AT}/71` });
+    await button(page, 'Play The tide comes in').press('Enter');
+    await frames(page).waitFor();
+    await frames(page).evaluate((one) => void Object.assign(one, { same: 1 }));
+    await page.context().setOffline(true);
+    await button(page, 'Needs a connection Panopto video').waitFor();
+    expect(await page.locator('.text').getByRole('link').count()).toBe(0);
+    await page.context().setOffline(false);
+    await page.getByRole('link', { name: 'one more' }).waitFor();
+    expect(
+      await frames(page).evaluate((one) => 'same' in one && one.isConnected),
+    ).toBe(true);
+  });
+
+  test('a video that its player refuses says so, with the way to it', async ({
+    open,
+  }) => {
+    const page = await open('videosInTexts', { at: `${FILMS_AT}/75` });
+    await button(page, /^Play/).press('Enter');
+    await page
+      .getByText("This video can't be played (it may be private or removed).")
+      .waitFor();
+    expect(await frames(page).count()).toBe(0);
+    await page.getByRole('link', { name: 'Open on YouTube' }).waitFor();
+    expect(await findings(page)).toEqual([]);
+  });
+
+  test('a slide that is a video shows it, and without an address the way to Ed', async ({
+    open,
+  }) => {
+    const page = await open('videosInTexts', { at: `${FILMS_AT}/72` });
+    await button(page, 'Play The pier in winter').press('Enter');
+    await frames(page).waitFor();
+    expect(await sources(page)).toEqual([ON_PANOPTO]);
+    await button(page, 'Next').press('Enter');
+    await onSlide(page, 'Not there yet');
+    expect(await page.locator('.viewer').innerText()).toMatch(
+      /Video\s+Opens on Ed/,
+    );
+    expect(await frames(page).count()).toBe(0);
+  });
+
+  test('a page of Moodle has its video too', async ({ open }) => {
+    const page = await open('unit', { at: TEXTS_AT.read });
+    await button(page, 'Play The wedge in a tank').press('Enter');
+    await frames(page).waitFor();
+    expect(await sources(page)).toEqual([YOUTUBE.replace('&start=90', '')]);
+  });
+
+  for (const width of [900, 320])
+    test(`five videos on a page fit into a window of ${width} px`, async ({
+      open,
+    }) => {
+      const page = await open('videosInTexts', {
+        at: `${FILMS_AT}/74`,
+        width,
+        height: 720,
+      });
+      expect(await boxes(page).count()).toBe(5);
+      await button(page, 'Play Short 5').press('Enter');
+      await frames(page).waitFor();
+      expect(await wide(page)).toBe(false);
+      expect(await findings(page)).toEqual([]);
+    });
 });

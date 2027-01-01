@@ -274,6 +274,15 @@ describe('Ed’s text as HTML', () => {
         '<web-snippet><web-snippet-file language="js">alert(1)</web-snippet-file></web-snippet>',
       ),
     ).toBe('<object type="web" title=""></object>');
+    // Of a video its address stays, from which the page makes the player.
+    expect(
+      html(
+        '<figure><video src="https://youtu.be/a?b=1&amp;t=2" width="9" title="Tide"/></figure>',
+      ),
+    ).toBe(
+      '<p><object type="video" title="Tide" data="https://youtu.be/a?b=1&#38;t=2"></object></p>',
+    );
+    expect(html('<video/>')).toBe('<object type="video" title=""></object>');
     expect(html('<hologram>Words</hologram>')).toBe(
       'Words<object type="other" title=""></object>',
     );
@@ -422,6 +431,7 @@ describe('lessons', () => {
     expect(after).toBe(before);
   });
 
+  const VIDEO = 'https://www.youtube.com/watch?v=aB3_-fGh1jK';
   test('each kind of slide keeps what can be shown, and an unknown one its name', () => {
     const words =
       '<document version="2.0"><paragraph>Do this.</paragraph></document>';
@@ -445,6 +455,9 @@ describe('lessons', () => {
           { id: 9, type: 'constructor', content: '' },
           { id: 10, content: '' },
           { id: 11, is_hidden: true },
+          { id: 12, type: 'video', content: '', video_url: VIDEO },
+          { id: 13, type: 'video', content: '', video_url: 'soon' },
+          { id: 14, content: '', video_url: VIDEO },
         ],
       }),
       1,
@@ -486,6 +499,21 @@ describe('lessons', () => {
       {
         id: 10,
         name: 'Made-up slide 10',
+        kind: 'text',
+        done: false,
+        html: '',
+      },
+      {
+        id: 12,
+        name: 'Made-up slide 12',
+        kind: 'video',
+        done: false,
+        video: VIDEO,
+      },
+      { id: 13, name: 'Made-up slide 13', kind: 'video', done: false },
+      {
+        id: 14,
+        name: 'Made-up slide 14',
         kind: 'text',
         done: false,
         html: '',
