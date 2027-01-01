@@ -1,17 +1,23 @@
 import { describe, expect, test } from 'vitest';
 import {
   type GradeItem,
+  gradedOf,
+  gradedToMiss,
   gradesToKeep,
   mayBeSaved,
+  newGrades,
   partsOf,
   percentInName,
   readPercent,
+  type SavedGraded,
   type SavedGrades,
   sumOf,
+  timesToRead,
   totalOf,
   worthToSave,
 } from './grades';
 import { pointInTime } from './time';
+import type { SortedUnit } from './units';
 
 let ids = 0;
 const item = (name: string, more: Partial<GradeItem> = {}): GradeItem => {
@@ -373,5 +379,79 @@ describe('what the student types and saves (A-20)', () => {
       [`item:${first.id}`, 'Quiz 1 (10%)'],
       ['quizzes', 'Quiz 2'],
     ]);
+  });
+});
+
+describe('new grades (P-13)', () => {
+  const HOUR = 60 * 60 * 1000;
+  const now = pointInTime(Date.UTC(2026, 10, 15));
+  const ago = (hours: number) => pointInTime(now - hours * HOUR);
+  const unit: SortedUnit = {
+    id: 'moodle:1',
+    code: 'ABC1001',
+    name: 'Made up',
+    on: ['moodle'],
+  };
+  const work = essay('Essay', { cmid: 5, mark: '7.00', points: 7, max: 10 });
+  const known = (more: Partial<SavedGraded> = {}) =>
+    new Map<string, SavedGraded>([
+      ['moodle:5', { id: 'moodle:5', mark: '7.00', ...more }],
+    ]);
+
+  test('a mark is new for 24 hours from when it was given, the newest first', () => {
+    const given = [25, 23, 2, 24].map((hours) => ({
+      unit,
+      item: work,
+      at: ago(hours),
+    }));
+    expect(newGrades(given, now).map(({ at }) => at)).toEqual([
+      ago(2),
+      ago(23),
+    ]);
+  });
+
+  test('one without a time, or whose time belongs to another mark, is not new', () => {
+    expect(gradedOf(unit, [work], known({ at: ago(2) }))).toEqual([
+      { unit, item: work, at: ago(2) },
+    ]);
+    for (const other of [
+      known(),
+      known({ at: ago(2), mark: '6.00' }),
+      new Map<string, SavedGraded>(),
+    ])
+      expect(gradedOf(unit, [work], other)).toEqual([]);
+  });
+
+  test('each mark of an assignment is asked for once, and a changed one again', () => {
+    const asked = (item: GradeItem, saved = known()) =>
+      timesToRead([item], saved, now);
+    expect(asked(work, new Map())).toEqual(['moodle:5']);
+    expect(asked(work)).toEqual([]);
+    expect(asked(work, known({ at: ago(2) }))).toEqual([]);
+    expect(asked({ ...work, mark: '8.00' })).toEqual(['moodle:5']);
+  });
+
+  test('a quiz, an assignment without a mark and a line without a page are not asked for', () => {
+    const { mark: _, ...open } = work;
+    const { cmid: __, ...nowhere } = work;
+    const other = quiz('Quiz', { cmid: 6, mark: '7.00' });
+    expect(timesToRead([open, nowhere, other], new Map(), now)).toEqual([]);
+  });
+
+  test('a page that could not be read is tried again for a day', () => {
+    const miss = (mark: string, saved?: SavedGraded, at = now) =>
+      gradedToMiss('moodle:5', mark, saved, at);
+    const first = miss('7.00', undefined, ago(23));
+    expect(first).toEqual({
+      id: 'moodle:5',
+      mark: '7.00',
+      missedSince: ago(23),
+    });
+    expect(timesToRead([work], known(first), now)).toEqual(['moodle:5']);
+    // It counts from the first time, and anew for another mark.
+    expect(miss('7.00', first).missedSince).toBe(ago(23));
+    expect(miss('8.00', first).missedSince).toBe(now);
+    const old = known(miss('7.00', undefined, ago(24)));
+    expect(timesToRead([work], old, now)).toEqual([]);
   });
 });

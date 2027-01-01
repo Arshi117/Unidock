@@ -37,7 +37,7 @@ P-33 was shown to the owner in plan 6 and dropped, so its number is not used aga
 |---|---|---|---|---|---|
 | .1 | Every mark of a unit | P0 | "Grades" on the page of a unit: all items, marks, groups and feedback | P-34, stored | built |
 | .2 | Percentages, and the total so far | P0 | check or add the percentages once, and see "Course total so far" | .1; P-35, stored | built |
-| .3 | New grades on Today | P1 | an assignment graded in the last day stands on Today with its mark | .1 | not started |
+| .3 | New grades on Today | P1 | an assignment graded in the last day stands on Today with its mark | .1 | built |
 | .4 | Percentages from Moodle's column | P2 | they stand there locked, and replace yours once, with a notice | a unit that shows the column | left out |
 
 **Why this order**: the others need the marks of .1. **.1 is also the riskiest**: it reads far more of a page that Unidock uses only for "above 0", and a wrong group or highest mark makes every total wrong. The look lowered that risk. .2 comes before .3 because it answers "How am I doing?" and asks Moodle for nothing new.
@@ -95,7 +95,7 @@ P-33 was shown to the owner in plan 6 and dropped, so its number is not used aga
 
 ## .3 · New grades on Today
 
-1. **Status**: not started.
+1. **Status**: built, 2027-01-01. Checked by the tests named in point 6 and by breaking the code on purpose in 14 places, each noticed by a test. Also changed, beyond point 3: `src/pages/Grades.tsx`, which gives Today the way a mark is written. `src/core/jobs.ts` and `src/pages/App.tsx` needed no change. A page that could not be read is tried again for a day and then left, because its mark is no longer new. Not checked: how long the first sync takes with the pages of all graded assignments, and the next real grade, which are the owner's look.
 2. **Waits for**: .1.
 3. **Files**: new `src/connectors/moodle-assignment.ts`. Changed: `src/connectors/` (`gate`, `moodle`, `moodle.fixture`), `src/core/` (`grades`, `material`, `jobs`), `src/store/` (`database`, `grades`, `material`), `src/sync/run.ts`, `src/pages/` (`App`, `Today`, texts, styles), their tests, `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (P-13 rule 1, P-18, S-03, D-08, D-12):

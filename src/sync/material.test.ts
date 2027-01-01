@@ -16,6 +16,7 @@ import {
   type MadeUpActivity,
   type MadeUpMoodle,
   madeUpGate,
+  noGradePage,
   quiz,
   quizWork,
 } from '../connectors/moodle.fixture';
@@ -815,5 +816,157 @@ describe('what Today lists of the material (P-30)', () => {
     await sync([], { courses: [], events: [] });
     await edWasRead();
     expect((await gaps()).isAll).not.toBe(true);
+  });
+});
+
+describe('when an assignment was graded (P-13, D-12)', () => {
+  const ON = 'Sunday, 15 November 2026, 9:00 AM';
+  const graded = (more: Partial<MadeUpActivity> = {}): MadeUpActivity => ({
+    ...essayWork,
+    completion: 0,
+    way: 'manual',
+    mark: '7.00',
+    gradedOn: ON,
+    ...more,
+  });
+  const opened = (requests: readonly MoodleRequest[]) =>
+    requests.flatMap((one) => ('assignment' in one ? one.assignment : []));
+  const now = async () => {
+    const { graded = [], gradesUnread } = (await readStocks(database)) ?? {};
+    return {
+      new: graded.map(({ unit, item, at }) => [unit.code, item.mark, at]),
+      unread: gradesUnread,
+    };
+  };
+  const AT = Date.parse('2026-11-14T22:00:00Z');
+  const instead =
+    (answer: ReturnType<typeof callAnswer>) => (request: MoodleRequest) =>
+      'assignment' in request ? answer : undefined;
+
+  test('its page is opened once, and only the time is kept', async () => {
+    const { requests } = await sync([graded()]);
+    expect(opened(requests)).toEqual([1011]);
+    expect(await now()).toEqual({
+      new: [['ABC1234', '7.00', AT]],
+      unread: [],
+    });
+    expect(await database.graded.toArray()).toEqual([
+      { id: 'moodle:1011', mark: '7.00', at: AT },
+    ]);
+    expect(await everything()).not.toContain('Nobody');
+    expect(opened((await sync([graded()])).requests)).toEqual([]);
+  });
+
+  test('such pages come after everything that is read', async () => {
+    const text = item(11, { way: 'manual', text: '<p>Words</p>' });
+    const { requests } = await sync([graded(), text]);
+    expect(requests.at(-1)).toEqual({ assignment: 1011 });
+    expect(requests).toContainEqual({ text: 'page', cmid: 11 });
+  });
+
+  test('another mark is asked for again, and has the time of its own', async () => {
+    await sync([graded()]);
+    const again = graded({
+      mark: '9.00',
+      gradedOn: 'Sunday, 15 November 2026, 10:00 AM',
+    });
+    expect(opened((await sync([again])).requests)).toEqual([1011]);
+    expect((await now()).new).toEqual([['ABC1234', '9.00', AT + 60 * MINUTE]]);
+  });
+
+  test('without a time it is in its unit only, and not asked for again', async () => {
+    for (const mark of ['7.00', '8.00']) {
+      const one = graded({
+        mark,
+        gradedOn: mark === '7.00' ? 'some day' : undefined,
+      } as Partial<MadeUpActivity>);
+      expect(opened((await sync([one])).requests)).toEqual([1011]);
+      expect((await now()).new).toEqual([]);
+      expect(opened((await sync([one])).requests)).toEqual([]);
+    }
+    const page = await readUnit(database, 'moodle:101');
+    expect(page?.grades?.items).toMatchObject([{ mark: '8.00' }]);
+  });
+
+  test('a page that viewing ticks, or may tick, is never opened', async () => {
+    for (const way of ['viewing', 'strange', undefined] as const) {
+      const { way: _, ...rest } = graded();
+      const { requests } = await sync([way ? { ...rest, way } : rest]);
+      expect(opened(requests)).toEqual([]);
+      clock += 8 * DAY;
+    }
+  });
+
+  test('a quiz and an assignment without a mark are not opened', async () => {
+    const { mark: _, ...open } = graded();
+    const marked = { ...quizWork, mark: '5.00', way: 'manual' as const };
+    expect(opened((await sync([open, marked])).requests)).toEqual([]);
+  });
+
+  test('a page that is refused is tried twice in a sync, and in later ones for a day', async () => {
+    const refused = { instead: instead(callFailure('nopermissions')) };
+    expect(opened((await sync([graded()], refused)).requests)).toEqual([
+      1011, 1011,
+    ]);
+    expect((await now()).new).toEqual([]);
+    clock += 12 * 60 * MINUTE;
+    expect(opened((await sync([graded()])).requests)).toEqual([1011]);
+    expect((await now()).new).toHaveLength(1);
+
+    const other = graded({ mark: '8.00' });
+    await sync([other], refused);
+    clock += DAY;
+    expect(opened((await sync([other], refused)).requests)).toEqual([]);
+  });
+
+  test('signed out or too many requests: nothing is noted, and the next sync asks', async () => {
+    for (const answer of [
+      { kind: 'text', status: 429, text: '' } as const,
+      // The data call then says that nobody is signed in.
+      { kind: 'redirect' } as const,
+    ]) {
+      const { graded: table } = database;
+      await table.clear();
+      let isOut = false;
+      const { requests } = await sync([graded()], {
+        instead: (request) => {
+          if ('assignment' in request) {
+            isOut = answer.kind === 'redirect';
+            return answer;
+          }
+          return isOut && 'call' in request
+            ? callFailure('servicerequireslogin')
+            : undefined;
+        },
+      });
+      expect(opened(requests)).toEqual([1011]);
+      expect(await table.count()).toBe(0);
+      expect(opened((await sync([graded()])).requests)).toEqual([1011]);
+      expect((await now()).new).toHaveLength(1);
+    }
+  });
+
+  test('of a completed unit nothing is opened or new', async () => {
+    await sync([graded()]);
+    await move('completed');
+    expect((await now()).new).toEqual([]);
+    const other = [graded({ mark: '8.00' })];
+    expect(opened((await sync(other)).requests)).toEqual([]);
+    expect(opened((await alone(other)).requests)).toEqual([]);
+  });
+
+  test('a unit whose grades were not read is named, and one without a grade page is not', async () => {
+    const answer = (status: number) => ({
+      instead: (request: MoodleRequest) =>
+        'list' in request && request.list === 'grades' && request.unitId === 101
+          ? status === 404
+            ? noGradePage()
+            : ({ kind: 'text', status, text: '' } as const)
+          : undefined,
+    });
+    await sync([graded(), quizWork], answer(404));
+    expect((await now()).unread).toEqual([]);
+    await sync([graded(), quizWork], answer(403));
+    expect((await now()).unread).toEqual(['ABC1234']);
   });
 });

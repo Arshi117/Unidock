@@ -1334,6 +1334,20 @@ button.grade:hover {
 .today .notice:not(.unread) > .icon {
   color: inherit;
 }
+.notice.graded {
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+}
+.notice .score {
+  max-width: 130px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.notice .score small {
+  display: inline;
+  font-weight: 500;
+}
 .piece:has(> :popover-open) > .notice {
   background: var(--clay);
   box-shadow: var(--pressed-in);

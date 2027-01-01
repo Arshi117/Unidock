@@ -58,6 +58,11 @@ export type MoodleRequest =
    */
   | { readonly text: keyof typeof TEXTS; readonly cmid: number }
   /**
+   * The page of one assignment, for the time of its mark. The same rule says
+   * when (D-12).
+   */
+  | { readonly assignment: number }
+  /**
    * One page of the list in the announcement forum. moodle-announcements.ts
    * says which forum that is; no other one is asked for (N-05).
    */
@@ -205,6 +210,14 @@ function build(request: MoodleRequest | EdRequest): [URL, RequestInit] {
     if (!Number.isSafeInteger(cmid) || cmid < 1) throw refused('item');
     const url = new URL(TEXTS[text], MOODLE_ORIGIN);
     url.searchParams.set('id', String(cmid));
+    return [url, { method: 'GET' }];
+  }
+  if ('assignment' in request) {
+    const { assignment } = request;
+    if (!Number.isSafeInteger(assignment) || assignment < 1)
+      throw refused('assignment');
+    const url = new URL('/mod/assign/view.php', MOODLE_ORIGIN);
+    url.searchParams.set('id', String(assignment));
     return [url, { method: 'GET' }];
   }
   if ('forumId' in request) {

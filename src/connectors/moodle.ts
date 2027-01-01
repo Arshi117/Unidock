@@ -4,7 +4,12 @@ import type { FoundDate, Item, Progress, Unit } from '../core/deadlines';
 import type { MonthFound, UnitWork } from '../core/jobs';
 import type { Piece, Section, TextFound, WeekFound } from '../core/material';
 import { type Read, type Reason, read, unread } from '../core/reading';
-import { fromUnixSeconds, isZone, type Month } from '../core/time';
+import {
+  fromUnixSeconds,
+  isZone,
+  type Month,
+  type PointInTime,
+} from '../core/time';
 import { MOODLE_ORIGIN, unitCode } from '../university/monash';
 import type { Answer, Gate, MoodleCall, MoodleRequest } from './gate';
 import {
@@ -13,6 +18,7 @@ import {
   readForumPage,
   readPost,
 } from './moodle-announcements';
+import { readGradedAt } from './moodle-assignment';
 import { type GradePage, readGrades } from './moodle-grades';
 import { type Line, type ListKind, pageNumber, readList } from './moodle-lists';
 import { readFolderPage, readTextPage, readWeek } from './moodle-material';
@@ -65,6 +71,12 @@ export interface Moodle {
     unitId: number,
     item: Pick<Piece, 'id' | 'module'>,
   ): Promise<Read<TextFound>>;
+  /** Opens the page of an assignment, which may tick it as viewed. */
+  gradedAt(
+    session: Session,
+    unitId: number,
+    id: Piece['id'],
+  ): Promise<Read<{ at?: PointInTime }>>;
 }
 
 export function createMoodle(gate: Gate): Moodle {
@@ -247,6 +259,13 @@ export function createMoodle(gate: Gate): Moodle {
       return module === 'page'
         ? readTextPage(text.value, cmid)
         : readFolderPage(text.value, cmid);
+    },
+    async gradedAt(session, unitId, id) {
+      const assignment = Number(id.slice('moodle:'.length));
+      const text = await pageText(session, unitId, { assignment });
+      return text.ok
+        ? readGradedAt(text.value, assignment, session.timeZone)
+        : text;
     },
   };
 }

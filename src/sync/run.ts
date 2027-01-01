@@ -52,6 +52,7 @@ import {
   readEdState,
   saveCourses,
 } from '../store/ed';
+import { saveGraded } from '../store/grades';
 import {
   beginMaterial,
   endMaterial,
@@ -206,7 +207,11 @@ async function readPiece(
   const { unitId, week, item } = ask;
   const tries = job.tries + 1;
   let reason: Reason | undefined;
-  if (item) {
+  if (item?.module === 'assign') {
+    const graded = await moodle.gradedAt(session, unitId, item.id);
+    if (!graded.ok) reason = graded.reason;
+    else await saveGraded(database, unitId, item.id, graded.value, at);
+  } else if (item) {
     const text = await moodle.text(session, unitId, item);
     if (!text.ok) reason = text.reason;
     else if (!(await saveText(database, unitId, item, text.value, at)))
@@ -220,7 +225,7 @@ async function readPiece(
   if (!reason) return { ...job, tries, found: true };
   // Trouble of the whole site says nothing about this page.
   const isOwn = !isOfSite(reason) && online();
-  if (isOwn && tries > 1) await noteMissed(database, ask);
+  if (isOwn && tries > 1) await noteMissed(database, ask, at);
   return { ...job, tries, reason };
 }
 

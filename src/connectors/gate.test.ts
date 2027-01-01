@@ -111,6 +111,8 @@ test.each([
   { text: 'toString', cmid: 11 },
   { text: 'page', cmid: '11&forceview=1' },
   { text: 'page', cmid: 0 },
+  { assignment: 0 },
+  { assignment: '11&action=grader' },
   { call: 'mod_forum_set_subscription_state', args: {}, sesskey: 'k' },
   {
     call: 'core_completion_update_activity_completion_status_manually',

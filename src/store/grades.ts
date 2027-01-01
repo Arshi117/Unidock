@@ -1,7 +1,10 @@
 import {
+  gradedToMiss,
   gradesToKeep,
   mayBeSaved,
   type PartWorth,
+  type SavedGraded,
+  timesToRead,
   worthToSave,
 } from '../core/grades';
 import type { UnitGrades } from '../core/jobs';
@@ -41,5 +44,43 @@ export function saveWorth(
     const { items = [] } = (await grades.get(unit)) ?? {};
     if (items.length === 0) throw new Error('This unit has no grades');
     await worths.put(worthToSave(unit, items, parts));
+  });
+}
+
+/** What is known of the times of marks, by the assignment. */
+export const readGraded = async ({ graded }: Database) =>
+  new Map((await graded.toArray()).map((one) => [one.id as string, one]));
+
+/** The assignments of a unit whose page has to say when they were graded. */
+export async function readTimesAsked(
+  database: Database,
+  unitId: number,
+  at: PointInTime,
+): Promise<SavedGraded['id'][]> {
+  const { items = [] } = (await database.grades.get(moodleUnit(unitId))) ?? {};
+  return timesToRead(items, await readGraded(database), at);
+}
+
+/**
+ * Keeps the time for the mark that is there now, or that the page could not be
+ * read (`found` is missing).
+ */
+export function saveGraded(
+  database: Database,
+  unitId: number,
+  id: SavedGraded['id'],
+  found: Readonly<{ at?: PointInTime }> | undefined,
+  at: PointInTime,
+): Promise<void> {
+  const { grades, graded } = database;
+  return database.transaction('rw', [grades, graded], async () => {
+    const { items = [] } = (await grades.get(moodleUnit(unitId))) ?? {};
+    const mark = items.find(({ cmid }) => `moodle:${cmid}` === id)?.mark;
+    if (mark === undefined) return;
+    await graded.put(
+      found
+        ? { id, mark, ...found }
+        : gradedToMiss(id, mark, await graded.get(id), at),
+    );
   });
 }

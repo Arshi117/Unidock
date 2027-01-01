@@ -24,7 +24,8 @@ import type { SortedUnit, UnitKey } from './units';
  *   read takes it back, but a date on the lesson opens that again (P-30, P-32).
  * - The background reads a text only when the page of its week, read in the
  *   same sync, says that viewing does not tick it (P-15 rule 4). Whatever is
- *   not known for sure waits for the student.
+ *   not known for sure waits for the student. The same holds for the page of an
+ *   assignment, which is opened only for the time of its mark (D-12).
  */
 export type Piece = Readonly<{
   id: `moodle:${number}`;
@@ -258,10 +259,10 @@ export const isBetween = ({ module }: Pick<Piece, 'module'>) =>
  * Whether the background may read it. What the two places say of it has to
  * agree; where they do not, viewing may tick it.
  */
+const isUntouched = (piece: Piece, part: Part | undefined): boolean =>
+  piece.open && (piece.tracked ? part?.way === 'manual' : part?.way === 'none');
 export const mayRead = (piece: Piece, part: Part | undefined): boolean =>
-  isText(piece) &&
-  piece.open &&
-  (piece.tracked ? part?.way === 'manual' : part?.way === 'none');
+  isText(piece) && isUntouched(piece, part);
 
 const here = (week: Week) =>
   piecesOf(week.sections).filter((piece) => !piece.gone);
@@ -304,6 +305,8 @@ export type Ask = Readonly<{
 export function materialToRead(
   { unitId, sections, weeks, texts }: Shelf,
   at: PointInTime,
+  /** Assignments whose page says when they were graded (see grades.ts). */
+  graded: readonly string[] = [],
 ): Ask[] {
   return weeksOf(sections).flatMap((week): Ask[] => {
     const pieces = here(week).filter(({ open }) => open);
@@ -313,6 +316,8 @@ export function materialToRead(
     const items = pieces
       .filter((piece) => {
         const part = saved?.parts[piece.id];
+        if (piece.module === 'assign')
+          return graded.includes(piece.id) && isUntouched(piece, part);
         if (!mayRead(piece, part) || part?.files) return false;
         const text = texts.get(piece.id);
         return isOld(text, at) || text?.name !== piece.name;

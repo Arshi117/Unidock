@@ -451,6 +451,17 @@ const scoreOf = ({ mark, points, max }: GradeItem): Score =>
     ? { mark: points, max }
     : { mark };
 
+/** The mark alone, such as "62.5 / 80" or "Satisfactory". */
+export function MarkOf({ item }: { item: GradeItem }) {
+  const { mark, max } = scoreOf(item);
+  return (
+    <>
+      {typeof mark === 'number' ? exact.format(mark) : mark}
+      {max !== undefined && <small> / {exact.format(max)}</small>}
+    </>
+  );
+}
+
 /** The numbers at the right of a row, each with its name for who needs it. */
 function Numbers({
   mark,

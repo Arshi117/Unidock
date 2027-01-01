@@ -6,6 +6,7 @@ import type {
 import { onToday } from '../core/boxes';
 import type { Command } from '../core/commands';
 import type { DeadlineLists } from '../core/deadlines';
+import { type Graded, newGrades } from '../core/grades';
 import {
   itemPath,
   materialToDo,
@@ -16,6 +17,7 @@ import {
 } from '../core/material';
 import type { PointInTime } from '../core/time';
 import type { Stocks } from '../store/material';
+import { MOODLE_ORIGIN } from '../university/monash';
 import { Elsewhere, loadingSite, Missing, NAMES } from './Announcements';
 import { Cleaned } from './Cleaned';
 import {
@@ -26,6 +28,7 @@ import {
   useMarking,
   WIDE,
 } from './Deadlines';
+import { MarkOf } from './Grades';
 import { Ink } from './ink';
 import { useLook } from './look';
 import {
@@ -76,8 +79,7 @@ type Props = {
 };
 
 /**
- * Today (S-03), the first page. New grades have no panel until Unidock reads
- * them: an empty one would say that there are none (H-03).
+ * Today (S-03), the first page.
  */
 export function Today({
   lists,
@@ -122,6 +124,18 @@ export function Today({
             lists && (
               <Panel>
                 <Title>{t.unreadNews}</Title>
+                <p className="note">{t.notReadYet}</p>
+              </Panel>
+            )
+          )}
+          {stocks ? (
+            <Grades stocks={stocks} />
+          ) : updating ? (
+            <Bars title={t.newGrades} n={1} />
+          ) : (
+            lists && (
+              <Panel>
+                <Title>{t.newGrades}</Title>
                 <p className="note">{t.notReadYet}</p>
               </Panel>
             )
@@ -276,6 +290,89 @@ function Letter({ row }: { row: AnnouncementRow }) {
       <div className="actions">
         <MoodleLink path={row.link} className="button">
           {fill(t.openOn, { site })}
+        </MoodleLink>
+        <button type="button" className="button" onClick={closeCard}>
+          {t.close}
+        </button>
+        {!online && <span className="need">{t.needsConnection}</span>}
+      </div>
+    </WithCard>
+  );
+}
+
+/** What Moodle says was graded in the last 24 hours (P-13). */
+function Grades({ stocks: { graded, gradesUnread } }: { stocks: Stocks }) {
+  const { t, now } = useLook();
+  const rows = newGrades(graded, now).map((one) => ({
+    ...one,
+    id: `${one.unit.id}/${one.item.id}`,
+  }));
+  return (
+    <Panel>
+      <Title count={rows.length || undefined}>{t.newGrades}</Title>
+      <Short rows={rows} cap={SHOWN}>
+        {(row) => <NewGrade row={row} />}
+      </Short>
+      {gradesUnread.length > 0 && (
+        <p className="note">
+          {fill(t.gradesNotRead, { units: gradesUnread.join(t.comma) })}
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+function NewGrade({ row: { unit, item, at } }: { row: Graded }) {
+  const { t, write, online } = useLook();
+  const path = `/mod/assign/view.php?id=${item.cmid}`;
+  return (
+    <WithCard
+      label={item.name}
+      cardClass="card letter"
+      lazy
+      button={
+        <>
+          <span className="icon" aria-hidden="true">
+            <Ink name="assignment" />
+          </span>
+          <span>
+            <b>{item.name}</b>
+            <small>{unit.code}</small>
+          </span>
+          <span className="score">
+            <MarkOf item={item} />
+          </span>
+        </>
+      }
+      buttonProps={{ className: 'notice graded' }}
+    >
+      <p className="kind">
+        {[t.grade, `${unit.code} ${unit.name}`].join(t.comma)}
+      </p>
+      <h3>{item.name}</h3>
+      <p className="when">
+        <b>
+          <MarkOf item={item} />
+        </b>
+        <br />
+        {fill(t.gradedAt, { time: write.full(at) })}
+      </p>
+      {item.feedback && (
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a long text is scrolled by keyboard
+        <section className="words" aria-label={item.name} tabIndex={0}>
+          <Cleaned
+            html={item.feedback}
+            link={new URL(path, MOODLE_ORIGIN).href}
+            site="Moodle"
+          />
+        </section>
+      )}
+      <div className="actions">
+        <a className="button" href={unitAddress(unit.id, 'grades')}>
+          {t.allGrades}
+        </a>
+        <MoodleLink path={path} className="button">
+          {t.openOnMoodle}
         </MoodleLink>
         <button type="button" className="button" onClick={closeCard}>
           {t.close}

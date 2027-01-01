@@ -6,7 +6,12 @@ import {
   type Tick,
   withLessons,
 } from '../core/deadlines';
-import type { SavedGrades, SavedWorth } from '../core/grades';
+import {
+  type Graded,
+  gradedOf,
+  type SavedGrades,
+  type SavedWorth,
+} from '../core/grades';
 import { planMaterial } from '../core/jobs';
 import {
   type Ask,
@@ -57,6 +62,7 @@ import {
   type SiteState,
   siteState,
 } from './database';
+import { readGraded, readTimesAsked, saveGraded } from './grades';
 import { readMoves, readOverview } from './moodle';
 
 /** What the page of one unit shows beside its name (S-06). */
@@ -211,6 +217,7 @@ const tablesOf = (database: Database) => [
   database.tasks,
   database.grades,
   database.worths,
+  database.graded,
 ];
 
 /** Calls `show` now and after every change. Gives back how to stop. */
@@ -256,6 +263,9 @@ export type Stocks = Readonly<{
   old: readonly string[];
   /** All of it was read, so that an empty list means nothing is left (H-03). */
   isAll: boolean;
+  /** The marks with a time, and units whose grades could not be read (P-13). */
+  graded: readonly Graded[];
+  gradesUnread: readonly string[];
 }>;
 
 /**
@@ -267,10 +277,12 @@ export async function readStocks(
 ): Promise<Stocks | undefined> {
   // These come first: the overview is a long read, and Dexie can lose the
   // transaction of the page after one.
-  const [ticks, materials, courses] = await Promise.all([
+  const [ticks, materials, courses, pages, times] = await Promise.all([
     database.ticks.toArray(),
     database.material.toArray(),
     database.lessons.toArray(),
+    database.grades.toArray(),
+    readGraded(database),
   ]);
   const { units, lastRead, ed } = await readOverview(database);
   if (!units || !lastRead) return undefined;
@@ -298,6 +310,8 @@ export async function readStocks(
       ...(list ? { list } : {}),
     };
   });
+  const gradesOf = new Map(pages.map((one) => [one.id, one]));
+  const onMoodle = units.semester.filter(({ on }) => on.includes('moodle'));
   // Without its list of courses nobody knows which units have lessons there.
   if (ed.lastRead === undefined) notRead.push('Ed');
   return {
@@ -307,6 +321,13 @@ export async function readStocks(
     old,
     isAll:
       units.semester.length > 0 && notRead.length === 0 && old.length === 0,
+    graded: onMoodle.flatMap((unit) =>
+      gradedOf(unit, gradesOf.get(unit.id)?.items ?? [], times),
+    ),
+    gradesUnread: onMoodle.flatMap(({ id, code }) => {
+      const page = gradesOf.get(id);
+      return !page || page.unread ? code : [];
+    }),
   };
 }
 
@@ -346,9 +367,14 @@ export async function readAsks(
   for (const { id } of await database.units.orderBy('id').toArray()) {
     if (moves.get(moodleUnit(id))?.to === 'completed') continue;
     const shelf = await readShelf(database, id);
-    if (shelf) asks.push(...materialToRead(shelf, at));
+    if (!shelf) continue;
+    const graded = await readTimesAsked(database, id, at);
+    asks.push(...materialToRead(shelf, at, graded));
   }
-  return asks;
+  // The first sync opens the page of every assignment with a mark, so these
+  // wait until all that is to be read has come (D-08).
+  const isLast = ({ item }: Ask) => Number(item?.module === 'assign');
+  return asks.toSorted((a, b) => isLast(a) - isLast(b));
 }
 
 /** The jobs of the sync that began at `at`, and no others. */
@@ -451,8 +477,14 @@ export function saveText(
 }
 
 /** Notes what could not be read in this sync, after its second try (P-21). */
-export function noteMissed(database: Database, ask: Ask): Promise<void> {
+export async function noteMissed(
+  database: Database,
+  ask: Ask,
+  at: PointInTime,
+): Promise<void> {
   const { unitId, week, item } = ask;
+  if (item?.module === 'assign')
+    return saveGraded(database, unitId, item.id, undefined, at);
   const unit = moodleUnit(unitId);
   const { weeks, texts } = database;
   return database.transaction('rw', [weeks, texts], async () => {

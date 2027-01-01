@@ -83,7 +83,8 @@ Each check is listed as: name, command, what it proves, when to run it.
   - axe finds no fault, and no text on glass is fainter than AA against the least favourable point behind it;
   - every control is reached by keyboard and shows a ring, a card gives the focus back, and nothing is wider than the window from 1440 down to 320 px;
   - what each state says and what it must not say; the page keeps to the extension's own content rules and reaches no address outside;
-  - Today shows of the next 7 days what Deadlines shows, and no state of it says a word on grades, which it does not show yet;
+  - Today shows of the next 7 days what Deadlines shows, and no state of it says a word on marking read, which Unidock cannot do yet;
+  - "New grades" on Today shows only what was graded in the last 24 hours, with the mark, and names the units whose grades were not read;
   - the grades of a unit show each part with its mark, highest mark and feedback, and no grades, no grade page and a page that was not read are three different sentences;
   - percentages are typed and saved by keyboard, count only after "Save", and the page says when the total is missing or not complete;
   - the page of a unit says what was not read, what is not open and what is gone, and leads to Moodle or Ed for what Unidock does not show.

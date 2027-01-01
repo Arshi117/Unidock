@@ -650,6 +650,11 @@ export const TODAY_SCREENS = {
       { units: [], notRead: ['ABC1004', 'Ed'], old: ['ABC1003'], isAll: false },
       pressed,
     ),
+  /** Graded 2, 23 and 25 hours ago, in points and in words (P-13). */
+  todayGrades: (...pressed: Pressed) =>
+    withStocks({ graded: gradedAgo(25, 23, 2) }, pressed),
+  todayGradesUnread: (...pressed: Pressed) =>
+    withStocks({ gradesUnread: ['ABC1002', 'ABC1003'] }, pressed),
   /** A hundred at once, some with long names. */
   todayManyMaterials: (...pressed: Pressed) =>
     withStocks({ units: [stockOf(4, MANY_PIECES)] }, pressed),
@@ -1456,6 +1461,23 @@ const ALL_READ: Stocks = {
   notRead: [],
   old: [],
   isAll: true,
+  graded: [],
+  gradesUnread: [],
+};
+/** The marked assignments of the first unit, graded so many hours ago. */
+const gradedAgo = (...hours: number[]): Stocks['graded'] => {
+  const { unit } = stockOf(1, []);
+  const works = [
+    ...GRADES.items.filter(
+      ({ module, mark }) => module === 'assign' && mark !== undefined,
+    ),
+    grade('Safety briefing', 'assign', 'Satisfactory'),
+  ];
+  return hours.map((ago, n) => {
+    const item = works[n];
+    if (!item) throw new Error('No assignment with a mark is left');
+    return { unit, item, at: pointInTime(NOW - ago * 60 * 60_000) };
+  });
 };
 const stockOf = (
   unitId: number,

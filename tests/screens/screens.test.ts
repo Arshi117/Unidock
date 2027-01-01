@@ -1435,7 +1435,7 @@ describe.concurrent('Today', () => {
   }) => {
     const page = await open('todayEmpty');
     expect(await page.locator('main').innerText()).toBe(
-      'Wednesday 14 October\nDue in the next 7 days\nUnread announcements\nMaterials to do',
+      'Wednesday 14 October\nDue in the next 7 days\nUnread announcements\nNew grades\nMaterials to do',
     );
     await updated(page).waitFor();
   });
@@ -1446,8 +1446,9 @@ describe.concurrent('Today', () => {
     const words = async (name: ScreenName) =>
       (await open(name, { at: 'today' })).locator('main').innerText();
     for (const [state, busy] of [
-      ['loading', 3],
-      ['todayMoodleLoading', 2],
+      // One for each of the four lists (S-03).
+      ['loading', 4],
+      ['todayMoodleLoading', 3],
     ] as const) {
       const page = await open(state, { at: 'today' });
       expect(await page.locator('main [aria-busy=true]').count()).toBe(busy);
@@ -1463,7 +1464,7 @@ describe.concurrent('Today', () => {
       /Due in|Unread ann|quiz|Materials/,
     );
     expect(await words('todayNewsNotRead')).toMatch(
-      /Unread announcements\s+Not read yet\s+Materials to do\s+Not read yet/,
+      /Unread announcements\s+Not read yet\s+New grades\s+Not read yet\s+Materials to do\s+Not read yet/,
     );
     expect(await words('todayEdLoading')).toContain('Ed is still loading.');
     expect(await words('todayMoodleLoading')).toContain(
@@ -1706,6 +1707,60 @@ describe.concurrent('Today', () => {
     );
   });
 
+  const newGrades = (page: Page) =>
+    page.locator('.today section', { hasText: 'New grades' });
+
+  test('an assignment graded in the last 24 hours stands there with its mark, by keyboard (P-13)', async ({
+    open,
+  }) => {
+    const page = await open('todayGrades');
+    const panel = newGrades(page);
+    expect(await panel.locator('.heading').innerText()).toMatch(
+      /^New grades\s+2$/,
+    );
+    const rows = panel.locator('li .notice');
+    expect(
+      (await rows.allInnerTexts()).map((text) =>
+        text.replace(/\s*\n\s*/g, ' | '),
+      ),
+    ).toEqual([
+      'Safety briefing | ABC1001 | Satisfactory',
+      'Mud cores | ABC1001 | 14 / 20',
+    ]);
+    await rows.last().press('Enter');
+    const card = panel.locator('.card:popover-open');
+    await card.waitFor();
+    const said = (await card.innerText()).replace(/\s*\n\s*/g, ' | ');
+    expect(said).toMatch(
+      /^Grade, ABC1001 .* \| Mud cores \| 14 \/ 20 \| Graded /,
+    );
+    expect(said).toContain('Label every core.');
+    expect(
+      await card.getByRole('link', { name: /Moodle/ }).getAttribute('href'),
+    ).toMatch(
+      /^https:\/\/learning\.monash\.edu\/mod\/assign\/view\.php\?id=\d+$/,
+    );
+    await card.getByRole('link', { name: 'All grades' }).press('Enter');
+    await page.getByRole('heading', { name: 'Grades' }).waitFor();
+    expect(
+      await page.locator('.parts').locator('[aria-current]').innerText(),
+    ).toBe('Grades');
+  });
+
+  test('no new grade is a heading alone, and a unit that was not read is named', async ({
+    open,
+  }) => {
+    const words = async (name: ScreenName) =>
+      (await newGrades(await open(name)).innerText()).replace(
+        /\s*\n\s*/g,
+        ' | ',
+      );
+    expect(await words('todayMaterial')).toBe('New grades');
+    expect(await words('todayGradesUnread')).toBe(
+      'New grades | Grades not read: ABC1002, ABC1003',
+    );
+  });
+
   test('offline, a mark still works, and what needs a connection cannot be pressed', async ({
     open,
   }) => {
@@ -1724,11 +1779,11 @@ describe.concurrent('Today', () => {
       [state as ScreenName, 'zh-CN'] as const,
     ]),
   )(
-    'not a word on grades or marking read: %s, %s',
+    'not a word on marking read: %s, %s',
     async ([state, language], { open }) => {
       const page = await open(state, { at: 'today', language });
       expect(await page.locator('body').innerText()).not.toMatch(
-        /grades?\b|mark (all )?read|成绩|标为已读/i,
+        /mark (all )?read|标为已读/i,
       );
     },
   );

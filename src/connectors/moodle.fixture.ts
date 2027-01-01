@@ -70,6 +70,8 @@ export type MadeUpActivity = {
   /** What it writes under "Range" and "Feedback". */
   range?: string;
   feedback?: string;
+  /** What the page of an assignment writes beside "Graded on". */
+  gradedOn?: string;
   /** The number of the teacher's group it stands in there. */
   gradeGroup?: number;
   /** It stands there without a way to a page of its own. */
@@ -364,6 +366,25 @@ export const itemPage = (one: MadeUpActivity, userId = 7): string =>
     `<body class="path-mod path-mod-${one.module} cmid-${one.cmid}">`,
   );
 
+/** The page of an assignment, as Moodle 4.5 builds it. */
+export const assignmentPage = (one: MadeUpActivity, userId = 7): string => {
+  const row = (title: string, cell: string) =>
+    `<tr><th class="cell c0" scope="row">${title}</th><td class="cell c1 lastcol">${cell}</td></tr>`;
+  const feedback = [
+    row('Grade', one.mark ?? '-'),
+    ...(one.gradedOn === undefined ? [] : [row('Graded on', one.gradedOn)]),
+    row('Graded by', '<a href="#"><span>TN</span></a>Teacher Nobody'),
+    row('Feedback comments', one.feedback ?? ''),
+  ];
+  return page(
+    userId,
+    `<div role="main"><div class="submissionstatustable"><h3>Submission status</h3><table class="generaltable"><tbody>${row('Submission status', 'Submitted for grading')}</tbody></table></div>${one.mark === undefined ? '' : `<div class="feedback"><h3>Feedback</h3><div class="box py-3 boxaligncenter feedbacktable"><table class="generaltable"><tbody>${feedback.join('')}</tbody></table></div></div>`}</div>`,
+  ).replace(
+    '<body>',
+    `<body id="page-mod-assign-view" class="path-mod path-mod-assign cmid-${one.cmid}">`,
+  );
+};
+
 const TITLES = {
   assign: ['Section', 'Assignments', 'Due date', 'Submission', 'Grade'],
   quiz: ['Section', 'Name', 'Quiz closes', 'Grade'],
@@ -616,6 +637,12 @@ export function madeUpGate(moodle: MadeUpMoodle) {
       const one = activities.find(({ cmid }) => cmid === request.cmid);
       return moodle.userId && one && !one.closed && !one.hidden
         ? text(itemPage(one, moodle.userId))
+        : { kind: 'redirect' };
+    }
+    if ('assignment' in request) {
+      const one = activities.find(({ cmid }) => cmid === request.assignment);
+      return moodle.userId && one && !one.closed && !one.hidden
+        ? text(assignmentPage(one, moodle.userId))
         : { kind: 'redirect' };
     }
     if ('forumId' in request) {

@@ -1,6 +1,6 @@
 import { BELIEVE_EMPTY } from './jobs';
 import type { PointInTime } from './time';
-import type { UnitKey } from './units';
+import type { SortedUnit, UnitKey } from './units';
 
 /**
  * The marks of a unit (P-23). What always holds:
@@ -13,6 +13,9 @@ import type { UnitKey } from './units';
  * - Only percentages that the student saved count, and only when every part has
  *   one. What a name says is at most filled in (P-35).
  * - A mark that is in no sum never makes the others count more.
+ * - Only Moodle's own "Graded on" makes a mark new, and no time is made up for
+ *   one without it. That time belongs to one mark: another mark needs its own
+ *   (P-13, D-12).
  * - Moodle's own totals, a rank, an average and whoever graded are not kept.
  */
 
@@ -272,3 +275,71 @@ export function totalOf(
     leftOut,
   };
 }
+
+/** When an assignment was graded, as its own page on Moodle says (D-12). */
+export type SavedGraded = Readonly<{
+  id: `moodle:${number}`;
+  /** The mark that was there then. */
+  mark: string;
+  /** Missing when the page names no time, or none that can be read. */
+  at?: PointInTime;
+  /** Since when the page itself could not be read. */
+  missedSince?: PointInTime;
+}>;
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * The assignments whose page has to be opened for the time: each mark once. A
+ * page that could not be read is tried again for a day; after that its mark is
+ * new no longer, whatever the page says.
+ */
+export const timesToRead = (
+  items: readonly GradeItem[],
+  graded: ReadonlyMap<string, SavedGraded>,
+  at: PointInTime,
+): SavedGraded['id'][] =>
+  items.flatMap(({ module, cmid, mark }) => {
+    if (module !== 'assign' || !cmid || mark === undefined) return [];
+    const id = `moodle:${cmid}` as const;
+    const saved = graded.get(id);
+    const isKnown =
+      saved?.mark === mark &&
+      (saved.missedSince === undefined || at - saved.missedSince >= DAY);
+    return isKnown ? [] : id;
+  });
+
+/** What to save when the page could not be read. */
+export const gradedToMiss = (
+  id: SavedGraded['id'],
+  mark: string,
+  saved: SavedGraded | undefined,
+  at: PointInTime,
+): SavedGraded => ({
+  id,
+  mark,
+  missedSince: (saved?.mark === mark ? saved.missedSince : undefined) ?? at,
+});
+
+/** A mark with the time it was given. */
+export type Graded = Readonly<{
+  unit: SortedUnit;
+  item: GradeItem;
+  at: PointInTime;
+}>;
+/** The marks of a unit whose time is known. */
+export const gradedOf = (
+  unit: SortedUnit,
+  items: readonly GradeItem[],
+  graded: ReadonlyMap<string, SavedGraded>,
+): Graded[] =>
+  items.flatMap((item) => {
+    const { at, mark } = graded.get(`moodle:${item.cmid}`) ?? {};
+    return at !== undefined && mark === item.mark ? { unit, item, at } : [];
+  });
+
+/** Those of the last 24 hours, the newest first (P-13). */
+export const newGrades = (graded: readonly Graded[], now: PointInTime) =>
+  graded
+    .filter(({ at }) => now - at < DAY)
+    .toSorted((a, b) => b.at - a.at || a.item.id - b.item.id);
