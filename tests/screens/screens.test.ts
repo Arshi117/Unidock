@@ -97,6 +97,15 @@ const ONLY_ON_ED = new Set<ScreenName>([
   'unitNoLessons',
 ]);
 
+/**
+ * Waits until the slide with this title is there. A press changes the address,
+ * and the page follows a moment later. A press that does nothing ends here.
+ */
+const onSlide = (page: Page, title = '') =>
+  page
+    .locator('.viewer h2:focus', { hasText: title })
+    .waitFor({ timeout: 5000 });
+
 async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   const { language = 'en', zone = 'Australia/Melbourne', calm = true } = way;
   const context = await browser.newContext({
@@ -142,9 +151,13 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
     const [place, lesson, slide] = way.lesson;
     await page.locator('.week-list button', { hasText: place }).click();
     await page.locator('.week-items a', { hasText: lesson }).click();
+    await onSlide(page);
     if (slide && (way.width ?? 1440) <= 800)
       await page.locator('.slides h2 button').click();
-    if (slide) await page.locator('.slides li', { hasText: slide }).click();
+    if (slide) {
+      await page.locator('.slides li', { hasText: slide }).click();
+      await onSlide(page, slide);
+    }
   }
   expect(faults).toEqual([]);
   return page;
@@ -533,6 +546,7 @@ describe.concurrent('every state', () => {
       expect(await findings(page)).toEqual([]);
       await list.getByRole('button', { name: 'What to count' }).press('Enter');
       await list.waitFor({ state: 'hidden' });
+      await onSlide(page, 'What to count');
       expect(await focused(page)).toBe('What to count');
     });
 
@@ -2425,15 +2439,18 @@ describe.concurrent('the page of a unit', () => {
     expect(await way(/^Open on Ed/)).toBe(`${on}1`);
     const slides = page.locator('.slides');
     await slides.getByRole('button', { name: /Check yourself/ }).click();
+    await onSlide(page, 'Check yourself');
     expect(await viewer.innerText()).toMatch(
       /limited number of attempts[^\n]*\s+Opens on Ed/,
     );
     expect(await way(/^Opens on Ed/)).toBe(`${on}5`);
     await slides.getByRole('button', { name: /Add up the counts/ }).click();
+    await onSlide(page, 'Add up the counts');
     expect(await viewer.innerText()).toMatch(
       /adds up one frame[\s\S]*Code task\s+Opens on Ed/,
     );
     await button(page, 'Next').click();
+    await onSlide(page, 'No title');
     expect(await focused(page)).toBe('No title');
     expect(await viewer.innerText()).toMatch(
       /A part that cannot be shown here\s+Opens on Ed/,
@@ -2596,21 +2613,32 @@ describe.concurrent('the page of a unit', () => {
     const way = viewer.getByRole('link', { name: /^Open the code on Ed/ });
     expect(await way.getAttribute('href')).toBe(`${ON_ED}/561/slides/61`);
     expect(await sent(page)).toEqual(['opened']);
-    const next = async (words: RegExp) => {
+    const next = async (title: string, words: RegExp) => {
       await button(page, 'Next').click();
+      await onSlide(page, title);
       const all = await viewer.innerText();
       expect(all).toMatch(words);
       expect(all).toContain('Open the code on Ed');
       return all;
     };
-    const failed = await next(/Not passed\s+2 of 5 tests passed/);
+    const failed = await next(
+      'Find the largest',
+      /Not passed\s+2 of 5 tests passed/,
+    );
     expect(failed).not.toContain('Feedback');
-    expect(await next(/Ed is still testing it/)).not.toMatch(/\d tests/);
-    expect(await next(/Nothing submitted yet\./)).not.toContain('Submitted ');
-    await next(/Your result has not been read yet\./);
-    await next(/Ed could not test it/);
-    await next(/Submitted\s+Submitted yesterday 21:14\s+Feedback\s+See me/);
-    await next(/Submitted, but not tested/);
+    expect(await next('Sort the frames', /Ed is still testing it/)).not.toMatch(
+      /\d tests/,
+    );
+    expect(
+      await next('Draw the shoreline', /Nothing submitted yet\./),
+    ).not.toContain('Submitted ');
+    await next('Not read', /Your result has not been read yet\./);
+    await next('Broken', /Ed could not test it/);
+    await next(
+      'Handed in by hand',
+      /Submitted\s+Submitted yesterday 21:14\s+Feedback\s+See me/,
+    );
+    await next('Too many tries', /Submitted, but not tested/);
   });
 
   test('a result that is not read, failed, on its way, limited or gone says so', async ({
@@ -2661,6 +2689,7 @@ describe.concurrent('the page of a unit', () => {
     await button(page, 'Try again').click();
     await page.locator('.viewer iframe').waitFor();
     await button(page, 'Next').click();
+    await onSlide(page, 'What to count');
     expect(await page.locator('iframe').count()).toBe(0);
     await button(page, 'Previous').click();
     await page.locator('.viewer iframe').waitFor();
