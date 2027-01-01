@@ -8,6 +8,7 @@ import {
 import { build, type PreviewServer, preview } from 'vite';
 import { afterAll, test as anyTest, beforeAll, describe, expect } from 'vitest';
 import { ED_FILES } from '../../src/core/announcements';
+import { SUPPORT } from '../../src/university/support';
 import {
   ED_SCREENS,
   type FILES,
@@ -23,6 +24,7 @@ import {
   SEARCH_SCREENS,
   SETTINGS_SCREENS,
   SLIDES_AT,
+  SUPPORT_SCREENS,
   TEXTS_AT,
   TODAY_SCREENS,
   UNIT_SCREENS,
@@ -92,6 +94,7 @@ type Way = Readonly<{
     | 'units'
     | 'settings'
     | 'search'
+    | 'support'
     | `unit/${string}`;
   /** The lesson to open, by the place it stands in, and a slide of it. */
   lesson?: readonly [place: string, lesson: string, slide?: string];
@@ -169,19 +172,21 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
     way.at ??
     (screen in SEARCH_SCREENS
       ? 'search'
-      : screen in VIDEO_SCREENS
-        ? 'unit/moodle:1/videos'
-        : screen in ONE_SCREENS
-          ? `unit/${ONLY_ON_ED.has(screen) ? 'ed:903' : 'moodle:1'}${screen.startsWith('unitGrades') ? '/grades' : ''}`
-          : screen in UNIT_SCREENS
-            ? 'units'
-            : screen in NEWS_SCREENS
-              ? 'announcements'
-              : screen in SETTINGS_SCREENS
-                ? 'settings'
-                : screen in TODAY_SCREENS
-                  ? 'today'
-                  : 'deadlines');
+      : screen in SUPPORT_SCREENS
+        ? 'support'
+        : screen in VIDEO_SCREENS
+          ? 'unit/moodle:1/videos'
+          : screen in ONE_SCREENS
+            ? `unit/${ONLY_ON_ED.has(screen) ? 'ed:903' : 'moodle:1'}${screen.startsWith('unitGrades') ? '/grades' : ''}`
+            : screen in UNIT_SCREENS
+              ? 'units'
+              : screen in NEWS_SCREENS
+                ? 'announcements'
+                : screen in SETTINGS_SCREENS
+                  ? 'settings'
+                  : screen in TODAY_SCREENS
+                    ? 'today'
+                    : 'deadlines');
   await page.goto(`${address}?${asked}#${at}`);
   await page.locator('h1').waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -323,6 +328,7 @@ const NAMES = Object.keys({
   ...ED_SCREENS,
   ...VIDEO_SCREENS,
   ...SEARCH_SCREENS,
+  ...SUPPORT_SCREENS,
 }) as ScreenName[];
 /** States that Today shares with Deadlines, and shows in its own way. */
 const ON_TODAY = [
@@ -4801,5 +4807,121 @@ describe.concurrent('search', () => {
       await line(page, /^Week 9/).press('Enter');
       if (width < 1000) expect(await focused(page)).toBe('Week 9');
       else expect(await focused(page)).toContain('Section');
+    });
+});
+
+describe.concurrent('student support', () => {
+  const groups = (page: Page) => page.locator('.support h2').allInnerTexts();
+  const ours = SUPPORT.map(({ title }) => title.en);
+  const own = (page: Page) =>
+    page.getByRole('list', { name: 'On your Moodle' }).getByRole('link');
+
+  test('the menu leads to it, with the own pages on Moodle first and every link in its order', async ({
+    open,
+  }) => {
+    const page = await open('support', { at: 'today' });
+    await page.getByRole('link', { name: 'Student support' }).press('Enter');
+    await page.locator('h1:focus', { hasText: 'Student support' }).waitFor();
+    expect(await page.title()).toBe('Student support · Unidock');
+    expect(await groups(page)).toEqual(['On your Moodle', ...ours]);
+    expect(
+      await own(page).evaluateAll((all) =>
+        all.map((a) => [a.firstChild?.textContent, a.getAttribute('href')]),
+      ),
+    ).toEqual([
+      [
+        'Library skills, with a name that takes two lines',
+        'https://learning.monash.edu/course/view.php?id=32',
+      ],
+      [
+        'Science student hub',
+        'https://learning.monash.edu/course/view.php?id=31',
+      ],
+    ]);
+    const links = await page.locator('.support a').evaluateAll((all) =>
+      all.map((a) => ({
+        href: a.getAttribute('href'),
+        target: a.getAttribute('target'),
+        rel: a.getAttribute('rel'),
+      })),
+    );
+    expect(links.length).toBe(40);
+    expect(links.slice(2).map(({ href }) => href)).toEqual(
+      SUPPORT.flatMap(({ links }) => links.map(({ url }) => url)),
+    );
+    for (const { target, rel } of links)
+      expect([target, rel]).toEqual(['_blank', 'noreferrer']);
+  });
+
+  test('nothing is asked of these pages, and no press is counted', async ({
+    open,
+  }) => {
+    const page = await open('support');
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(request.url()));
+    const link = page.getByRole('link', { name: /^WES/ });
+    await link.hover();
+    await link.focus();
+    await page.waitForTimeout(300);
+    expect(asked).toEqual([]);
+    const opening = page.context().waitForEvent('page');
+    await link.press('Enter');
+    await (await opening).close();
+    expect(asked).toEqual([]);
+    expect(
+      await page.evaluate(() => (window as unknown as { sent: string[] }).sent),
+    ).toEqual(['opened']);
+  });
+
+  test('the links wait for nothing: not for the first read, a sign-in or an account', async ({
+    open,
+  }) => {
+    const none = await open('supportNone');
+    expect(await groups(none)).toEqual(ours);
+    const early = await open('supportReading');
+    expect(await groups(early)).toEqual(['On your Moodle', ...ours]);
+    expect(await early.locator('.support [aria-busy=true] i').count()).toBe(2);
+    expect(await early.locator('.support a').count()).toBe(38);
+    const first = await open('supportNotRead');
+    expect(await first.locator('.support section').first().innerText()).toMatch(
+      /^On your Moodle\s+Not read yet$/,
+    );
+    expect(await first.locator('.support a').count()).toBe(38);
+    const other = await open('supportOtherAccount');
+    expect(await groups(other)).toEqual(ours);
+    expect(await other.locator('main').innerText()).toContain(
+      'with a different account',
+    );
+  });
+
+  test('in Chinese the links have Chinese names, and Monash’s own names stay', async ({
+    open,
+  }) => {
+    const page = await open('support', { language: 'zh-CN' });
+    expect(await groups(page)).toEqual([
+      '在你的 Moodle 上',
+      ...SUPPORT.map(({ title }) => title['zh-CN']),
+    ]);
+    for (const name of [/^WES/, /^Monash Connect/, /^图书馆（|^图书馆 /])
+      expect(await page.getByRole('link', { name }).count()).toBe(1);
+  });
+
+  test('with the network off no link can be pressed, and the page says so', async ({
+    open,
+  }) => {
+    const page = await open('support');
+    await page.context().setOffline(true);
+    await page.locator('.support button').first().waitFor();
+    expect(await page.locator('.support a').count()).toBe(0);
+    expect(await page.locator('.support button:disabled').count()).toBe(40);
+    expect(await page.locator('.banner').allInnerTexts()).not.toEqual([]);
+    expect(await findings(page)).toEqual([]);
+  });
+
+  for (const width of [1440, 1100, 900, 640, 320])
+    test(`the links fit into a window of ${width} px`, async ({ open }) => {
+      const page = await open('support', { width, height: 720 });
+      expect(await wide(page)).toBe(false);
+      expect(await findings(page)).toEqual([]);
     });
 });

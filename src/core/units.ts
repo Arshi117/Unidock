@@ -256,6 +256,23 @@ export type SortedUnit = Readonly<{
   updated?: PointInTime;
 }>;
 
+/** A page on the student's Moodle that is no unit, such as a student hub. */
+export type OtherPage = Readonly<{
+  /** Moodle's number of the course. */
+  id: number;
+  name: string;
+}>;
+
+/**
+ * The student's Moodle pages without a unit code (P-03). They stand under
+ * Student support and not among the units.
+ */
+export const otherPages = (units: readonly SavedUnit[]): OtherPage[] =>
+  units
+    .filter(({ code }) => !code)
+    .map(({ id, name }) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+
 /**
  * Every unit once, in its group. Moodle pages without a unit code are no units
  * and cannot be sorted (P-03). Ed has no such pages, so each course is a unit.

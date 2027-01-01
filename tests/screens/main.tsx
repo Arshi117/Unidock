@@ -24,6 +24,7 @@ import {
   type ScreenName,
   SEARCH_SCREENS,
   SETTINGS_SCREENS,
+  SUPPORT_SCREENS,
   TODAY_SCREENS,
   UNIT_SCREENS,
   VIDEO_SCREENS,
@@ -53,6 +54,7 @@ const overview = () =>
     ...ED_SCREENS,
     ...VIDEO_SCREENS,
     ...SEARCH_SCREENS,
+    ...SUPPORT_SCREENS,
   })[screen](moves, ticks);
 let showAgain = (_: Overview) => {};
 let showStocks = () => {};

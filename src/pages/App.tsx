@@ -26,6 +26,7 @@ import { feelPresses } from './press';
 import { ResultFilter, Search, useSearch } from './Search';
 import { Settings } from './Settings';
 import { isEdLoading, PAGES, type PageName, SidePanel } from './SidePanel';
+import { Support } from './Support';
 import { Today } from './Today';
 import { fill, type Texts, texts } from './texts';
 import { isNight, turnTo } from './theme';
@@ -170,6 +171,7 @@ export function App({
     announcements: t.announcements,
     units: t.manageUnits,
     settings: t.settings,
+    support: t.support,
     search: t.searchResults,
   }[page];
   const name = unit ? unit.code : pageName;
@@ -259,6 +261,7 @@ export function App({
   const signInFirst =
     !saved?.lastRead && saved?.lastTry?.outcome === 'signedOut';
   const edLoading = isEdLoading(saved, online);
+  const hiddenOn = saved?.hiddenBy === 'ed' ? 'Ed' : 'Moodle';
   const hasDate = page === 'today' || page === 'deadlines';
 
   return (
@@ -313,11 +316,20 @@ export function App({
         {page === 'settings' ? (
           // The student's own, whoever is signed in and whatever was read.
           <Settings settings={settings} send={send} />
+        ) : page === 'support' ? (
+          <>
+            {saved?.hidden && <OtherAccount t={t} site={hiddenOn} />}
+            <Support
+              own={saved?.hidden ? [] : saved?.otherPages}
+              isLoading={
+                overview === undefined ||
+                (online && (updating || !saved?.lastTry))
+              }
+              language={language}
+            />
+          </>
         ) : saved?.hidden ? (
-          <OtherAccount
-            t={t}
-            site={saved.hiddenBy === 'ed' ? 'Ed' : 'Moodle'}
-          />
+          <OtherAccount t={t} site={hiddenOn} />
         ) : page === 'search' ? (
           saved && (
             <Search

@@ -679,6 +679,41 @@ h1.date {
   color: var(--mute);
 }
 
+/* Student support: links in groups, as many side by side as there is room. */
+.support {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 26px 10px;
+  padding: 18px 16px;
+}
+.support h2 {
+  padding: 2px 10px 4px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.support p {
+  padding: 6px 10px;
+  color: var(--mute);
+}
+.help {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.help:disabled {
+  color: var(--mute);
+  cursor: default;
+}
+a.help:hover {
+  background: var(--raised);
+}
+
 /* One unit: its weeks on the left, the chosen one on the right. */
 h1 span {
   margin-left: 6px;

@@ -289,6 +289,10 @@ test('other kinds are done when Moodle ticks them', async () => {
   expect((await shown()).done).toBeUndefined();
   await sync({ ...signedIn, events, activities: activities(1) });
   expect((await shown()).done).toEqual(['Sailors’ lounge Safety']);
+  // The page itself stands under Student support, and the units do not.
+  expect((await readOverview(database)).otherPages).toEqual([
+    { id: 103, name: 'Sailors’ lounge' },
+  ]);
 });
 
 test('one that only the lists know is there, even far outside the months read', async () => {
@@ -1028,6 +1032,7 @@ describe('a completed unit', () => {
     await move(101, 'completed');
     await sync({ ...signedIn, userId: 8 });
     expect((await readOverview(database)).units).toBeUndefined();
+    expect((await readOverview(database)).otherPages).toBeUndefined();
     await sync(signedIn);
     expect(await shown()).toEqual({ dated: ['XYZ2001/XYZ5001 Quiz 1'] });
   });

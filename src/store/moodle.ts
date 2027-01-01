@@ -50,6 +50,8 @@ import {
   joinMoves,
   type Moves,
   moodleUnit,
+  type OtherPage,
+  otherPages,
   type Site,
   type SortedUnit,
   sortedUnits,
@@ -626,6 +628,8 @@ export type Overview = SyncState &
     unread: readonly UnreadUnit[];
     /** Every unit in its group (S-11). Missing whenever `lastRead` is. */
     units?: Readonly<Record<Group, readonly SortedUnit[]>>;
+    /** The pages on Moodle that are no units (P-24). Missing as `units` is. */
+    otherPages?: readonly OtherPage[];
     /** The last try to read announcements on Moodle failed for some unit. */
     newsFailed?: Readonly<{ since?: PointInTime }>;
   }>;
@@ -717,6 +721,7 @@ export async function readOverview(database: Database): Promise<Overview> {
             : {},
         }),
     units,
+    otherPages: otherPages(onMoodle),
   };
 }
 

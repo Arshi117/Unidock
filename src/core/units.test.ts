@@ -18,6 +18,7 @@ import {
   joinMoves,
   matches,
   moodleUnit,
+  otherPages,
   semester,
   sortedUnits,
   thisSemester,
@@ -311,4 +312,14 @@ describe('what a sync may save', () => {
     expect(units(2, 'semester', day(14))).toEqual([1, 2, 3]);
     expect(units(1, 'semester', day(16))).toEqual([1, 2, 3]);
   });
+});
+
+test('a Moodle page without a unit code is listed beside the units, and no unit is', () => {
+  const hub: SavedUnit = { id: 4, name: 'Student hub' };
+  expect(otherPages([lounge, boats, hub, { ...lounge, id: 2 }])).toEqual([
+    { id: 2, name: 'Lounge' },
+    { id: 3, name: 'Lounge' },
+    { id: 4, name: 'Student hub' },
+  ]);
+  expect(otherPages([boats, knots])).toEqual([]);
 });

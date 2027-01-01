@@ -35,7 +35,7 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 | .2 | Videos in lessons and pages play in place | P0 | an Ed lesson with YouTube and Panopto videos plays them between its texts | .1; questions 1, 2, 3 | built |
 | .3 | Every video of a unit in one list | P1 | "Videos" also lists those of lessons and pages; under an open slide stand its own | .1, .2 | built |
 | .4 | Search across all units | P0 | typing in the side panel finds units, deadlines, material, texts and announcements | question 1 | built |
-| .5 | Student support | P1 | a page with 38 links in 8 groups, and your Moodle pages that are no units | nothing | not started |
+| .5 | Student support | P1 | a page with 38 links in 8 groups, and your Moodle pages that are no units | nothing | built |
 
 **Why this order.** .1 is the riskiest. It signs in to a third site through a tab behind, and reads a list nobody has built a reader for; each was tried only once, in Chrome (E10). If it fails, the recordings stay links and .3 loses its main content, so it comes first. .2 uses the player box of .1, and .3 collects what .1 and .2 found. .4 and .5 wait for no other task; .4 comes first because it is the larger one and a promise of its own (R-05d).
 
@@ -130,7 +130,9 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 
 ## .5 · Student support
 
-1. **Status**: not started.
+1. **Status**: built 2027-01-01, not yet tried by the owner.
+   - Checked: all tests and screen tests named in point 6, and six faults put in on purpose, each of which was caught. All 38 addresses were opened once more on 2027-01-01: each answered without leading elsewhere, and the title of its page fits the name of the link.
+   - Not checked: what is behind the sign-in of WES, and the owner's own Moodle pages that are no units.
 2. **Waits for**: nothing.
 3. **Files**: new `src/university/support.ts`, `src/pages/Support.tsx`. Changed: `src/core/units.ts`, `src/store/moodle.ts`, `src/pages/` (`App`, `SidePanel`, texts, styles), `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (P-24, P-03, S-10, A-19, D-17):
@@ -188,3 +190,5 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 - Search finds a deadline only among the deadlines, and a lesson only among the materials, so nothing is listed twice. A deadline has no page of its own in Unidock, so its result leads only to its site.
 - Names of files in folders are found as materials too. What stands inside files is not, as PN-05 says.
 - A folder that is opened from Today now gets the keyboard, as one opened from the search does. Before, it stayed at the title of the unit.
+- The links of Student support stand there also while another account is signed in, because they are the same for everybody. Only "On your Moodle" is left out then.
+- Before the first read, when nothing is on its way, "On your Moodle" says "Not read yet". Left out, it would look as if there were no such pages.

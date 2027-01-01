@@ -79,7 +79,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### screens
 
 - Command: `npm run screens` (exit 0 = pass; two to four minutes, longer on a busy computer; needs Microsoft Edge on this computer, and downloads no browser). Parts of it may run side by side with `-t`, each with its own `SCREENS_PART` in the environment and `--maxConcurrency=3`; no more than two on a computer with 16 GB. Two parts of about the same length: `-t '^every state (?!.*by night, in zh-CN)'` and `-t '^(?!every state )|^every state .*by night, in zh-CN'`
-- Proves: Today, Deadlines, Announcements, the page of a unit, Manage units and Settings in the installed Edge, on the made-up data in `tests/screens/made-up.ts`, in every state this version can be in, by day and by night, in both languages:
+- Proves: Today, Deadlines, Announcements, the page of a unit, Manage units, Search, Student support and Settings in the installed Edge, on the made-up data in `tests/screens/made-up.ts`, in every state this version can be in, by day and by night, in both languages:
   - axe finds no fault, and no text on glass is fainter than AA against the least favourable point behind it;
   - every control is reached by keyboard and shows a ring, a card gives the focus back, and nothing is wider than the window from 1440 down to 320 px;
   - what each state says and what it must not say; the page keeps to the extension's own content rules and reaches no address outside;
@@ -91,6 +91,7 @@ Each check is listed as: name, command, what it proves, when to run it.
   - a video in a text stands at its place, one that plays goes on when the network goes and comes, and an address that only looks like one of the three sites never becomes a player;
   - a press in a list of videos opens the page of that video and plays it there once; a later visit, and a press offline, play nothing;
   - results of the search open while typing, and the keyboard stays in the box; each leads to its place and back to its line; what was typed stands in no address; another account finds nothing;
+  - the 38 links of Student support stand there in every state, open in a new tab, and nothing is asked of their pages;
   - the page of a unit says what was not read, what is not open and what is gone, and leads to Moodle or Ed for what Unidock does not show.
 - The page is shown by a test page (`tests/screens/main.tsx`), not by the loaded extension, because the state, the clock and the language cannot be set there. So loading, the icon, updating and real syncs are still tried by hand, and likeness to the mock is judged by the owner.
 

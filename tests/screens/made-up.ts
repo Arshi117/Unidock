@@ -45,6 +45,7 @@ import {
   joinMoves,
   type Move,
   moodleUnit,
+  otherPages,
   sortedUnits,
   thisSemester,
   type UnitKey,
@@ -281,6 +282,7 @@ function overview({
     timeZone,
     unread: unreadUnits(saved),
     units: groups,
+    otherPages: otherPages(all),
   };
 }
 
@@ -1881,6 +1883,22 @@ export const SEARCH_SCREENS = {
   searchOtherAccount: () => SCREENS.otherAccount(),
 };
 
+/** Student support (S-10). */
+export const SUPPORT_SCREENS = {
+  support: () =>
+    overview({
+      units: [
+        ...UNITS,
+        { id: 31, name: 'Science student hub' },
+        { id: 32, name: 'Library skills, with a name that takes two lines' },
+      ],
+    }),
+  supportNone: () => overview(),
+  supportReading: () => nothing({ running: READ }),
+  supportNotRead: () => nothing(tried('signedOut')),
+  supportOtherAccount: () => SCREENS.otherAccount(),
+};
+
 /** What the search looks in, made from what the other pages show. */
 export const findableOf = (saved: Overview): Findable | undefined => {
   const { units, lists, hidden } = saved;
@@ -1906,6 +1924,7 @@ export const findableOf = (saved: Overview): Findable | undefined => {
 
 export type ScreenName =
   | keyof typeof SEARCH_SCREENS
+  | keyof typeof SUPPORT_SCREENS
   | keyof typeof ED_SCREENS
   | keyof typeof ONE_SCREENS
   | keyof typeof SCREENS

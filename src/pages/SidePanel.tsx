@@ -16,6 +16,7 @@ export const PAGES = [
   'deadlines',
   'announcements',
   'units',
+  'support',
   'settings',
   'search',
 ] as const;
@@ -141,6 +142,9 @@ export function SidePanel({
         )}
         <a href="#units" aria-current={here('units')}>
           {t.manageUnits}
+        </a>
+        <a href="#support" aria-current={here('support')}>
+          {t.support}
         </a>
         <a href="#settings" className="apart" aria-current={here('settings')}>
           {t.settings}
