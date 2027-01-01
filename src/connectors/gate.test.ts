@@ -193,20 +193,26 @@ test('lessons are asked for by their number, never with the sign that counts as 
     lessonId: 6,
     view: 1,
   } as EdRequest);
+  await gate({ ed: 'questions', token: TOKEN, slideId: 7 });
+  await gate({ ed: 'answers', token: TOKEN, slideId: 7 });
   expect(sent.map(({ url, init }) => [init.method, url])).toEqual([
     ['GET', 'https://edstem.org/api/courses/9001/lessons'],
     ['GET', 'https://edstem.org/api/lessons/5'],
     ['GET', 'https://edstem.org/api/lessons/6'],
+    ['GET', 'https://edstem.org/api/lessons/slides/7/questions'],
+    ['GET', 'https://edstem.org/api/lessons/slides/7/questions/responses'],
   ]);
   for (const wrong of [
     { ed: 'lessons', courseId: 0 },
     { ed: 'lesson', lessonId: 1.5 },
     { ed: 'lesson', lessonId: '5?view=1' },
+    { ed: 'questions', slideId: 0 },
+    { ed: 'answers', slideId: '7?user_id=8' },
   ])
     await expect(
       gate({ token: TOKEN, ...wrong } as unknown as EdRequest),
     ).rejects.toThrow('does not know');
-  expect(sent).toHaveLength(3);
+  expect(sent).toHaveLength(5);
 });
 
 test('Ed gets one request at a time with a pause between, and Moodle does not wait', async () => {

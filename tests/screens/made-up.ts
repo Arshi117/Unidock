@@ -20,6 +20,7 @@ import {
   lessonRows,
   type Material,
   type Part,
+  type Question,
   type SavedLesson,
   type SavedPiece,
   type SavedText,
@@ -907,6 +908,7 @@ const lessonsOf = (
   modules: LessonList['modules'],
   lessons: readonly SavedLesson[],
   slides: readonly (readonly [number, readonly Slide[]])[],
+  quizzes: readonly (readonly [number, readonly Question[]])[] = [],
 ): EdShelf => ({
   courseId,
   list: { id: `ed:${courseId}`, readAt: READ, modules, lessons },
@@ -914,6 +916,12 @@ const lessonsOf = (
     slides.map(([id, slides]) => [
       id,
       { id, unit: `ed:${courseId}`, sign: '', readAt: READ, slides },
+    ]),
+  ),
+  quizzes: new Map(
+    quizzes.map(([id, questions]) => [
+      id,
+      { id, unit: `ed:${courseId}`, sign: '', readAt: YESTERDAY, questions },
     ]),
   ),
 });
@@ -968,6 +976,85 @@ const LESSONS = lessonsOf(
       ),
     ],
     [507, []],
+  ],
+);
+
+const FLOOD: Question = {
+  id: 1,
+  kind: 'choice',
+  html: '<p>When does the water come in?</p><p><img src="https://static.au.edusercontent.com/files/line" alt="The line"></p>',
+  choices: ['<p>At <b>flood</b> tide</p>', '<p>At ebb tide</p>'],
+  answered: true,
+  answer: [0],
+  right: true,
+};
+const QUESTIONS: readonly Question[] = [
+  FLOOD,
+  {
+    id: 2,
+    kind: 'choice',
+    html: '<p>Which of these carry salt?</p>',
+    choices: [
+      '<p>Rain</p>',
+      '<p>Spray</p>',
+      '<p>Groundwater-near-the-very-edge-of-the-shoreline-and-below</p>',
+    ],
+    answered: true,
+    answer: [0, 1],
+    right: false,
+  },
+  {
+    id: 3,
+    kind: 'trueFalse',
+    html: '<p>An estuary is always salty.</p>',
+    answered: true,
+    answer: false,
+  },
+  { id: 4, kind: 'other', html: '', answered: true },
+];
+/** Quizzes on Ed in every state. */
+const QUIZZES = lessonsOf(
+  901,
+  [EXTRAS],
+  [
+    lesson(551, 'Quizzes on tides', { module: 2, free: true, slides: 5 }),
+    lesson(552, 'One attempt only', { module: 2, slides: 1 }),
+    lesson(553, 'Old quiz', { module: 2, free: true, gone: true }),
+  ],
+  [
+    [
+      551,
+      [
+        slide(51, 'quiz', 'Finished', {
+          done: true,
+          html: '<p>Think of the last field trip.</p>',
+        }),
+        slide(52, 'quiz', 'Half done'),
+        slide(53, 'quiz', 'Not read'),
+        slide(54, 'quiz', 'Without questions'),
+        slide(55, 'text', 'The end', { html: '<p>Well done.</p>' }),
+      ],
+    ],
+    [552, [slide(56, 'quiz', 'Only once')]],
+    [553, [slide(57, 'quiz', 'From last year')]],
+  ],
+  [
+    [51, QUESTIONS],
+    [
+      52,
+      [
+        FLOOD,
+        {
+          id: 5,
+          kind: 'trueFalse',
+          html: '<p>Sand is finer than silt.</p>',
+          answered: false,
+        },
+        { id: 6, kind: 'other', html: '', answered: false },
+      ],
+    ],
+    [54, []],
+    [57, QUESTIONS.slice(3)],
   ],
 );
 
@@ -1343,6 +1430,9 @@ export const ONE_SCREENS = {
   unitLessons: one({}, withLessons()),
   unitLessonsReading: one({}, withLessons()),
   unitLessonsFault: one({}, withLessons()),
+  unitQuiz: one({}, withLessons(QUIZZES)),
+  unitQuizReading: one({}, withLessons(QUIZZES)),
+  unitQuizFault: one({}, withLessons(QUIZZES)),
   /** The list was not read for a while, and one lesson never was. */
   unitLessonsOld: one(
     {},

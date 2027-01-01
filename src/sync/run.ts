@@ -25,11 +25,15 @@ import {
 } from '../core/jobs';
 import {
   type Ask,
+  type EdShelf,
   isText,
   lessonsToRead,
   materialToRead,
   mayReadLesson,
   piecesOf,
+  type QuizAsk,
+  quizzesIn,
+  quizzesToRead,
   type ReadableLesson,
 } from '../core/material';
 import type { Read, Reason, SyncOutcome } from '../core/reading';
@@ -59,6 +63,7 @@ import {
   readMaterialJobs,
   readShelf,
   saveLessons,
+  saveQuiz,
   saveSlides,
   saveText,
   saveWeek,
@@ -770,15 +775,20 @@ async function readAnnouncements(
 const isOfOne = (reason: SyncOutcome) =>
   reason === 'changed' || reason === 'notAllowed';
 
-/** The list of the lessons of a course, or the slides of one of them. */
+/**
+ * The list of the lessons of a course, or the slides of one of them, or the
+ * questions of one quiz.
+ */
 type EdStep = Readonly<{
   course: Pick<EdCourse, 'id'>;
   lesson?: ReadableLesson;
+  quiz?: QuizAsk;
 }>;
 
 /**
  * Reads the list of each course, then the lessons that are new, changed, missed
- * or a week old. Gives back why not all were read.
+ * or a week old, and last the quizzes in them. Gives back why not all were
+ * read.
  */
 async function readLessons(
   token: string,
@@ -798,15 +808,29 @@ async function readLessons(
   const read = (steps: EdStep[]) => takeSteps(steps, token, parts, at, !!alone);
   const lists = await read(courses.map((course) => ({ course })));
   if (lists.reason && lists.stopped) return lists.reason;
-  const steps: EdStep[] = [];
-  for (const course of courses) {
-    const shelf = await readEdShelf(database, course.id);
-    if (!shelf) continue;
-    for (const lesson of lessonsToRead(shelf, at))
-      steps.push({ course, lesson });
-  }
-  const lessons = await read(steps);
-  return lists.reason ?? lessons.reason;
+  const stepsIn = async (
+    find: (shelf: EdShelf) => Omit<EdStep, 'course'>[],
+  ) => {
+    const steps: EdStep[] = [];
+    for (const course of courses) {
+      const shelf = await readEdShelf(database, course.id);
+      for (const step of shelf ? find(shelf) : [])
+        steps.push({ course, ...step });
+    }
+    return steps;
+  };
+  const lessons = await read(
+    await stepsIn((shelf) =>
+      lessonsToRead(shelf, at).map((lesson) => ({ lesson })),
+    ),
+  );
+  if (lessons.stopped) return lists.reason ?? lessons.reason;
+  const quizzes = await read(
+    await stepsIn((shelf) =>
+      quizzesToRead(shelf, at).map((quiz) => ({ quiz })),
+    ),
+  );
+  return lists.reason ?? lessons.reason ?? quizzes.reason;
 }
 
 /** One after another. What failed gets a second try at the end (P-21). */
@@ -824,7 +848,7 @@ async function takeSteps(
   for (const isLast of [false, true]) {
     const failed: EdStep[] = [];
     for (const step of open) {
-      const { course, lesson } = step;
+      const { course, lesson, quiz } = step;
       if (now().getTime() - at >= RUN_ENDS_AFTER)
         return { reason: 'unreachable', stopped: true };
       const to = (await readMoves(database)).get(edUnit(course.id))?.to;
@@ -838,7 +862,8 @@ async function takeSteps(
       if (!online()) return { reason: 'offline', stopped: true };
       silent = why === 'unreachable' ? silent + 1 : 0;
       if (silent >= SILENT_IN_A_ROW) return { reason: why, stopped: true };
-      if (isLast) await noteMissedOnEd(database, course.id, lesson?.id);
+      if (isLast)
+        await noteMissedOnEd(database, course.id, lesson?.id, quiz?.slide);
       failed.push(step);
       reason = why;
     }
@@ -849,12 +874,19 @@ async function takeSteps(
 
 /** Reads and saves one of them. Gives back why that did not work. */
 async function takeStep(
-  { course, lesson }: EdStep,
+  { course, lesson, quiz }: EdStep,
   token: string,
   ed: Ed,
   database: Database,
   at: PointInTime,
 ): Promise<Reason | undefined> {
+  if (quiz) {
+    const questions = await ed.quiz(token, quiz.lesson, quiz.slide);
+    if (!questions.ok) return questions.reason;
+    return (await saveQuiz(database, course.id, quiz, questions.value, at))
+      ? undefined
+      : 'changed';
+  }
   if (lesson) {
     const slides = await ed.slides(token, lesson);
     if (!slides.ok) return slides.reason;
@@ -870,7 +902,7 @@ async function takeStep(
 }
 
 /**
- * Reads one lesson now, because the student opened it. Like the sync it leaves
+ * Reads one lesson now with its quizzes, because the student opened it. Like the sync it leaves
  * no trace on Ed, and never asks for a timed one.
  */
 export async function readLesson(
@@ -896,14 +928,16 @@ export async function readLesson(
   const { accountId } = await readEdState(database);
   if (account.value.accountId !== accountId) return 'otherAccount';
   const at = pointInTime(now().getTime());
-  const why = await takeStep(
-    { course: { id: courseId }, lesson },
-    token,
-    ed,
-    database,
-    at,
-  );
-  return why ?? 'done';
+  const course = { id: courseId };
+  const why = await takeStep({ course, lesson }, token, ed, database, at);
+  if (why) return why;
+  // The lesson is there. What is missing of a quiz is said on its own slide.
+  for (const quiz of quizzesIn(lesson, await database.slides.get(id))) {
+    const reason = await takeStep({ course, quiz }, token, ed, database, at);
+    if (reason) await noteMissedOnEd(database, courseId, id, quiz.slide);
+    if (reason && isOfSite(reason)) break;
+  }
+  return 'done';
 }
 
 const result = <T>(answer: Read<T>) =>

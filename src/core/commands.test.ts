@@ -158,6 +158,7 @@ test('of a lesson only the PDF of a slide that is saved and open is fetched', ()
   const shelf = (more = {}): EdShelf => ({
     courseId: 9001,
     list: { id: 'ed:9001', modules: [], lessons: [{ ...lesson, ...more }] },
+    quizzes: new Map(),
     slides: new Map([
       [
         5,

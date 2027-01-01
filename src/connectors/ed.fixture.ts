@@ -106,6 +106,19 @@ export type MadeUpSlide = Readonly<{
   file_url?: string;
   is_hidden?: boolean;
   index?: number;
+  passage?: string;
+  /** Of a quiz. */
+  questions?: readonly MadeUpQuestion[];
+}>;
+/** With `said` the student has answered it. */
+export type MadeUpQuestion = Readonly<{
+  id: number;
+  index?: number;
+  type?: string;
+  content?: unknown;
+  answers?: unknown;
+  said?: unknown;
+  correct?: boolean | null;
 }>;
 export type MadeUpLesson = Readonly<{
   id: number;
@@ -128,6 +141,9 @@ export type MadeUpLesson = Readonly<{
   locked_at?: unknown;
   effective_locked_at?: unknown;
   slides?: readonly MadeUpSlide[];
+  kind?: unknown;
+  attempts?: unknown;
+  attempts_remaining?: unknown;
 }>;
 export type MadeUpModule = Readonly<{ id: number; name: string }>;
 
@@ -136,6 +152,8 @@ const DOCUMENT =
 /** In the form of the look on 2026-12-30: names and kinds of fields only. */
 const lessonFields = ({ slides = [{ id: 1 }], ...lesson }: MadeUpLesson) => ({
   attempt_id: null,
+  attempts: null,
+  attempts_remaining: null,
   course_id: 9001,
   created_at: '2026-07-01T09:00:00+10:00',
   due_at: null,
@@ -177,19 +195,70 @@ export const lessonAnswer = (lesson: MadeUpLesson) =>
   text(200, {
     lesson: {
       ...lessonFields(lesson),
-      slides: (lesson.slides ?? [{ id: 1 }]).map((slide, index) => ({
-        type: 'document',
-        title: `Made-up slide ${slide.id}`,
-        index,
-        is_hidden: false,
-        status: 'unseen',
-        content: DOCUMENT,
-        file_url: '',
-        passage: '',
-        response: null,
-        ...slide,
-      })),
+      slides: (lesson.slides ?? [{ id: 1 }]).map(
+        ({ questions: _, ...slide }, index) => ({
+          type: 'document',
+          title: `Made-up slide ${slide.id}`,
+          index,
+          is_hidden: false,
+          status: 'unseen',
+          content: DOCUMENT,
+          file_url: '',
+          passage: '',
+          response: null,
+          ...slide,
+        }),
+      ),
     },
+  });
+
+/** What must never be kept: it stands in every answer about a quiz. */
+export const SOLUTION = 'made-up solution';
+/** In the form of the look on 2026-12-31: names and kinds of fields only. */
+export const questionsAnswer = (questions: readonly MadeUpQuestion[]) =>
+  text(200, {
+    questions: questions.map(
+      ({ said: _, correct: __, id, index, ...data }, n) => ({
+        id,
+        lesson_slide_id: 1,
+        index: index ?? n + 1,
+        voided_at: null,
+        auto_points: null,
+        data: {
+          type: 'multiple-choice',
+          content: DOCUMENT,
+          answers: ['One', 'Two', 'Three'].map(
+            (words) =>
+              `<document version="2.0"><paragraph>${words}</paragraph></document>`,
+          ),
+          assessed: true,
+          formatted: true,
+          multiple_selection: false,
+          solution: [SOLUTION],
+          explanation: SOLUTION,
+          ...data,
+        },
+      }),
+    ),
+  });
+export const answersAnswer = (questions: readonly MadeUpQuestion[]) =>
+  text(200, {
+    responses: questions.flatMap(({ id, said, correct = true }) =>
+      said === undefined
+        ? []
+        : [
+            {
+              question_id: id,
+              user_id: 70,
+              created_at: '2026-10-01T09:00:00.123456+10:00',
+              data: said,
+              correct,
+              mark_status: 'stale',
+              points: null,
+              solution: SOLUTION,
+            },
+          ],
+    ),
   });
 
 export type MadeUpEd = {
@@ -206,10 +275,13 @@ export type MadeUpEd = {
   /** By course. A course without any has the lessons feature off. */
   lessons?: Readonly<Record<number, readonly MadeUpLesson[]>>;
   modules?: readonly MadeUpModule[];
-  /** The same as for threads, for a list of lessons or one of them. */
+  /** The same as for threads, for a list of lessons, one of them or a quiz. */
   lessonsInstead?: (request: LessonsRequest, n: number) => Answer | undefined;
 };
-type LessonsRequest = Extract<EdRequest, { ed: 'lessons' | 'lesson' }>;
+type LessonsRequest = Extract<
+  EdRequest,
+  { ed: 'lessons' | 'lesson' | 'questions' | 'answers' }
+>;
 type ThreadsRequest = Extract<EdRequest, { ed: 'staffThreads' }>;
 
 /** A gate to the made-up Ed that counts its requests. */
@@ -244,6 +316,16 @@ export function madeUpEdGate({
         .flat()
         .find(({ id }) => id === request.lessonId);
       return found ? lessonAnswer(found) : text(404, {});
+    }
+    if ('slideId' in request) {
+      const found = Object.values(lessons)
+        .flat()
+        .flatMap(({ slides = [] }) => slides)
+        .find(({ id }) => id === request.slideId)?.questions;
+      if (!found) return text(404, {});
+      return request.ed === 'answers'
+        ? answersAnswer(found)
+        : questionsAnswer(found);
     }
     const { courseId, offset } = request;
     return threadsAnswer(

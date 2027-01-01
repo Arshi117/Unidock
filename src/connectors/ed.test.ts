@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import type { ReadableLesson } from '../core/material';
+import type { QuizLesson, ReadableLesson } from '../core/material';
 import {
   createEd,
   readAccount,
   readLessons,
+  readQuiz,
   readSlides,
   readThreads,
   signInEnds,
@@ -11,11 +12,15 @@ import {
 } from './ed';
 import {
   accountAnswer,
+  answersAnswer,
   lessonAnswer,
   lessonsAnswer,
   type MadeUpLesson,
+  type MadeUpQuestion,
   madeUpEdGate,
+  questionsAnswer,
   SIGNED_OUT,
+  SOLUTION,
   TOKEN,
   TOO_MANY,
   threadsAnswer,
@@ -429,7 +434,7 @@ describe('lessons', () => {
           },
           { id: 3, type: 'pdf', content: '', file_url: '' },
           { id: 4, type: 'code', content: words },
-          { id: 5, type: 'quiz', content: '' },
+          { id: 5, type: 'quiz', content: '', passage: words },
           { id: 6, type: 'video', content: '' },
           { id: 7, type: 'webpage', content: '' },
           { id: 8, type: 'jupyter', content: 'made up', title: ' Notebook ' },
@@ -463,7 +468,13 @@ describe('lessons', () => {
         done: false,
         html: '<p>Do this.</p>',
       },
-      { id: 5, name: 'Made-up slide 5', kind: 'quiz', done: false },
+      {
+        id: 5,
+        name: 'Made-up slide 5',
+        kind: 'quiz',
+        done: false,
+        html: '<p>Do this.</p>',
+      },
       { id: 6, name: 'Made-up slide 6', kind: 'video', done: false },
       { id: 7, name: 'Made-up slide 7', kind: 'web', done: false },
       { id: 8, name: 'Notebook', kind: 'other', done: false },
@@ -522,5 +533,146 @@ describe('lessons', () => {
       { ed: 'lessons', token: TOKEN, courseId: 9001 },
       { ed: 'lesson', token: TOKEN, lessonId: 4 },
     ]);
+  });
+});
+
+describe('a quiz', () => {
+  const quiz = (...questions: MadeUpQuestion[]) => {
+    const found = readQuiz(
+      questionsAnswer(questions),
+      answersAnswer(questions),
+    );
+    if (!found.ok) throw new Error(found.reason);
+    // Whatever was asked, Ed's solution goes no further.
+    expect(JSON.stringify(found)).not.toContain(SOLUTION);
+    return found.value;
+  };
+  const choices = ['<p>One</p>', '<p>Two</p>', '<p>Three</p>'];
+  const choice = {
+    kind: 'choice',
+    html: '<p>Made up.</p>',
+    choices,
+    answered: false,
+  };
+
+  test('has its questions in order, with the own answers and whether they were right', () => {
+    expect(
+      quiz(
+        { id: 2, index: 2, said: [0, 2], correct: false },
+        { id: 1, index: 1, said: [1] },
+        { id: 3, index: 3 },
+        { id: 4, index: 4, said: [1], correct: null },
+      ),
+    ).toEqual([
+      { ...choice, id: 1, answered: true, answer: [1], right: true },
+      { ...choice, id: 2, answered: true, answer: [0, 2], right: false },
+      { ...choice, id: 3 },
+      { ...choice, id: 4, answered: true, answer: [1] },
+    ]);
+    expect(quiz()).toEqual([]);
+  });
+
+  test('a claim is true or false, and “false” is an answer too', () => {
+    const claim = { type: 'true-false', answers: [], content: 'a < b?' };
+    const asked = { kind: 'trueFalse', html: '<p>a &#60; b?</p>' };
+    expect(quiz({ ...claim, id: 1, said: false }, { ...claim, id: 2 })).toEqual(
+      [
+        { ...asked, id: 1, answered: true, answer: false, right: true },
+        { ...asked, id: 2, answered: false },
+      ],
+    );
+  });
+
+  test('a question or an answer in another form is named without its words', () => {
+    const other = { kind: 'other', html: '' };
+    expect(
+      quiz(
+        { id: 1, type: 'custom', content: `<ed-question>${SOLUTION}` },
+        { id: 2, type: 'short-answer', said: 'tides', correct: false },
+        { id: 3, answers: [] },
+        { id: 4, said: [3] },
+        { id: 5, said: 'One' },
+        { id: 6, type: 'true-false', said: [0] },
+      ),
+    ).toEqual([
+      { ...other, id: 1, answered: false },
+      { ...other, id: 2, answered: true, right: false },
+      { ...other, id: 3, answered: false },
+      { ...other, id: 4, answered: true, right: true },
+      { ...other, id: 5, answered: true, right: true },
+      { ...other, id: 6, answered: true, right: true },
+    ]);
+  });
+
+  test('of several answers to one question the last one counts', () => {
+    const said = (data: number, created_at: string, correct: boolean) => ({
+      question_id: 1,
+      data: [data],
+      created_at,
+      correct,
+    });
+    const answers = text(
+      200,
+      JSON.stringify({
+        responses: [
+          said(1, '2026-10-02T09:00:00.1+10:00', true),
+          said(2, '2026-10-02T09:00:00+11:00', false),
+        ],
+      }),
+    );
+    expect(readQuiz(questionsAnswer([{ id: 1 }]), answers)).toMatchObject({
+      value: [{ answer: [1], right: true }],
+    });
+  });
+
+  test('is not read when either of the two fails: no answers would be a wrong claim', () => {
+    const [questions, answers] = [questionsAnswer([]), answersAnswer([])];
+    expect(readQuiz(questions, answers).ok).toBe(true);
+    for (const [answer, reason] of [
+      [SIGNED_OUT, 'signedOut'],
+      [TOO_MANY, 'tooMany'],
+      [{ kind: 'none' }, 'unreachable'],
+      [text(403, '{}'), 'notAllowed'],
+      [text(200, '{}'), 'changed'],
+      [text(200, '<html>'), 'changed'],
+    ] as const) {
+      const failed = { ok: false, reason };
+      expect(readQuiz(answer, answers)).toEqual(failed);
+      expect(readQuiz(questions, answer)).toEqual(failed);
+    }
+  });
+
+  test('may only be asked for when Ed clearly sets no limit to the attempts', () => {
+    const isFree = (more: Partial<MadeUpLesson>) => {
+      const found = readLessons(lessonsAnswer([{ id: 1, ...more }]));
+      return found.ok && found.value.lessons[0]?.free === true;
+    };
+    expect(isFree({})).toBe(true);
+    for (const more of [
+      { attempts: 1 },
+      { attempts: 0 },
+      { attempts: undefined },
+      { attempts_remaining: 0 },
+      { attempts_remaining: undefined },
+      { kind: 'attempt' },
+      { kind: undefined },
+    ])
+      expect(isFree(more)).toBe(false);
+  });
+
+  test('takes two requests, and only one when the first is refused', async () => {
+    const lessons = {
+      9001: [{ id: 4, slides: [{ id: 7, questions: [{ id: 1 }] }] }],
+    };
+    const asked = async (slide: number) => {
+      const { gate, requests } = madeUpEdGate({ lessons });
+      await createEd(gate).quiz(TOKEN, {} as QuizLesson, slide);
+      return requests;
+    };
+    expect(await asked(7)).toEqual([
+      { ed: 'questions', token: TOKEN, slideId: 7 },
+      { ed: 'answers', token: TOKEN, slideId: 7 },
+    ]);
+    expect(await asked(8)).toHaveLength(1);
   });
 });

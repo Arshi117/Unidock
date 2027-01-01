@@ -80,6 +80,11 @@ export type EdRequest =
   | Readonly<{ ed: 'lessons'; token: string; courseId: number }>
   /** ed.ts takes only a lesson that is not timed. */
   | Readonly<{ ed: 'lesson'; token: string; lessonId: number }>
+  /**
+   * The questions of one quiz, and the student's own answers to them. ed.ts
+   * takes only one in a lesson without a limit to the attempts.
+   */
+  | Readonly<{ ed: 'questions' | 'answers'; token: string; slideId: number }>
   | Readonly<{
       ed: 'staffThreads';
       token: string;
@@ -115,6 +120,12 @@ function edAddress(request: EdRequest): URL {
     if (!Number.isSafeInteger(lessonId) || lessonId < 1)
       throw refused('lesson');
     return new URL(`/api/lessons/${lessonId}`, ED_ORIGIN);
+  }
+  if (request.ed === 'questions' || request.ed === 'answers') {
+    const { slideId } = request;
+    if (!Number.isSafeInteger(slideId) || slideId < 1) throw refused('slide');
+    const end = request.ed === 'answers' ? '/responses' : '';
+    return new URL(`/api/lessons/slides/${slideId}/questions${end}`, ED_ORIGIN);
   }
   if (request.ed !== 'staffThreads' && request.ed !== 'lessons')
     throw refused((request as { ed: string }).ed);

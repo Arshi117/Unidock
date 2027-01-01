@@ -415,6 +415,10 @@ describe.concurrent('every state', () => {
       ['Extras', 'Empty so far'] as const,
     ].map((lesson): [ScreenName, Way] => ['unitLessons', { lesson }]),
     ['unitLessonsFault', { lesson: ['Extras', 'How to measure'] }],
+    ...['551/51', '551/52', '551/53', '552'].map((at): [ScreenName, Way] => [
+      'unitQuiz',
+      { at: `unit/moodle:1/lesson/${at}` },
+    ]),
   ];
   for (const [name, way] of states)
     for (const look of LOOKS) {
@@ -524,6 +528,16 @@ describe.concurrent('every state', () => {
       await list.getByRole('button', { name: 'What to count' }).press('Enter');
       await list.waitFor({ state: 'hidden' });
       expect(await focused(page)).toBe('What to count');
+    });
+
+  for (const width of [900, 320])
+    test(`a quiz fits into a window of ${width} px`, async ({ open }) => {
+      const page = await open('unitQuiz', {
+        width,
+        height: 720,
+        at: 'unit/moodle:1/lesson/551/51',
+      });
+      expect(await wide(page)).toBe(false);
     });
 
   test('"Undo" fits into a narrow window', async ({ open }) => {
@@ -2393,7 +2407,9 @@ describe.concurrent('the page of a unit', () => {
     expect(await way(/^Open on Ed/)).toBe(`${on}1`);
     const slides = page.locator('.slides');
     await slides.getByRole('button', { name: /Check yourself/ }).click();
-    expect(await viewer.innerText()).toMatch(/Quiz\s+Opens on Ed/);
+    expect(await viewer.innerText()).toMatch(
+      /limited number of attempts[^\n]*\s+Opens on Ed/,
+    );
     expect(await way(/^Opens on Ed/)).toBe(`${on}5`);
     await slides.getByRole('button', { name: /Add up the counts/ }).click();
     expect(await viewer.innerText()).toMatch(
@@ -2460,6 +2476,95 @@ describe.concurrent('the page of a unit', () => {
         .count(),
     ).toBe(0);
     expect(await sent(gone)).toEqual(['opened']);
+  });
+
+  const QUIZ = 'unit/moodle:1/lesson';
+  const ON_ED = 'https://edstem.org/au/courses/901/lessons';
+
+  test('a finished quiz shows its questions, the own answers, and what was right where Ed says so', async ({
+    open,
+  }) => {
+    const page = await open('unitQuiz', { at: `${QUIZ}/551/51` });
+    const viewer = page.locator('.viewer');
+    // What stands above the questions comes first, and when they were read.
+    expect(await viewer.innerText()).toMatch(
+      /Read yesterday 21:14[\s\S]*Think of the last field trip/,
+    );
+    const questions = viewer.locator('.questions > li');
+    const words = (await questions.allInnerTexts()).map((all) =>
+      all.replace(/\s+/g, ' ').trim(),
+    );
+    expect(words).toHaveLength(4);
+    expect(words[0]).toContain('At flood tide Your answer At ebb tide Correct');
+    expect(words[1]).toMatch(
+      /Rain Your answer Spray Your answer Groundwater\S* Not correct$/,
+    );
+    // Ed does not say whether this was right.
+    expect(words[2]).toBe('An estuary is always salty. True False Your answer');
+    expect(words[3]).toMatch(
+      /^A question that Unidock cannot show\. Opens on Ed.* Answered$/,
+    );
+    expect(await viewer.getByRole('link', { name: /^Answer/ }).count()).toBe(0);
+    expect(await sent(page)).toEqual(['opened']);
+  });
+
+  test('an open quiz says what is not answered and leads to Ed for it', async ({
+    open,
+  }) => {
+    const page = await open('unitQuiz', { at: `${QUIZ}/551/52` });
+    const viewer = page.locator('.viewer');
+    const words = await viewer.locator('.questions > li').allInnerTexts();
+    expect(words.map((all) => all.includes('Not answered yet'))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    const way = viewer.getByRole('link', { name: /^Answer on Ed/ });
+    expect(await way.getAttribute('href')).toBe(`${ON_ED}/551/slides/52`);
+    // Nothing in it can be pressed as an answer.
+    expect(await viewer.locator('.questions :is(button, input)').count()).toBe(
+      0,
+    );
+  });
+
+  test('a quiz that is not read, failed, on its way, empty, limited or gone says so', async ({
+    open,
+  }) => {
+    const says = async (screen: ScreenName, at: string) => {
+      const page = await open(screen, { at: `${QUIZ}/${at}` });
+      return { page, viewer: page.locator('.viewer') };
+    };
+    const { page, viewer } = await says('unitQuiz', '551/53');
+    await viewer.getByText('These questions have not been read yet.').waitFor();
+    await button(page, 'Read it now').press('Enter');
+    expect(await sent(page)).toEqual(['opened', 'readLesson']);
+    const failed = await says('unitQuizFault', '551/53');
+    await button(failed.page, 'Read it now').click();
+    await failed.viewer
+      .getByText('These questions could not be read.')
+      .waitFor();
+    await button(failed.page, 'Try again').waitFor();
+    const slow = await says('unitQuizReading', '551/53');
+    await button(slow.page, 'Read it now').click();
+    await slow.viewer.locator('[aria-busy=true]').waitFor();
+    const empty = await says('unitQuiz', '551/54');
+    expect(await empty.viewer.innerText()).toContain(
+      'There are no questions in this quiz yet.',
+    );
+    const limited = await says('unitQuiz', '552/56');
+    expect(await limited.viewer.innerText()).toMatch(
+      /limited number of attempts[\s\S]*Opens on Ed/,
+    );
+    expect(
+      await limited.viewer.getByRole('button', { name: /Read/ }).count(),
+    ).toBe(0);
+    const gone = await says('unitQuiz', '553/57');
+    expect(await gone.viewer.innerText()).toMatch(
+      /No longer on Ed[\s\S]*A question that Unidock cannot show/,
+    );
+    expect(await gone.viewer.getByRole('link', { name: /on Ed/ }).count()).toBe(
+      0,
+    );
   });
 
   test('the PDF of a slide that is not there says so, and is forgotten once it is left', async ({

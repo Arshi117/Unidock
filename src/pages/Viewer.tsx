@@ -12,9 +12,12 @@ import {
   itemPath,
   mayRead,
   mayReadLesson,
+  mayReadQuiz,
   type Part,
+  type Question,
   type SavedLesson,
   type SavedPiece,
+  type SavedQuiz,
   type SavedSlides,
   type SavedText,
   type Slide,
@@ -460,13 +463,12 @@ const ON_ED = {
   video: 'partVideo',
   web: 'webPage',
   code: 'codeTask',
-  quiz: 'quiz',
   other: 'partOther',
-} as const satisfies Record<Exclude<SlideKind, 'text'>, keyof Texts>;
+} as const satisfies Record<Exclude<SlideKind, 'text' | 'quiz'>, keyof Texts>;
 
 /** One lesson of Ed: its slides on the left, the open one beside them (S-07). */
 export function LessonViewer({
-  shelf: { courseId, slides: allSlides },
+  shelf: { courseId, slides: allSlides, quizzes },
   lesson,
   chosen,
   choose,
@@ -586,7 +588,7 @@ export function LessonViewer({
           {place}
           {open.done && `${t.comma}${fill(t.complete, { site: 'Ed' })}`}
           <br />
-          <Since content={{ saved, state }} />
+          <Since content={{ saved: quizzes.get(open.id) ?? saved, state }} />
           {!canOpen && (
             <>
               <br />
@@ -600,6 +602,17 @@ export function LessonViewer({
           link={lessonPath(courseId, lesson.id, open.id)}
           canOpen={canOpen}
           fetchSlide={() => fetchSlide(open.id)}
+          quiz={
+            <Quiz
+              quiz={quizzes.get(open.id)}
+              link={lessonPath(courseId, lesson.id, open.id)}
+              canOpen={canOpen}
+              isDone={open.done}
+              mayRead={mayReadQuiz(lesson)}
+              state={state}
+              read={read}
+            />
+          }
         />
         <div className="actions turn">
           <button
@@ -693,11 +706,14 @@ function SlideContent({
   link,
   canOpen,
   fetchSlide,
+  quiz,
 }: {
   slide: Slide;
   link: string;
   canOpen: boolean;
   fetchSlide: () => Promise<OpenedFile>;
+  /** What stands there when it is a quiz. */
+  quiz: ReactNode;
 }) {
   const { t } = useLook();
   const { kind, html, file } = slide;
@@ -707,6 +723,8 @@ function SlideContent({
       {html && <Cleaned html={html} link={link} site="Ed" />}
       {isFile ? (
         <SlideFile slide={slide} link={file} fetchSlide={fetchSlide} />
+      ) : kind === 'quiz' ? (
+        quiz
       ) : kind === 'text' ? (
         !html && <p>{fill(t.textEmpty, { site: 'Ed' })}</p>
       ) : (
@@ -721,6 +739,140 @@ function SlideContent({
       )}
     </>
   );
+}
+
+/**
+ * The questions of a quiz with the student's own answers. Answering them, and
+ * the right answers, stay on Ed.
+ */
+function Quiz({
+  quiz,
+  link,
+  canOpen,
+  isDone,
+  mayRead: isFree,
+  state,
+  read,
+}: {
+  quiz: SavedQuiz | undefined;
+  link: string;
+  canOpen: boolean;
+  isDone: boolean;
+  /** Ed sets no limit to the attempts. */
+  mayRead: boolean;
+  state: Content['state'];
+  read: () => void;
+}) {
+  const { t, online } = useLook();
+  const onEd = (words: string) =>
+    canOpen && (
+      <MoodleLink path={link} className="button">
+        {words}
+      </MoodleLink>
+    );
+  const opensOn = onEd(fill(t.opensOn, { site: 'Ed' }));
+  if (quiz?.readAt === undefined) {
+    if (!isFree)
+      return (
+        <div className="instead">
+          <p>{canOpen ? t.limitedQuiz : t.quizNotRead}</p>
+          {opensOn}
+        </div>
+      );
+    if (state === 'reading') return <Reading />;
+    const isFailed = state === 'failed' || quiz?.missed !== undefined;
+    return (
+      <div className="instead">
+        <p role="status">
+          {isFailed ? t.quizFailed : t.quizNotRead}
+          {!online && ` ${t.needsConnection}`}
+        </p>
+        <div className="actions">
+          <button
+            type="button"
+            className="button"
+            disabled={!online}
+            onClick={read}
+          >
+            {isFailed ? t.tryAgain : t.readIt}
+          </button>
+          {opensOn}
+        </div>
+      </div>
+    );
+  }
+  if (quiz.questions.length === 0)
+    return (
+      <div className="instead">
+        <p>{t.noQuestions}</p>
+        {opensOn}
+      </div>
+    );
+  return (
+    <>
+      <ol className="questions">
+        {quiz.questions.map((question) => (
+          <li key={question.id}>
+            {question.kind === 'other' ? (
+              <p className="on-ed">
+                {t.otherQuestion} {opensOn}
+              </p>
+            ) : (
+              <>
+                <Cleaned html={question.html} link={link} site="Ed" />
+                <Choices question={question} link={link} />
+              </>
+            )}
+            <Result question={question} />
+          </li>
+        ))}
+      </ol>
+      {!isDone && onEd(t.answerOnEd)}
+    </>
+  );
+}
+
+/** What could be chosen, with the student's own choice marked. */
+function Choices({ question, link }: { question: Question; link: string }) {
+  const { t } = useLook();
+  const { choices, answer } = question;
+  const all = choices
+    ? choices.map((html, n) => ({
+        words: <Cleaned html={html} link={link} site="Ed" />,
+        isMine: typeof answer === 'object' && answer.includes(n),
+      }))
+    : [true, false].map((claim) => ({
+        words: claim ? t.isTrue : t.isFalse,
+        isMine: answer === claim,
+      }));
+  return (
+    <ul className="choices">
+      {all.map(({ words, isMine }, n) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: Ed knows them by place
+        <li key={n} className={isMine ? 'mine' : ''}>
+          <div>{words}</div>
+          {isMine && <small>{t.yourAnswer}</small>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Whether it was right, only where Ed says so. */
+function Result({
+  question: { kind, answered, right },
+}: {
+  question: Question;
+}) {
+  const { t } = useLook();
+  if (!answered) return <p className="result">{t.notAnswered}</p>;
+  if (right !== undefined)
+    return (
+      <p className={`result ${right ? 'right' : 'wrong'}`}>
+        {right ? t.isRight : t.isWrong}
+      </p>
+    );
+  return kind === 'other' ? <p className="result">{t.answered}</p> : null;
 }
 
 /** The PDF of the slide that is open. It is not kept once that is left. */

@@ -30,7 +30,7 @@
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
 | .1 | Dates of Ed lessons are deadlines | P0 | a lesson with a date stands in Deadlines, on Today and in the number on the icon; one without has "Mark done" | P-32, stored | built, waits for the owner's look |
-| .2 | Quizzes of Ed are read in Unidock | P1 | a quiz slide shows its questions, own answers and what was right | a look, and a time (below) | not started |
+| .2 | Quizzes of Ed are read in Unidock | P1 | a quiz slide shows its questions, own answers and what was right | a look, done | built, waits for the owner's look |
 | .3 | Code tasks of Ed are read in Unidock | P1 | a code slide shows its starter code and the last result | .2 | not started |
 | .4 | Fix the match with Ed | P1 | "More", "Fix the match with Ed" on the page of a unit, and it stays that way | — | dropped |
 
@@ -60,7 +60,7 @@
 
 1. **Status**: built on 2026-12-31.
    - Checked with made-up data: all of 6, except the last sentence. In the built extension, in Edge and in Chrome, with both sites replaced by made-up ones on this computer: Ed's dates while Moodle was never read, the number on the icon and its "?", a lesson that Ed calls complete, a mark by hand that sends no request, stays after a sync and ends with a date, a list that Ed refuses, and seven loads of the page in a row.
-   - Not checked: anything on the owner's account. No lesson with a date was ever seen on the real Ed, so what the fields hold there, and what a closing date does, is known by name only (E5).
+   - Not checked: the pages with the owner's data. The look for .2 found due dates on the real Ed after all, in the field for this student (`effective_due_at`) and with a zone, as the code reads them; the general field was empty. A closing date was not seen on any lesson.
 2. **Waits for**: nothing. P-32 is stored.
 3. **Files**: `src/connectors/` (`ed`, `ed.fixture`), `src/core/` (`deadlines`, `boxes`, `schedule`, `material`, `units`, `commands`), `src/store/` (`database`, `moodle`, `material`, `ticks`), `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/pages/` (`App`, `Deadlines`, `Today`, `Unit`, `parts`, `Banners`, `drawings`, texts, styles), their tests, `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (P-15, P-18, P-20, P-21, P-32, S-03, S-04, S-06, D-08, D-11):
@@ -76,8 +76,10 @@
 
 ## .2 · Quizzes of Ed are read in Unidock
 
-1. **Status**: not started.
-2. **Waits for**: two things from the owner. First, a yes to a look at one finished and one open quiz without a timer: names and kinds of fields only, whether a solution is among them, how limited attempts are marked, and that the lesson's status on Ed is the same afterwards. The same look reads how Ed writes the dates of a lesson. Second, how long the first full sync of plan 5 took, which nobody has measured yet.
+1. **Status**: built on 2027-01-01.
+   - Checked with made-up data: all of 6, except "By hand". In the built extension, in Edge and in Chrome, with both sites replaced by made-up ones on this computer: a quiz with one answered and one open question, without a network, twelve loads in a row, a new answer that the next sync brings, no solution in anything saved, and no request for a timed or limited quiz.
+   - Not checked: the page with the owner's own quizzes, and how long the first full sync takes now. Nobody has measured the one of plan 5 either.
+2. **Waited for**: two things from the owner. First, a yes to a look at one finished and one open quiz without a timer: names and kinds of fields only, whether a solution is among them, how limited attempts are marked, and that the lesson's status on Ed is the same afterwards. The same look reads how Ed writes the dates of a lesson. The yes came on 2027-01-01 ("同意查看"); what was seen is under "Found on the way". Second, how long the first full sync of plan 5 took, which nobody has measured yet. It was asked for and is still open; it does not hold the work up, because the sync goes on in the next one.
 3. **Files**: `src/connectors/` (`gate`, `ed`, `ed.fixture`), `src/core/` (`material`, `commands`), `src/store/` (`database`, `material`), `src/sync/run.ts`, `src/entrypoints/background.ts`, `src/pages/` (`Unit`, `Viewer`, `Cleaned`, texts, styles), their tests, `tests/screens/`.
 4. **Change** (S-07, P-05, P-12, P-14, P-21, D-06, D-07, D-08):
    - A quiz slide shows its questions in order, each with the choices, "Your answer", and "Correct" or "Not correct" where Ed says so; otherwise "Not answered yet". The button is "Answer on Ed".
@@ -153,3 +155,11 @@ Dropped by the owner on 2026-12-31. What follows is kept for the day it is neede
 - A page that reads many things from the store one after another can lose its transaction in the browser, and then says that the saved data cannot be opened. Seen in the first build of .1, in about half of all loads, and gone since the overview is read in one step (42 loads in Edge and Chrome). The tests in Node.js do not show it, not even when the code is broken on purpose. Only the built extension with saved data of both sites does.
 - After the update, the lists of lessons saved before count as not read until the next sync, because nobody had looked at the dates in them. So the icon can show "?" and Deadlines can name units for a moment (H-03).
 - Until Moodle was read for the first time no unit has a page in Unidock, so a lesson with a date leads to Ed then.
+- **The look at quizzes on Ed (2027-01-01, the owner's own session in ego-browser, reading only, names and kinds of fields).** Three were looked at instead of two: the open one that was found first turned out to be answered, so one without answers was looked for.
+  - The questions and the answers are two requests. Questions seen: one or several of a list (`multiple-choice`) and `true-false`. Ed's own public web program names eight more kinds and numbers the choices from 0.
+  - Once a question is answered, Ed sends the solution and an explanation with it. Before that it sends neither. Unidock drops both while reading.
+  - Whether an answer is right is a field of the answer, and Ed's own page shows right and wrong by it.
+  - A limit to the attempts is a property of the lesson (`kind`, `attempts`, `attempts_remaining`). Only when all three clearly say "none" are questions asked for.
+  - How each lesson stands on Ed was the same before and after, in all lists.
+- Of a kind of question that Unidock does not know not even the words are kept: some kinds have the solution among them.
+- An answer changed on Ed without a change in how the lesson or the slide stands is seen when the student opens the lesson, or after a week. Asking each time would cost two requests for every quiz in every sync.

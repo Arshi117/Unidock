@@ -13,12 +13,12 @@ This records only the present, not history: at the end of a task, rewrite the af
 - Unidock becomes a browser extension only, with no website and no server (owner, 2026-12-25, UD-12). [Architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-01 to D-22) is accepted. Two experiments support the form in Chrome: videos (E9) and background reading (E10).
 - Finished plans: [plan 1, deadlines first](../plans/2026-12-25-deadlines-first.md) (UD-14) and [plan 2, announcements and only this semester's units](../plans/2026-12-27-announcements.md) (UD-15). Unidock syncs every 30 minutes and on opening, compares the dates of the calendar and of each unit's lists, shows the staff announcements of Moodle and Ed, and counts on its icon what is due in the next 7 days and unread, or shows "?". Units are sorted into "This semester" and "Completed". `python3 scripts/check.py` also checks the code, the screens in Edge, the build and the permissions.
 - Finished since: [plan 3](../plans/2026-12-29-marks-and-done.md) (UD-17: work with a mark leaves Overdue, and the student can mark done what Moodle does not track; P-26, P-27, D-20), [plan 4](../plans/2026-12-29-today-settings-sign-in.md) (UD-18: Today as the first page, language and time zone, Ed renews its sign-in by itself; Moodle does not, see [E11](../architecture/prototype/2026-12-30-moodle-sign-in-again.md), so Unidock asks at once; P-28, D-21) and [plan 5](../plans/2026-12-30-unit-material.md) (UD-19: a unit week by week, with Moodle's texts and PDFs and Ed's lessons read inside Unidock, and the material still to do on Today).
-- Active plan: [Development plan 6: Ed's dates, quizzes and code, and fixing a match](../plans/2026-12-31-ed-dates-quizzes-match.md), approved 2026-12-31 (UD-20). Its part .4, fixing a match, was dropped by the owner the same day. .1 is built: dates of Ed lessons are deadlines, and lessons without one have "Mark done" (P-32). It was tried on made-up data only.
+- Active plan: [Development plan 6: Ed's dates, quizzes and code, and fixing a match](../plans/2026-12-31-ed-dates-quizzes-match.md), approved 2026-12-31 (UD-20). Its part .4, fixing a match, was dropped by the owner the same day. .1 is built: dates of Ed lessons are deadlines, and lessons without one have "Mark done" (P-32). .2 is built: quizzes on Ed show their questions, own answers and results. Both were tried on made-up data only.
 - Every screen is drawn in its states in the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html), called final by the owner, in [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11), now with Unidock's own icon. The interface in Chinese is not drawn.
 
 ## Waiting on you
 
-- UD-20.1: load the extension from the worktree of UD-20 and compare Deadlines with before: every Moodle deadline should stand where it stood. Before UD-20.2: a yes to a read-only look at two quizzes on Ed, and how long the first full sync took.
+- UD-20.1: load the extension from the worktree of UD-20 and compare Deadlines with before: every Moodle deadline should stand where it stood. UD-20.2: open one finished and one open quiz beside Ed, and say how long a full sync takes. Before UD-20.3: a yes to a read-only look at one finished code task on Ed.
 - May the extension ask for one more permission, `webRequest`, only to name the site a refused PDF lies on (D-22)? Without it the page says only that Unidock may not read that site.
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed a done mark cannot be undone, on Moodle a read mark cannot. The "Mark read" button waits for it.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
@@ -26,7 +26,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Next steps
 
-1. Build the rest of plan 6: UD-20.2 (quizzes of Ed), then .3 (code tasks).
+1. Build the rest of plan 6: UD-20.3 (code tasks of Ed).
 2. Rerun probe E6 (exam timetable) once exams are published.
 3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 

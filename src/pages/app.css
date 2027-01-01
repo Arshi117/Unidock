@@ -903,6 +903,54 @@ progress::-webkit-progress-value {
   align-items: center;
   font-weight: 600;
 }
+.questions {
+  display: grid;
+  gap: 26px;
+  margin: 4px 0 20px;
+  padding-left: 26px;
+}
+.questions > li::marker {
+  font-weight: 800;
+}
+.choices {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 10px;
+  list-style: none;
+}
+.choices li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border: 1px solid var(--spine);
+  border-radius: 10px;
+}
+.choices li > div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.choices .text > :last-child {
+  margin-bottom: 0;
+}
+/* Not by colour alone: it also says "Your answer". */
+.choices .mine {
+  border: 2px solid var(--accent);
+  padding: 7px 11px;
+}
+.choices small,
+.result {
+  color: var(--mute);
+  font-weight: 700;
+}
+.result.right {
+  color: var(--good);
+}
+.result.wrong {
+  color: var(--red);
+}
 .viewer .turn {
   justify-content: start;
   margin: 18px 0 0;

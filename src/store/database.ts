@@ -15,6 +15,7 @@ import type { Job, MaterialJob } from '../core/jobs';
 import type {
   LessonList,
   Material,
+  SavedQuiz,
   SavedSlides,
   SavedText,
   SavedWeek,
@@ -113,6 +114,8 @@ export type Database = Dexie & {
   lessons: EntityTable<LessonList, 'id'>;
   /** The slides of each lesson, with their texts. */
   slides: EntityTable<SavedSlides, 'id'>;
+  /** The questions of each quiz in them, with the student's own answers. */
+  quizzes: EntityTable<SavedQuiz, 'id'>;
   /** The same as `jobs`, for the last part of a sync. */
   materialJobs: EntityTable<MaterialJob, 'id'>;
 };
@@ -161,6 +164,7 @@ export async function openDatabase(): Promise<Database> {
         list.missed = { times: 1 };
       }),
   );
+  database.version(14).stores({ quizzes: 'id, unit' });
   await database.open();
   return database;
 }

@@ -27,9 +27,13 @@ import {
   placesOf,
   placeToOpen,
   progressOf,
+  type Question,
+  quizToKeep,
+  quizzesToRead,
   type Said,
   type SavedLesson,
   type SavedPiece,
+  type SavedQuiz,
   type SavedSection,
   type SavedSlides,
   type SavedText,
@@ -494,10 +498,84 @@ const read = (id: number, more: Partial<SavedSlides> = {}): SavedSlides => ({
 const edShelf = (
   lessons: readonly SavedLesson[],
   slides: readonly SavedSlides[] = [],
+  quizzes: readonly SavedQuiz[] = [],
 ): EdShelf => ({
   courseId: 9,
   list: list(lessons),
   slides: new Map(slides.map((one) => [one.id, one])),
+  quizzes: new Map(quizzes.map((one) => [one.id, one])),
+});
+
+describe('the quizzes of Ed', () => {
+  const asked = (id: number, more: Partial<Question> = {}): Question => ({
+    id,
+    kind: 'trueFalse',
+    html: '<p>Is it?</p>',
+    answered: false,
+    ...more,
+  });
+  const quiz = (id: number, more: Partial<SavedQuiz> = {}): SavedQuiz => ({
+    id,
+    unit: 'ed:9',
+    sign: 'new false',
+    readAt: at(0),
+    questions: [asked(1)],
+    ...more,
+  });
+  const quizzes = [slide(1), slide(2, { kind: 'quiz' })];
+  const free = (id: number, more: Partial<SavedLesson> = {}) =>
+    lesson(id, { free: true, ...more });
+  const asks = (...of: Parameters<typeof edShelf>) =>
+    quizzesToRead(edShelf(...of), at(1)).map(({ slide }) => slide);
+
+  test('only those are asked for that are in a lesson without a timer or a limit to the attempts', () => {
+    const slides = [read(1, { slides: quizzes })];
+    expect(asks([free(1)], slides)).toEqual([2]);
+    for (const closed of [
+      lesson(1),
+      free(1, { timed: true }),
+      free(1, { open: false }),
+      free(1, { gone: true }),
+    ])
+      expect(asks([closed], slides)).toEqual([]);
+    // Nobody knows its slides yet.
+    expect(asks([free(1)])).toEqual([]);
+  });
+
+  test('a new or changed one comes first, then what was missed or is a week old', () => {
+    const lessons = [1, 2, 3, 4, 5].map((id) =>
+      free(id, id === 4 ? { status: 'done' } : {}),
+    );
+    const slides = lessons.map(({ id }) =>
+      read(id, { slides: [slide(id * 10, { kind: 'quiz' })] }),
+    );
+    const saved = [
+      quiz(10),
+      quiz(20, { missed: { times: 1 } }),
+      quiz(30, { readAt: at(-7 * 24) }),
+      quiz(40),
+    ];
+    expect(asks(lessons, slides, saved)).toEqual([40, 50, 20, 30]);
+  });
+
+  test('one that loses its questions or all answers at once is doubted for a while', () => {
+    const ask = { slide: 2, sign: 'done true' };
+    const before = quiz(2, { questions: [asked(1, { answered: true })] });
+    for (const now of [[], [asked(1)]]) {
+      const doubted = quizToKeep('ed:9', ask, now, before, at(1));
+      expect(doubted).toEqual({
+        quiz: { ...before, emptySince: at(1) },
+        isBelieved: false,
+      });
+      expect(
+        quizToKeep('ed:9', ask, now, doubted.quiz, at(24 * 60)),
+      ).toMatchObject({ quiz: { questions: now }, isBelieved: true });
+    }
+    expect(quizToKeep('ed:9', ask, [asked(1)], quiz(2), at(1))).toEqual({
+      quiz: quiz(2, { sign: 'done true', readAt: at(1) }),
+      isBelieved: true,
+    });
+  });
 });
 
 describe('the lessons of Ed', () => {

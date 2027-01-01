@@ -6,6 +6,8 @@ import type {
   Lesson,
   LessonDue,
   LessonsFound,
+  Question,
+  QuizLesson,
   ReadableLesson,
   Slide,
   SlideKind,
@@ -41,6 +43,15 @@ export interface Ed {
   lessons(token: string, courseId: number): Promise<Read<LessonsFound>>;
   /** The slides of one lesson. The type lets no timed one in. */
   slides(token: string, lesson: ReadableLesson): Promise<Read<Slide[]>>;
+  /**
+   * The questions of the quiz on one slide, with the student's own answers. The
+   * type lets no lesson in that limits the attempts.
+   */
+  quiz(
+    token: string,
+    lesson: QuizLesson,
+    slide: number,
+  ): Promise<Read<Question[]>>;
 }
 
 const Ends = v.object({ exp: v.pipe(v.number(), v.finite(), v.minValue(1)) });
@@ -99,6 +110,12 @@ export const createEd = (gate: Gate<EdRequest>): Ed => ({
     readLessons(await gate({ ed: 'lessons', token, courseId })),
   slides: async (token, { id }) =>
     readSlides(await gate({ ed: 'lesson', token, lessonId: id }), id),
+  quiz: async (token, _lesson, slideId) => {
+    const questions = await gate({ ed: 'questions', token, slideId });
+    const reason = refusal(questions);
+    if (reason) return unread(reason);
+    return readQuiz(questions, await gate({ ed: 'answers', token, slideId }));
+  },
 });
 
 function refusal(answer: Answer): Reason | undefined {
@@ -233,6 +250,9 @@ const InList = v.object({
   effective_due_at: v.optional(v.unknown()),
   locked_at: v.optional(v.unknown()),
   effective_locked_at: v.optional(v.unknown()),
+  kind: v.optional(v.unknown()),
+  attempts: v.optional(v.unknown()),
+  attempts_remaining: v.optional(v.unknown()),
 });
 const Lessons = v.object({
   lessons: v.array(InList),
@@ -299,6 +319,12 @@ export function readLessons(answer: Answer): Read<LessonsFound> {
               ? 'begun'
               : 'new',
         slides: one.slide_count,
+        // Anything but a clear "no limit" counts as one.
+        ...(one.kind === 'content' &&
+        one.attempts === null &&
+        one.attempts_remaining === null
+          ? { free: true as const }
+          : {}),
         ...(due ? { due } : {}),
         // Without the date, which is no reason to read the slides again.
         sign: JSON.stringify([
@@ -339,6 +365,8 @@ const OneLesson = v.object({
         is_hidden: Maybe(v.boolean()),
         status: Written,
         content: Written,
+        /** What stands above the questions of a quiz. */
+        passage: Written,
         file_url: Written,
       }),
     ),
@@ -365,9 +393,9 @@ export function readSlides(answer: Answer, id: number): Read<Slide[]> {
           ? (KINDS[slide.type] ?? 'other')
           : 'other';
         // A code task has its instructions there, others maybe a few words.
-        const isText = slide.content.trimStart().startsWith('<document');
+        const content = kind === 'quiz' ? slide.passage : slide.content;
         const html =
-          kind === 'text' || isText ? toHtml(slide.content) : undefined;
+          kind === 'text' || isEdText(content) ? toHtml(content) : undefined;
         return {
           id: slide.id,
           name: slide.title.trim(),
@@ -381,6 +409,106 @@ export function readSlides(answer: Answer, id: number): Read<Slide[]> {
       }),
   );
 }
+
+const Questions = v.object({
+  questions: v.array(
+    v.object({ id: Id, index: Maybe(v.number()), data: v.unknown() }),
+  ),
+});
+/**
+ * What is read of a question that can be shown. Ed also sends the solution and
+ * an explanation once it was answered (looked at 2026-12-31). As they are not
+ * named here, they go no further.
+ */
+const Choice = v.object({
+  type: v.literal('multiple-choice'),
+  content: v.string(),
+  answers: v.pipe(v.array(v.string()), v.minLength(1)),
+});
+const TrueFalse = v.object({
+  type: v.literal('true-false'),
+  content: v.string(),
+});
+const Answers = v.object({
+  responses: v.array(
+    v.object({
+      question_id: Id,
+      created_at: v.optional(v.unknown()),
+      correct: v.optional(v.unknown()),
+      data: v.optional(v.unknown()),
+    }),
+  ),
+});
+const Places = v.array(v.pipe(v.number(), v.integer(), v.minValue(0)));
+
+/** A quiz in its order. Nothing when either of the two was not read. */
+export function readQuiz(questions: Answer, answers: Answer): Read<Question[]> {
+  const reason = refusal(questions) ?? refusal(answers);
+  if (reason) return unread(reason);
+  const json = (answer: Answer) =>
+    parseJson(answer.kind === 'text' ? answer.text : '');
+  const asked = v.safeParse(Questions, json(questions));
+  const said = v.safeParse(Answers, json(answers));
+  if (!asked.success || !said.success) return unread('changed');
+  const when = (written: unknown) => {
+    const at = v.safeParse(Time, written);
+    return at.success ? at.output : 0;
+  };
+  // A quiz can be answered again. The last answer is the one that counts.
+  const last = new Map(
+    said.output.responses
+      .sort((a, b) => when(a.created_at) - when(b.created_at))
+      .map((one) => [one.question_id, one]),
+  );
+  return read(
+    asked.output.questions
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .map(({ id, data }) => readQuestion(id, data, last.get(id))),
+  );
+}
+
+function readQuestion(
+  id: number,
+  data: unknown,
+  said: v.InferOutput<typeof Answers>['responses'][number] | undefined,
+): Question {
+  const right =
+    typeof said?.correct === 'boolean' ? { right: said.correct } : {};
+  const choice = v.safeParse(Choice, data);
+  if (choice.success) {
+    const { content, answers } = choice.output;
+    const chosen = v.safeParse(Places, said ? said.data : []);
+    if (chosen.success && chosen.output.every((n) => n < answers.length)) {
+      const answered = chosen.output.length > 0;
+      return {
+        id,
+        kind: 'choice',
+        html: wordsToHtml(content),
+        choices: answers.map(wordsToHtml),
+        answered,
+        ...(answered ? { answer: chosen.output, ...right } : {}),
+      };
+    }
+  }
+  const claim = v.safeParse(TrueFalse, data);
+  const answer = said?.data;
+  if (claim.success && (!said || typeof answer === 'boolean'))
+    return {
+      id,
+      kind: 'trueFalse',
+      html: wordsToHtml(claim.output.content),
+      answered: typeof answer === 'boolean',
+      ...(typeof answer === 'boolean' ? { answer, ...right } : {}),
+    };
+  // Not its words either: some kinds have the solution among them.
+  return { id, kind: 'other', html: '', answered: !!said, ...right };
+}
+
+const isEdText = (content: string) =>
+  content.trimStart().startsWith('<document');
+/** Parts of a quiz can also be plain words. */
+const wordsToHtml = (content: string) =>
+  isEdText(content) ? toHtml(content) : `<p>${escaped(content)}</p>`;
 
 /** Ed's own names for parts of a text that HTML has too. */
 const SAME = {

@@ -18,6 +18,10 @@ import {
   type Material,
   materialToRead,
   missOnce,
+  type Question,
+  type QuizAsk,
+  quizToKeep,
+  type SavedQuiz,
   type SavedSlides,
   type SavedText,
   type SavedWeek,
@@ -182,6 +186,7 @@ const tablesOf = (database: Database) => [
   database.texts,
   database.lessons,
   database.slides,
+  database.quizzes,
 ];
 
 /** Calls `show` now and after every change. Gives back how to stop. */
@@ -449,15 +454,17 @@ export async function readEdShelf(
   courseId: number,
 ): Promise<EdShelf | undefined> {
   const unit = edUnit(courseId);
-  const [list, slides] = await Promise.all([
+  const [list, slides, quizzes] = await Promise.all([
     database.lessons.get(unit),
     database.slides.where('unit').equals(unit).toArray(),
+    database.quizzes.where('unit').equals(unit).toArray(),
   ]);
   return (
     list && {
       courseId,
       list,
       slides: new Map(slides.map((one) => [one.id, one])),
+      quizzes: new Map(quizzes.map((one) => [one.id, one])),
     }
   );
 }
@@ -499,15 +506,41 @@ export function saveSlides(
   });
 }
 
-/** The same as `noteMissed`, for the list of a course or one lesson in it. */
+/** The same for the questions of one quiz. */
+export function saveQuiz(
+  database: Database,
+  courseId: number,
+  ask: QuizAsk,
+  found: readonly Question[],
+  at: PointInTime,
+): Promise<boolean> {
+  return database.transaction('rw', database.quizzes, async () => {
+    const saved = await database.quizzes.get(ask.slide);
+    const unit = edUnit(courseId);
+    const { quiz, isBelieved } = quizToKeep(unit, ask, found, saved, at);
+    await database.quizzes.put(quiz);
+    return isBelieved;
+  });
+}
+
+/**
+ * The same as `noteMissed`, for the list of a course, one lesson in it, or one
+ * quiz in that.
+ */
 export function noteMissedOnEd(
   database: Database,
   courseId: number,
   lesson?: number,
+  quiz?: number,
 ): Promise<void> {
   const unit = edUnit(courseId);
-  const { lessons, slides } = database;
-  return database.transaction('rw', [lessons, slides], async () => {
+  const { lessons, slides, quizzes } = database;
+  return database.transaction('rw', [lessons, slides, quizzes], async () => {
+    if (quiz !== undefined) {
+      const none: SavedQuiz = { id: quiz, unit, questions: [] };
+      await quizzes.put(missOnce((await quizzes.get(quiz)) ?? none));
+      return;
+    }
     if (lesson === undefined) {
       const none: LessonList = { id: unit, modules: [], lessons: [] };
       await lessons.put(missOnce((await lessons.get(unit)) ?? none));

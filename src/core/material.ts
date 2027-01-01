@@ -394,7 +394,7 @@ export function textToKeep(
 
 /** Notes that it could not be read in this sync either. The rest stays. */
 export const missOnce = <
-  T extends SavedWeek | SavedText | LessonList | SavedSlides,
+  T extends SavedWeek | SavedText | LessonList | SavedSlides | SavedQuiz,
 >(
   saved: T,
 ): T => ({
@@ -460,6 +460,8 @@ export type Lesson = Readonly<{
   status: 'new' | 'begun' | 'done';
   /** How many slides it has. */
   slides: number;
+  /** Ed clearly sets no limit to the attempts. */
+  free?: true;
   /** Missing when Ed has set no date. */
   due?: LessonDue;
   /** Differs when something in it may have changed since. */
@@ -491,7 +493,7 @@ export type LessonList = Readonly<{
   missed?: Missed;
 }>;
 
-/** What stands on a slide. Only the first two are shown inside Unidock. */
+/** What stands on a slide. Text, PDF and quiz are shown inside Unidock. */
 export type SlideKind =
   'text' | 'pdf' | 'video' | 'web' | 'code' | 'quiz' | 'other';
 export type Slide = Readonly<{
@@ -516,11 +518,44 @@ export type SavedSlides = Readonly<{
   missed?: Missed;
 }>;
 
+/**
+ * One question of a quiz with the student's own answer. Ed can send the right
+ * answer and an explanation too. They have no place here, on purpose.
+ */
+export type Question = Readonly<{
+  id: number;
+  /** 'other' is what Unidock cannot show. */
+  kind: 'choice' | 'trueFalse' | 'other';
+  /** What is asked, not cleaned yet. Empty for 'other'. */
+  html: string;
+  /** What can be chosen, not cleaned yet. */
+  choices?: readonly string[];
+  /** Whether Ed has an answer of the student, also when it is not shown. */
+  answered: boolean;
+  /** The places of the chosen ones, from 0, or what was said to be so. */
+  answer?: readonly number[] | boolean;
+  /** Missing when Ed does not tell the student. */
+  right?: boolean;
+}>;
+export type SavedQuiz = Readonly<{
+  /** The number of its slide. */
+  id: number;
+  unit: UnitKey;
+  /** How the quiz stood on Ed when it was read. */
+  sign?: string;
+  readAt?: PointInTime;
+  questions: readonly Question[];
+  emptySince?: PointInTime;
+  missed?: Missed;
+}>;
+
 /** All that is saved of the lessons of one course. */
 export type EdShelf = Readonly<{
   courseId: number;
   list: LessonList;
   slides: ReadonlyMap<number, SavedSlides>;
+  /** By the number of the slide. */
+  quizzes: ReadonlyMap<number, SavedQuiz>;
 }>;
 
 /**
@@ -531,6 +566,14 @@ export type ReadableLesson = SavedLesson &
   Readonly<{ open: true; timed: false; gone?: never }>;
 export const mayReadLesson = (lesson: SavedLesson): lesson is ReadableLesson =>
   lesson.open && !lesson.timed && !lesson.gone;
+
+/**
+ * A lesson whose questions may be asked for. With a limit to the attempts it
+ * is unknown whether asking uses one up, so Unidock leaves those alone.
+ */
+export type QuizLesson = ReadableLesson & Readonly<{ free: true }>;
+export const mayReadQuiz = (lesson: SavedLesson): lesson is QuizLesson =>
+  mayReadLesson(lesson) && lesson.free === true;
 
 const MINUTE = 60 * 1000;
 
@@ -632,6 +675,71 @@ export function lessonsToRead(
   ];
 }
 
+/** One quiz to ask for. */
+export type QuizAsk = Readonly<{
+  lesson: QuizLesson;
+  slide: number;
+  sign: string;
+}>;
+
+/** The quizzes in a lesson, as far as its slides were read. */
+export const quizzesIn = (
+  lesson: SavedLesson,
+  saved: SavedSlides | undefined,
+): QuizAsk[] =>
+  mayReadQuiz(lesson)
+    ? (saved?.slides ?? [])
+        .filter(({ kind }) => kind === 'quiz')
+        .map(({ id, done }) => ({
+          lesson,
+          slide: id,
+          // Another answer can only have come with one of these (D-08).
+          sign: `${lesson.status} ${done}`,
+        }))
+    : [];
+
+/** The same as `lessonsToRead` for the quizzes in them. */
+export function quizzesToRead(
+  { list, slides, quizzes }: EdShelf,
+  at: PointInTime,
+): QuizAsk[] {
+  const isNew = ({ slide, sign }: QuizAsk) => quizzes.get(slide)?.sign !== sign;
+  const all = list.lessons.flatMap((lesson) =>
+    quizzesIn(lesson, slides.get(lesson.id)),
+  );
+  return [
+    ...all.filter(isNew),
+    ...all.filter((one) => !isNew(one) && isOld(quizzes.get(one.slide), at)),
+  ];
+}
+
+/**
+ * What to save of a quiz. Not believed when its questions, or all answers, are
+ * suddenly gone (P-21).
+ */
+export function quizToKeep(
+  unit: UnitKey,
+  { slide, sign }: Pick<QuizAsk, 'slide' | 'sign'>,
+  questions: readonly Question[],
+  saved: SavedQuiz | undefined,
+  at: PointInTime,
+): { quiz: SavedQuiz; isBelieved: boolean } {
+  const hasAny = (all: readonly Question[]) => all.some((one) => one.answered);
+  const isEmptied =
+    saved !== undefined &&
+    ((questions.length === 0 && saved.questions.length > 0) ||
+      (hasAny(saved.questions) && !hasAny(questions)));
+  if (isEmptied) {
+    const emptySince = saved.emptySince ?? at;
+    if (at - emptySince < BELIEVE_EMPTY)
+      return { quiz: { ...saved, emptySince }, isBelieved: false };
+  }
+  return {
+    quiz: { id: slide, unit, sign, readAt: at, questions },
+    isBelieved: true,
+  };
+}
+
 /**
  * How many slides of a lesson are done. Undefined when that is not known: a
  * lesson that was begun and not read since.
@@ -685,7 +793,7 @@ export const datedLessons = ({ lessons }: LessonList) =>
 /** The lessons of one unit that stand in Deadlines, on Today and on the icon. */
 export function lessonRows(
   { id, code, name }: Pick<SortedUnit, 'id' | 'code' | 'name'>,
-  { courseId, list, slides }: EdShelf,
+  { courseId, list, slides }: Omit<EdShelf, 'quizzes'>,
   ticks: readonly Tick[],
 ): Row[] {
   const tickOf = new Map(ticks.map((tick) => [tick.id, tick]));
