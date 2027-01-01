@@ -41,6 +41,11 @@ topics: [extension, grades, course-total, today]
 
 - The owner's look: the grades of three units beside Moodle, the total of two units beside their own sum, the time of the first sync, and the next real grade.
 - The reasons in `permissions.json` say what is read on Moodle, but name neither the grade page nor the pages of weeks and assignments. No permission is missing; only the words are old.
+- How we work: four improvements, noted and put off by the owner ("这些问题先记着，我们先不改我们的工作流，先继续往下走", 2027-01-01). No rule was changed.
+  - Look at real data before the next plan: what plans 5 to 7 built has hardly been compared with the owner's own Moodle and Ed, and the time of the first full sync is unchecked in all three.
+  - One approval for each plan: it also approves the product decisions written out in the plan, and building starts at once. Draft review in `docs/agents/document-governance.md` would say so.
+  - Keep the test program for the built extension in the repository, with an update from the version before. Until now each task wrote its own and threw it away.
+  - Run only the screen tests of the pages concerned between the parts of a plan, and all of them before the merge. A full run takes more than ten minutes.
 
 ## Next step
 
