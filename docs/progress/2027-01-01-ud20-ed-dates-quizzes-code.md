@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2027-01-01
 task: UD-20
 scope: Dates of Ed lessons as deadlines, and quizzes and the results of code tasks on Ed read inside Unidock; decision P-32, plan 6 and its building
@@ -15,7 +15,8 @@ topics: [extension, ed-lessons, deadlines, quizzes, code-tasks]
 - UD-20.1: a lesson of Ed with a date stands in Deadlines, on Today and in the number on the icon; one without has "Mark done".
 - UD-20.2: a quiz of Ed shows its questions, the own answers, and what was right where Ed says so. The solution that Ed sends with an answered question is dropped.
 - UD-20.3: a code task of Ed shows the last submission, how many tests passed, and the feedback. The code stays on Ed ("写代码去ed，结果反馈这些可以在unidock上看").
-- Merged into the local `main` before the owner's look: "先合并，测验和代码题以后再测" (2027-01-01). This is not the sign-off of the task.
+- Merged into the local `main` before the owner's look: "先合并，测验和代码题以后再测" (2027-01-01).
+- Owner sign-off: "完成，推送并清理" (2027-01-01), before a look at real quizzes and code tasks.
 
 ## Problems met
 
@@ -41,4 +42,4 @@ topics: [extension, ed-lessons, deadlines, quizzes, code-tasks]
 
 ## Next step
 
-The owner's look, then the sign-off. The next plan is grades with the course total.
+The next plan: grades with the course total. What the owner's later look finds is repaired as a task of its own.
