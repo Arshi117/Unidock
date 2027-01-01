@@ -2,6 +2,7 @@ import {
   type MouseEvent,
   type ReactNode,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -25,13 +26,16 @@ import {
   type SlideKind,
   type Submission,
 } from '../core/material';
+import { slideSource, textNames } from '../core/videos';
 import { ED_START, MOODLE_ORIGIN, MOODLE_START } from '../university/monash';
 import { videoAt } from '../university/players';
 import { Cleaned } from './Cleaned';
 import { Ink } from './ink';
+import { useListed } from './listed';
 import { useLook } from './look';
 import { Player } from './Player';
 import { MoodleLink, Panel } from './parts';
+import { usePlaying } from './playing';
 import { fill, type Texts } from './texts';
 
 /** What the page of a unit knows of one text page or folder. */
@@ -136,7 +140,10 @@ export function Viewer({
   const title = useRef<HTMLHeadingElement>(null);
   // Its row is gone, so the keyboard goes on here.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each item
-  useEffect(() => title.current?.focus(), [piece.id]);
+  useEffect(() => {
+    // Unless a player that was asked for in a list has it already.
+    if (!document.activeElement?.closest('.video')) title.current?.focus();
+  }, [piece.id]);
   const isOpen = piece.open && !piece.gone;
   return (
     <Panel className="viewer">
@@ -166,6 +173,7 @@ export function Viewer({
         <p>{fill(t.textEmpty, { site: 'Moodle' })}</p>
       ) : (
         <Cleaned
+          id={textNames.page(piece.id)}
           html={saved.html}
           link={`${MOODLE_ORIGIN}${itemPath(piece)}`}
           site="Moodle"
@@ -506,7 +514,20 @@ export function LessonViewer({
   const at = open ? slides.indexOf(open) : -1;
   // What was pressed may be gone, so the keyboard goes on here.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each slide
-  useEffect(() => title.current?.focus(), [lesson.id, open?.id]);
+  useEffect(() => {
+    // Unless a player that was asked for in a list has it already.
+    if (!document.activeElement?.closest('.video')) title.current?.focus();
+  }, [lesson.id, open?.id]);
+  const listed = useListed();
+  const videos = useMemo(
+    () => (open ? listed(slideSource(open)) : []),
+    [listed, open],
+  );
+  // One alone needs no list.
+  const hasList = videos.length > 1;
+  const { playing, ask } = usePlaying();
+  /** The slide whose videos are folded away. */
+  const [folded, setFolded] = useState<number>();
   const name = lesson.name || t.noTitle;
   const canOpen = lesson.open && !lesson.gone;
   const bar = (
@@ -555,7 +576,11 @@ export function LessonViewer({
             onClick={() => setIsListOpen(!isListOpen)}
           >
             <span>{name}</span>
-            <small>{place}</small>
+            <small>
+              {[place, hasList && fill(t.videoCount, { n: videos.length })]
+                .filter(Boolean)
+                .join(t.comma)}
+            </small>
             <Ink name="down" className="sign" />
           </button>
         </h2>
@@ -565,7 +590,12 @@ export function LessonViewer({
               <button
                 type="button"
                 aria-current={slide === open}
-                onClick={() => go(slide)}
+                {...(slide === open &&
+                  hasList && { 'aria-expanded': folded !== slide.id })}
+                onClick={() => {
+                  if (slide !== open || !hasList) go(slide);
+                  else setFolded(folded === slide.id ? undefined : slide.id);
+                }}
               >
                 <i aria-hidden="true">
                   {slide.done ? <Ink name="tick" /> : n + 1}
@@ -579,6 +609,30 @@ export function LessonViewer({
                   )}
                 </span>
               </button>
+              {slide === open && hasList && folded !== slide.id && (
+                <ul aria-label={t.videos}>
+                  {videos.map(({ id, name }) => (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        aria-current={id === playing}
+                        onClick={() => {
+                          setIsListOpen(false);
+                          ask(id);
+                        }}
+                      >
+                        <i aria-hidden="true">
+                          <Ink name="play" />
+                        </i>
+                        <span>
+                          {name}
+                          {id === playing && <small>{t.playing}</small>}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ol>
@@ -743,11 +797,22 @@ function SlideContent({
   const isFile = kind === 'pdf' && file !== undefined && canOpen;
   return (
     <>
-      {html && <Cleaned html={html} link={link} site="Ed" />}
+      {html && (
+        <Cleaned
+          id={textNames.slide(slide.id)}
+          html={html}
+          link={link}
+          site="Ed"
+        />
+      )}
       {isFile ? (
         <SlideFile slide={slide} link={file} fetchSlide={fetchSlide} />
       ) : video ? (
-        <Player video={video} name={slide.name} />
+        <Player
+          id={`${textNames.slide(slide.id)}/own`}
+          video={video}
+          name={slide.name}
+        />
       ) : kind === 'quiz' ? (
         quiz
       ) : slide.task !== undefined ? (

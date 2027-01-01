@@ -456,6 +456,7 @@ describe.concurrent('every state', () => {
       (name): [ScreenName, Way] => [name, { at: LECTURE_AT }],
     ),
     ['videos', { at: 'unit/moodle:1/video/e' }],
+    ['videosInTexts', { at: 'unit/moodle:1/videos' }],
     ...['71', '72', '73', '74'].map((slide): [ScreenName, Way] => [
       'videosInTexts',
       { at: `${FILMS_AT}/${slide}` },
@@ -3977,7 +3978,8 @@ describe.concurrent('dates of lessons on Ed (P-32)', () => {
 });
 
 describe.concurrent('the videos of a unit', () => {
-  const list = (page: Page) => page.locator('.videos li');
+  const list = (page: Page) =>
+    page.getByRole('list', { name: 'Lecture recordings' }).locator('li');
   const sent = (page: Page) =>
     page.evaluate(() => (window as unknown as { sent: string[] }).sent);
   const play = (page: Page) => button(page, /^Play/);
@@ -4106,11 +4108,12 @@ describe.concurrent('the videos of a unit', () => {
       .getByText('The lecture recordings could not be read.')
       .waitFor();
     await panel.getByRole('link', { name: /^Lecture recordings/ }).waitFor();
-    expect(await panel.innerText()).not.toMatch(/no lecture|Ask a tutor/);
+    expect(await panel.innerText()).not.toMatch(/no video|no lecture|Ask a t/);
   });
 
   test.for([
-    ['videosNone', 'There are no lecture recordings in this unit.'],
+    ['videosNone', 'There are no videos in this unit.'],
+    ['videosNoneTimed', 'Pages and lessons that were not read: 1.'],
     ['videosEmpty', 'Echo360 lists no lectures for this unit.'],
     ['videosCut', 'Echo360 lists something here that Unidock does not know.'],
     ['videosOldFault', 'They are shown as they were yesterday 21:14.'],
@@ -4291,4 +4294,178 @@ describe.concurrent('videos between texts', () => {
       expect(await wide(page)).toBe(false);
       expect(await findings(page)).toEqual([]);
     });
+});
+
+describe.concurrent('every video of a unit in one list (A-13)', () => {
+  const rows = (page: Page) => page.locator('.videos li');
+  const frames = (page: Page) => page.locator('.video iframe');
+  const inPlayer = (page: Page) =>
+    page.waitForFunction(
+      () => document.activeElement?.tagName === 'IFRAME',
+      undefined,
+      { timeout: 5000 },
+    );
+  const LIST = { at: 'unit/moodle:1/videos' } as const;
+
+  test('those in texts stand with their place and site, and what was not read is said', async ({
+    open,
+  }) => {
+    const page = await open('videosInTexts', LIST);
+    await rows(page).first().waitFor();
+    expect(
+      (await rows(page).allInnerTexts()).map((row) =>
+        row.trim().replace(/\s*\n\s*/, ' | '),
+      ),
+    ).toEqual([
+      'What to bring | Week 10: Estuaries, YouTube',
+      'The wedge in a tank | How an estuary fills, YouTube',
+      // The same one stands again at the end, in a lesson that is gone.
+      'The tide comes in | Films of the shore, Watch these in order, YouTube',
+      'Panopto video | Films of the shore, Watch these in order, Panopto',
+      'The pier in winter | Films of the shore, The pier in winter, Panopto',
+      ...[1, 2, 3, 4, 5].map(
+        (n) => `Short ${n} | Films of the shore, Five short ones, YouTube`,
+      ),
+      'YouTube video | Films of the shore, Taken down, YouTube',
+      'YouTube video | Films of last year, Slide 1 of 1, YouTube',
+    ]);
+    expect(await frames(page).count()).toBe(0);
+    await page.getByText('Pages and lessons that were not read: 14.').waitFor();
+    expect(await page.getByText('There are no videos').count()).toBe(0);
+    // It is made from what is saved: only the tool is asked about, as before.
+    expect(await page.evaluate('window.sent')).toEqual([
+      'opened',
+      'readRecordings',
+    ]);
+  });
+
+  for (const [name, title] of [
+    ['The tide comes in', 'Watch these in order'],
+    ['The pier in winter', 'The pier in winter'],
+    ['The wedge in a tank', 'How an estuary fills'],
+  ] as const)
+    test(`a press on "${name}" opens its page and plays it there, once`, async ({
+      open,
+    }) => {
+      const page = await open('videosInTexts', LIST);
+      await rows(page).getByRole('link', { name }).first().press('Enter');
+      await inPlayer(page);
+      expect(await page.locator('.viewer > h2').innerText()).toBe(title);
+      expect(await frames(page).count()).toBe(1);
+      expect(await frames(page).getAttribute('title')).toBe(name);
+      const box = await frames(page).boundingBox();
+      expect(box?.y).toBeGreaterThanOrEqual(0);
+      // The browser's way back leads to its row, and opening the page anew
+      // is no press on the video.
+      await page.goBack();
+      await focusOn(page, name);
+      await page.goForward();
+      await button(page, `Play ${name}`).waitFor();
+      await page.waitForTimeout(300);
+      expect(await frames(page).count()).toBe(0);
+    });
+
+  test('one in the text of a week opens that week, and plays there', async ({
+    open,
+  }) => {
+    const page = await open('videosInTexts', LIST);
+    await rows(page)
+      .getByRole('link', { name: 'What to bring' })
+      .press('Enter');
+    await inPlayer(page);
+    expect(await page.locator('.week-items h2').innerText()).toMatch(/Week 10/);
+    expect(await frames(page).getAttribute('title')).toBe('What to bring');
+  });
+
+  test('the open slide has its videos under it, the playing one marked', async ({
+    open,
+  }) => {
+    const page = await open('videosInTexts', { at: `${FILMS_AT}/74` });
+    const slide = button(page, /^Five short ones/);
+    const under = page.locator('.slides ul button');
+    expect(await under.allInnerTexts()).toEqual(
+      [1, 2, 3, 4, 5].map((n) => `Short ${n}`),
+    );
+    expect(await slide.getAttribute('aria-expanded')).toBe('true');
+    await under.nth(3).press('Enter');
+    await inPlayer(page);
+    expect(await frames(page).getAttribute('title')).toBe('Short 4');
+    expect(
+      await page.locator('.slides ul [aria-current=true]').innerText(),
+    ).toMatch(/^Short 4\s+Playing$/);
+    const box = await frames(page).boundingBox();
+    expect(box?.y).toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(860);
+    // Pressed again, it is found again and goes on.
+    await frames(page).evaluate((one) => void Object.assign(one, { same: 1 }));
+    await under.nth(3).press('Enter');
+    await inPlayer(page);
+    expect(await frames(page).evaluate((one) => 'same' in one)).toBe(true);
+    // The open slide folds them away, and shows them once more.
+    await slide.press('Enter');
+    expect(await under.count()).toBe(0);
+    expect(await slide.getAttribute('aria-expanded')).toBe('false');
+    expect(await frames(page).count()).toBe(1);
+    await slide.press('Enter');
+    expect(await under.count()).toBe(5);
+    expect(await findings(page)).toEqual([]);
+  });
+
+  test('a slide with one video or none has no list', async ({ open }) => {
+    for (const slide of [72, 73, 75]) {
+      const page = await open('videosInTexts', { at: `${FILMS_AT}/${slide}` });
+      await page.locator('.viewer').waitFor();
+      expect(await page.locator('.slides ul').count()).toBe(0);
+      expect(await page.locator('.slides [aria-expanded] ~ ul').count()).toBe(
+        0,
+      );
+    }
+  });
+
+  test('in a narrow window the bar says how many, and a press folds it', async ({
+    open,
+  }) => {
+    const page = await open('videosInTexts', {
+      at: `${FILMS_AT}/74`,
+      width: 780,
+      height: 800,
+    });
+    const bar = page.locator('.slides h2 button');
+    expect(await bar.innerText()).toMatch(/Slide 4 of 5, 5 videos/);
+    await bar.press('Enter');
+    await page.locator('.slides ul button').nth(1).press('Enter');
+    await inPlayer(page);
+    expect(await frames(page).getAttribute('title')).toBe('Short 2');
+    expect(await bar.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  test('offline a press leads to the video, and nothing starts by itself later', async ({
+    open,
+  }) => {
+    const page = await open('videosInTexts', LIST);
+    await page.context().setOffline(true);
+    await page.getByText('Offline', { exact: true }).waitFor();
+    await rows(page)
+      .getByRole('link', { name: 'The tide comes in' })
+      .press('Enter');
+    await focusOn(page, 'The tide comes in');
+    await page.context().setOffline(false);
+    await button(page, 'Play The tide comes in').waitFor();
+    await page.waitForTimeout(300);
+    expect(await frames(page).count()).toBe(0);
+  });
+
+  test('with one lesson that is never read, "no videos" is not said', async ({
+    open,
+  }) => {
+    const page = await open('videosNoneTimed', LIST);
+    await page.getByText('Pages and lessons that were not read: 1.').waitFor();
+    expect(await page.getByText('There are no videos').count()).toBe(0);
+  });
+
+  test('a unit that is only on Ed has the list too', async ({ open }) => {
+    const page = await open('unitOnlyOnEd', { at: 'unit/ed:903/videos' });
+    await page.getByText('Its lessons on Ed have not been read yet.').waitFor();
+    expect(await page.getByText('There are no videos').count()).toBe(0);
+  });
 });

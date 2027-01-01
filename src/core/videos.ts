@@ -1,4 +1,16 @@
-import { type Piece, piecesOf, type SavedSection } from './material';
+import {
+  type EdShelf,
+  hasAnything,
+  isBetween,
+  type Piece,
+  type Place,
+  piecesOf,
+  type SavedLesson,
+  type SavedPiece,
+  type SavedSection,
+  type Shelf,
+  type Slide,
+} from './material';
 import type { SyncOutcome } from './reading';
 import { type PointInTime, pointInTime } from './time';
 import type { UnitKey } from './units';
@@ -13,7 +25,7 @@ import type { UnitKey } from './units';
  * 3. No player is loaded before the student's press (tests/screens).
  * 4. Of a lecture only its name, date and number are kept, no recording and
  *    nothing of how much was watched (connectors/echo360.test.ts).
- * 5. "No recordings" is said only when every tool and every list was read
+ * 5. "No videos" is said only when every tool, list, page and lesson was read
  *    (videos.test.ts).
  * 6. After a sign-in to Echo360 that failed, no tab comes by itself again in
  *    the same browser session (sync/recordings.test.ts).
@@ -156,4 +168,94 @@ export function echoOf(tools: readonly SavedTool[]): EchoOverview | undefined {
       ...(read.length > 0 ? { lastRead: pointInTime(Math.max(...read)) } : {}),
     }
   );
+}
+
+/** The names of the texts in which a video may stand, one for each text. */
+export const textNames = {
+  section: (week: number, section: number) => `week-${week}-${section}`,
+  /** What the page of its week shows of an item. */
+  part: (id: Piece['id']) => `part-${id}`,
+  page: (id: Piece['id']) => `page-${id}`,
+  slide: (id: number) => `slide-${id}`,
+};
+
+/** One saved text with the place where Unidock shows it. */
+export type Source = Readonly<{
+  id: string;
+  html?: string | undefined;
+  /** Of a slide that is itself a video. */
+  address?: string | undefined;
+  /** What the video is called then. */
+  name?: string;
+  on:
+    | Readonly<{ place: Place }>
+    | Readonly<{ piece: SavedPiece }>
+    | Readonly<{ lesson: SavedLesson; slide: Slide; n: number; all: number }>;
+}>;
+
+export const slideSource = (slide: Slide) => ({
+  id: textNames.slide(slide.id),
+  html: slide.html,
+  address: slide.video,
+  name: slide.name,
+});
+
+/**
+ * All saved texts of a unit in which a video may stand, in the order of its
+ * materials, and how many pages and lessons are missing among them. Nothing is
+ * asked of a site for this.
+ */
+export function sourcesOf(
+  places: readonly Place[],
+  shelf: Shelf | undefined,
+  ed: EdShelf | undefined,
+): Readonly<{ sources: readonly Source[]; notRead: number }> {
+  const sources: Source[] = [];
+  let notRead = 0;
+  for (const place of places) {
+    const { week, lessons } = place;
+    const saved = week && shelf?.weeks.get(week.number);
+    const sections = week?.sections.filter(hasAnything) ?? [];
+    if (
+      saved?.readAt === undefined &&
+      sections.some(({ hasText, pieces }) => hasText || pieces.some(isBetween))
+    )
+      notRead++;
+    for (const { number, pieces } of sections) {
+      const id = textNames.section(week?.number ?? 0, number);
+      sources.push({ id, html: saved?.texts[number], on: { place } });
+      for (const piece of pieces) {
+        const html = saved?.parts[piece.id]?.html;
+        sources.push({ id: textNames.part(piece.id), html, on: { place } });
+        if (piece.module !== 'page') continue;
+        const text = shelf?.texts.get(piece.id);
+        if (text?.html !== undefined)
+          sources.push({
+            id: textNames.page(piece.id),
+            html: text.html,
+            on: { piece },
+          });
+        else if (piece.open && !piece.gone) notRead++;
+      }
+    }
+    for (const lesson of lessons) {
+      const kept = ed?.slides.get(lesson.id);
+      // One that was saved without its sign waits to be read once more.
+      if (
+        lesson.open &&
+        !lesson.gone &&
+        (lesson.timed || kept?.readAt === undefined || kept.sign === undefined)
+      )
+        notRead++;
+      const slides = lesson.timed ? [] : (kept?.slides ?? []);
+      slides.forEach((slide, at) => {
+        const on = { lesson, slide, n: at + 1, all: slides.length };
+        sources.push({ ...slideSource(slide), on });
+      });
+    }
+  }
+  return {
+    sources: sources.filter(({ html, address }) => html || address),
+    notRead,
+  };
 }

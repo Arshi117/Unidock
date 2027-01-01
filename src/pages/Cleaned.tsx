@@ -33,8 +33,10 @@ type Place = Readonly<{
   t: Texts;
 }>;
 
-/** A video in a text, and the element in which its player stands. */
-type Placed = Readonly<{ place: HTMLElement; video: Video; name: string }>;
+/** A video in a text: its number there, and its name when it has one. */
+type Found = Readonly<{ n: number; video: Video; name: string }>;
+/** The same with the element in which its player stands. */
+type Placed = Found & Readonly<{ place: HTMLElement }>;
 /** Pictures that did not come, by what stands there instead. */
 type Lost = Map<ChildNode, HTMLImageElement>;
 
@@ -133,6 +135,26 @@ function videoIn(part: Element, link: string): Video | undefined {
   return undefined;
 }
 
+/** Parts that stand in no other. */
+const partsIn = (page: Document) =>
+  [...page.body.querySelectorAll(PARTS)].filter(
+    (part) => !part.parentElement?.closest(PARTS),
+  );
+
+/** Most texts have none, which shows without taking them apart. */
+const MAY_HAVE = /youtu|panopto|echo360/i;
+
+/** The videos for which a text has a player, in its order. */
+export function videosIn(html: string): readonly Found[] {
+  if (!MAY_HAVE.test(html)) return [];
+  return partsIn(new DOMParser().parseFromString(html, 'text/html'))
+    .flatMap((part) => {
+      const video = videoIn(part, MOODLE_FILES);
+      return video ? { video, name: nameOf(part) } : [];
+    })
+    .map((one, n) => ({ ...one, n }));
+}
+
 /**
  * The text without anything that could run, with a place for each video, and
  * with a line in place of what is not shown, so that nothing vanishes (P-14).
@@ -148,14 +170,13 @@ function clean(
   const opensOn = fill(t.opensOn, { site });
   // No text can guess the words that mark such a place.
   const mark = crypto.randomUUID();
-  const found: Omit<Placed, 'place'>[] = [];
-  for (const part of page.body.querySelectorAll(PARTS)) {
-    if (part.parentElement?.closest(PARTS)) continue;
+  const found: Found[] = [];
+  for (const part of partsIn(page)) {
     const video = videoIn(part, link);
     if (video) {
       const place = document.createElement('div');
       place.textContent = `${mark} ${found.length}`;
-      found.push({ video, name: nameOf(part) });
+      found.push({ n: found.length, video, name: nameOf(part) });
       part.replaceWith(place);
       continue;
     }
@@ -204,8 +225,8 @@ function clean(
   const places = new Map(
     [...cleaned.querySelectorAll('div')].map((one) => [one.textContent, one]),
   );
-  const videos = found.flatMap((one, n) => {
-    const place = places.get(`${mark} ${n}`);
+  const videos = found.flatMap((one) => {
+    const place = places.get(`${mark} ${one.n}`);
     place?.replaceChildren();
     return place ? { ...one, place } : [];
   });
@@ -238,10 +259,13 @@ export function Cleaned({
   html,
   link,
   site,
+  id,
 }: {
   html: string;
   link: string;
   site: string;
+  /** What a list of videos knows this text by. */
+  id?: string;
 }) {
   const { t, online } = useLook();
   const place = useRef<HTMLDivElement>(null);
@@ -270,8 +294,16 @@ export function Cleaned({
   return (
     <>
       <div className="text" ref={place} />
-      {videos.map(({ place, video, name }, n) =>
-        createPortal(<Player video={video} name={name} />, place, String(n)),
+      {videos.map(({ n, place, video, name }) =>
+        createPortal(
+          <Player
+            video={video}
+            name={name}
+            {...(id && { id: `${id}/${n}` })}
+          />,
+          place,
+          String(n),
+        ),
       )}
     </>
   );

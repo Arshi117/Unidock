@@ -1,27 +1,47 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { itemPath } from '../core/material';
-import { type Recordings, recordingsOf } from '../core/videos';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { itemPath, placesOf } from '../core/material';
+import {
+  type Recordings,
+  recordingsOf,
+  type Source,
+  sourcesOf,
+} from '../core/videos';
 import type { UnitPage } from '../store/material';
+import { PLAYERS } from '../university/players';
 import { Heading } from './Deadlines';
 import { Ink } from './ink';
+import { useListed } from './listed';
 import { useLook } from './look';
 import { Player } from './Player';
 import { MoodleLink, Panel } from './parts';
-import { fill } from './texts';
+import { usePlaying } from './playing';
+import { fill, type Texts } from './texts';
 import { isHere } from './Viewer';
 
-const SITE = 'Echo360';
+const SITE = PLAYERS.echo360;
 /** Where a link to recordings stands on Moodle. */
 const linkPath = ({ id }: Recordings['links'][number]) =>
   itemPath({ id, module: 'lti' });
 
 /**
- * The videos of one unit (S-06): its lecture recordings, or the one that is
- * open. What was not read is said, never shown as none (H-03).
+ * The videos of one unit (S-06): its lecture recordings and those in its texts,
+ * or the recording that is open. What was not read is said, never shown as none
+ * (H-03).
  */
 export function Videos({
-  page: { material, tools = [] },
+  page: { material, shelf, ed, tools = [] },
   isOnMoodle,
+  isOnEd,
+  last,
+  addressIn,
+  openIn,
   open,
   addressOf,
   back,
@@ -31,6 +51,12 @@ export function Videos({
 }: {
   page: UnitPage;
   isOnMoodle: boolean;
+  isOnEd: boolean;
+  /** The video in a text that was pressed last. */
+  last: RefObject<string | undefined>;
+  /** Where a text is shown, and what else shows it there. */
+  addressIn: (source: Source) => string;
+  openIn: (source: Source) => void;
   /** The number of the lecture that is open. */
   open: string | undefined;
   addressOf: (lecture: string) => string;
@@ -47,6 +73,25 @@ export function Videos({
   /** Loaded by a press alone: an address that is opened again plays nothing. */
   const [playing, setPlaying] = useState<string>();
   const found = recordingsOf(isOnMoodle ? material?.sections : [], tools);
+  const listed = useListed();
+  const inTexts = useMemo(() => {
+    const { sources, notRead } = sourcesOf(
+      placesOf(material?.sections ?? [], ed?.list),
+      shelf,
+      ed,
+    );
+    const videos = sources.flatMap((source) =>
+      listed(source).map((one) => ({ ...one, source })),
+    );
+    return { videos, notRead };
+  }, [material, shelf, ed, listed]);
+  const { ask } = usePlaying();
+  // Back from one in a text, when nothing else has the keyboard.
+  useEffect(() => {
+    if (last.current && document.activeElement === document.body)
+      document.getElementById(rowId(last.current))?.focus();
+    last.current = undefined;
+  }, [last]);
   /** The way back leads to the row of the one that was open. */
   const seen = useRef<string>(undefined);
   useEffect(() => {
@@ -143,15 +188,32 @@ export function Videos({
   }
 
   const waits = state === 'reading' && !found?.lectures.length;
-  const title = <Heading n={0}>{t.videos}</Heading>;
-  if (!found)
-    return (
-      <Panel className="week-items">
-        {title}
-        <p className="note">{t.materialNotRead}</p>
-      </Panel>
-    );
-  const { lectures, links, notRead, isCut, readAt } = found;
+  const {
+    lectures = [],
+    links = [],
+    notRead = [],
+    isCut,
+    readAt,
+  } = found ?? {};
+  const isEdRead = !isOnEd || ed?.list.readAt !== undefined;
+  const isAllRead = found && notRead.length === 0 && isEdRead;
+  const textsMissing = inTexts.notRead;
+  const notes = [
+    !found && t.materialNotRead,
+    !isEdRead && t.lessonsNotRead,
+    links.length > 0 &&
+      lectures.length === 0 &&
+      notRead.length === 0 &&
+      !waits &&
+      !isOut &&
+      t.noLectures,
+    textsMissing > 0 && fill(t.videosMissing, { n: textsMissing }),
+    isAllRead &&
+      textsMissing === 0 &&
+      links.length === 0 &&
+      inTexts.videos.length === 0 &&
+      t.noVideos,
+  ].filter((note) => note !== false && note !== undefined);
   return (
     <>
       <div role="status">
@@ -163,7 +225,7 @@ export function Videos({
         )}
       </div>
       <Panel className="week-items" busy={waits}>
-        {title}
+        <Heading n={0}>{t.videos}</Heading>
         {(waits && links.length > 0) || isOut ? (
           signIn(links)
         ) : waits ? (
@@ -174,65 +236,43 @@ export function Videos({
               <i key={i} />
             ))}
           </div>
-        ) : notRead.length > 0 ? (
-          <div className="instead">
-            <p>{online ? t.videosNotRead : t.videosNotKept}</p>
-            <div className="actions">
-              {notRead.map((link) => (
-                <MoodleLink
-                  key={link.id}
-                  path={linkPath(link)}
-                  className="button"
-                >
-                  {link.name || t.noName}
-                </MoodleLink>
-              ))}
-              {again}
-            </div>
-          </div>
         ) : (
-          lectures.length === 0 && (
-            <p className="note">
-              {links.length > 0 ? t.noLectures : t.noVideos}
-            </p>
+          notRead.length > 0 && (
+            <div className="instead">
+              <p>{online ? t.videosNotRead : t.videosNotKept}</p>
+              <div className="actions">
+                {notRead.map((link) => (
+                  <MoodleLink
+                    key={link.id}
+                    path={linkPath(link)}
+                    className="button"
+                  >
+                    {link.name || t.noName}
+                  </MoodleLink>
+                ))}
+                {again}
+              </div>
+            </div>
           )
         )}
         {lectures.length > 0 && (
-          <ul className="videos">
-            {lectures.map(({ id, name, at, isWaiting }) => {
-              const words = (
-                <>
-                  <span className="screen" aria-hidden="true">
-                    {!isWaiting && <Ink name="play" />}
-                  </span>
-                  <b>{name || t.lecture}</b>
-                  <small>
-                    {[
-                      at === undefined ? t.noDate : write.full(at),
-                      SITE,
-                      isWaiting && t.noRecordingYet,
-                    ]
-                      .filter(Boolean)
-                      .join(t.comma)}
-                  </small>
-                </>
-              );
-              return (
-                <li key={id}>
-                  {isWaiting ? (
-                    <div className="still">{words}</div>
-                  ) : (
-                    <a
-                      id={rowId(id)}
-                      href={addressOf(id)}
-                      onClick={(event) => isHere(event) && setPlaying(id)}
-                    >
-                      {words}
-                    </a>
-                  )}
-                </li>
-              );
-            })}
+          <ul className="videos" aria-label={t.lectures}>
+            {lectures.map(({ id, name, at, isWaiting }) => (
+              <Row
+                key={id}
+                id={id}
+                name={name || t.lecture}
+                about={[
+                  at === undefined ? t.noDate : write.full(at),
+                  SITE,
+                  isWaiting && t.noRecordingYet,
+                ]}
+                {...(!isWaiting && {
+                  href: addressOf(id),
+                  press: () => setPlaying(id),
+                })}
+              />
+            ))}
           </ul>
         )}
         {isCut && (
@@ -241,12 +281,90 @@ export function Videos({
             <div className="actions">{ways(links)}</div>
           </div>
         )}
+        {inTexts.videos.length > 0 && (
+          <>
+            {links.length > 0 && <h3>{t.videosInTexts}</h3>}
+            <ul className="videos" aria-label={t.videosInTexts}>
+              {inTexts.videos.map(({ id, name, video, source }) => (
+                <Row
+                  key={id}
+                  id={id}
+                  name={name}
+                  about={[placeOf(source, t), PLAYERS[video.on]]}
+                  href={addressIn(source)}
+                  press={() => {
+                    last.current = id;
+                    openIn(source);
+                    ask(id);
+                  }}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+        {notes.map((note) => (
+          <p key={note} className="note">
+            {note}
+          </p>
+        ))}
       </Panel>
     </>
   );
 }
 
-const rowId = (lecture: string) => `video-${lecture}`;
+/** In which text of the unit a video stands. */
+function placeOf({ on }: Source, t: Texts): string {
+  if ('place' in on) return on.place.title || t.noTitle;
+  if ('piece' in on) return on.piece.name || t.noName;
+  const { lesson, slide, n, all } = on;
+  return [
+    lesson.name || t.noTitle,
+    slide.name || fill(t.slideOf, { i: n, n: all }),
+  ].join(t.comma);
+}
+
+/** One video in a list, with a way to it when there is something to play. */
+function Row({
+  id,
+  name,
+  about,
+  href,
+  press,
+}: {
+  id: string;
+  name: string;
+  about: readonly (string | false | undefined)[];
+  href?: string;
+  press?: () => void;
+}) {
+  const { t } = useLook();
+  const words = (
+    <>
+      <span className="screen" aria-hidden="true">
+        {href && <Ink name="play" />}
+      </span>
+      <b>{name}</b>
+      <small>{about.filter(Boolean).join(t.comma)}</small>
+    </>
+  );
+  return (
+    <li>
+      {href ? (
+        <a
+          id={rowId(id)}
+          href={href}
+          onClick={(event) => isHere(event) && press?.()}
+        >
+          {words}
+        </a>
+      ) : (
+        <div className="still">{words}</div>
+      )}
+    </li>
+  );
+}
+
+const rowId = (video: string) => `video-${video}`;
 
 function OneVideo({
   title,

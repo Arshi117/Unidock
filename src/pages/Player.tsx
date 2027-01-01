@@ -11,6 +11,7 @@ import {
 import { Ink } from './ink';
 import { useLook } from './look';
 import { MoodleLink } from './parts';
+import { usePlaying } from './playing';
 import { fill } from './texts';
 
 /**
@@ -23,9 +24,12 @@ export function Player({
   name: given,
   starts = false,
   instead,
+  id,
 }: {
   video: Video;
   name: string;
+  /** What the lists of videos know it by. */
+  id?: string;
   /** The student pressed on it already, in a list of videos. */
   starts?: boolean;
   /** Stands in the box while the video cannot be played. */
@@ -38,10 +42,28 @@ export function Player({
   const [isShown, setIsShown] = useState(false);
   const [isFailed, setIsFailed] = useState(false);
   if (isPressed && online && !instead && !isShown) setIsShown(true);
+  const box = useRef<HTMLElement>(null);
+  const { asked, took, begins, ends } = usePlaying();
+  const isAsked = id !== undefined && asked === id;
+  // A press in a list does the same as one here, and leads here (A-13).
+  useEffect(() => {
+    if (!isAsked) return;
+    took();
+    box.current?.scrollIntoView({ block: 'center' });
+    if (online) setIsPressed(true);
+    const goOn = box.current?.querySelector('iframe') ?? caption.current;
+    goOn?.focus({ preventScroll: true });
+  }, [isAsked, took, online]);
+  const isPlaying = isShown && !isFailed;
+  useEffect(() => {
+    if (!id || !isPlaying) return;
+    begins(id);
+    return () => ends(id);
+  }, [id, isPlaying, begins, ends]);
   const site = PLAYERS[video.on];
   const name = given || fill(t.videoOn, { site });
   return (
-    <figure className="video">
+    <figure className="video" ref={box}>
       <button
         type="button"
         className="button skip"

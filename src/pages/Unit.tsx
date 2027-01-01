@@ -44,6 +44,7 @@ import {
 } from '../core/material';
 import type { PointInTime } from '../core/time';
 import type { Group, SortedUnit, UnitKey } from '../core/units';
+import { textNames } from '../core/videos';
 import type { UnitPage, watchUnit } from '../store/material';
 import { ED_START, MOODLE_ORIGIN } from '../university/monash';
 import { Announcements, NAMES } from './Announcements';
@@ -63,6 +64,7 @@ import {
   unitAddress,
   useMarks,
 } from './parts';
+import { type Playing, PlayingContext } from './playing';
 import { fill, type Texts } from './texts';
 import { Videos } from './Videos';
 import {
@@ -148,6 +150,27 @@ export function Unit({
     ReadonlyMap<string, 'reading' | 'failed' | undefined>
   >(new Map());
   const [chosen, setChosen] = useState<string>();
+  const [wanted, setWanted] = useState<string>();
+  const [playing, setPlaying] = useState<string>();
+  /** The last one pressed in "Videos", to which the way back leads. */
+  const lastVideo = useRef<string>(undefined);
+  const videos = useMemo<Playing>(
+    () => ({
+      asked: wanted,
+      playing,
+      ask: setWanted,
+      took: () => setWanted(undefined),
+      begins: setPlaying,
+      ends: (video) => setPlaying((now) => (now === video ? undefined : now)),
+    }),
+    [wanted, playing],
+  );
+  // A press holds for the page it leads to, not for a later visit.
+  useEffect(() => {
+    if (!wanted) return;
+    const late = setTimeout(() => setWanted(undefined), 1000);
+    return () => clearTimeout(late);
+  }, [wanted]);
   const failed = useRef(fail);
   failed.current = fail;
   useEffect(
@@ -346,77 +369,94 @@ export function Unit({
           </a>
         ))}
       </nav>
-      {page &&
-        (part === 'materials' ? (
-          <Materials
-            unit={unit}
-            page={page}
-            said={said}
-            isOver={isOver}
-            updating={updating && !isOver}
-            timeZone={timeZone}
-            send={send}
-            title={title}
-            item={item}
-            seen={seen.current}
-            reads={reads}
-            read={read}
-            file={file}
-            openFile={openFile}
-            lesson={lesson}
-            readLesson={readLesson}
-            chosen={chosen}
-            choose={setChosen}
-            syncNow={isOver ? syncOne : syncAll}
-          />
-        ) : part === 'announcements' ? (
-          <Announcements
-            saved={page.news}
-            failedSince={failedSince}
-            filter={{}}
-            timeZone={timeZone}
-            // Of a unit that is only on Ed, nothing comes from Moodle.
-            updating={isOver ? pressed : updating && onMoodle}
-            edLoading={false}
-            syncNow={isOver ? syncOne : syncAll}
-          />
-        ) : part === 'grades' ? (
-          <Grades
-            grades={page.grades}
-            worth={page.worth}
-            save={(parts) => send({ type: 'saveWorth', unit: unit.id, parts })}
-            path={gradesPath(unit)}
-            updating={isOver ? pressed : updating}
-          />
-        ) : part === 'videos' ? (
-          <Videos
-            page={page}
-            isOnMoodle={onMoodle}
-            open={lecture}
-            addressOf={(id) => unitAddress(unit.id, `video/${id}`)}
-            back={unitAddress(unit.id, 'videos')}
-            isOver={isOver}
-            state={reads.get('recordings')}
-            read={readRecordings}
-          />
-        ) : page.deadlines ? (
-          <>
-            {onMoodle && unit.updated === undefined && (
-              <p className="banner quiet">{t.onlyFromEd}</p>
-            )}
-            <Deadlines
-              lists={page.deadlines}
+      <PlayingContext value={videos}>
+        {page &&
+          (part === 'materials' ? (
+            <Materials
+              unit={unit}
+              page={page}
+              said={said}
+              isOver={isOver}
+              updating={updating && !isOver}
               timeZone={timeZone}
-              unit={undefined}
               send={send}
               title={title}
+              item={item}
+              seen={seen.current}
+              reads={reads}
+              read={read}
+              file={file}
+              openFile={openFile}
+              lesson={lesson}
+              readLesson={readLesson}
+              chosen={chosen}
+              choose={setChosen}
+              syncNow={isOver ? syncOne : syncAll}
             />
-          </>
-        ) : (
-          <Panel className="notices empty">
-            <p>{t.notReadYet}</p>
-          </Panel>
-        ))}
+          ) : part === 'announcements' ? (
+            <Announcements
+              saved={page.news}
+              failedSince={failedSince}
+              filter={{}}
+              timeZone={timeZone}
+              // Of a unit that is only on Ed, nothing comes from Moodle.
+              updating={isOver ? pressed : updating && onMoodle}
+              edLoading={false}
+              syncNow={isOver ? syncOne : syncAll}
+            />
+          ) : part === 'grades' ? (
+            <Grades
+              grades={page.grades}
+              worth={page.worth}
+              save={(parts) =>
+                send({ type: 'saveWorth', unit: unit.id, parts })
+              }
+              path={gradesPath(unit)}
+              updating={isOver ? pressed : updating}
+            />
+          ) : part === 'videos' ? (
+            <Videos
+              page={page}
+              isOnMoodle={onMoodle}
+              isOnEd={unit.onEd !== undefined}
+              last={lastVideo}
+              addressIn={({ on }) => {
+                if ('lesson' in on)
+                  return lessonAddress(unit.id, {
+                    id: on.lesson.id,
+                    slide: on.slide.id,
+                  });
+                return 'piece' in on
+                  ? addressOf(unit.id, on.piece)
+                  : unitAddress(unit.id, 'materials');
+              }}
+              openIn={({ on }) => 'place' in on && setChosen(on.place.id)}
+              open={lecture}
+              addressOf={(id) => unitAddress(unit.id, `video/${id}`)}
+              back={unitAddress(unit.id, 'videos')}
+              isOver={isOver}
+              state={reads.get('recordings')}
+              read={readRecordings}
+            />
+          ) : page.deadlines ? (
+            <>
+              {onMoodle && unit.updated === undefined && (
+                <p className="banner quiet">{t.onlyFromEd}</p>
+              )}
+              <Deadlines
+                lists={page.deadlines}
+                timeZone={timeZone}
+                unit={undefined}
+                send={send}
+                title={title}
+              />
+            </>
+          ) : (
+            <Panel className="notices empty">
+              <p>{t.notReadYet}</p>
+            </Panel>
+          ))}
+      </PlayingContext>
     </>
   );
 }
@@ -803,15 +843,22 @@ function Weeks({
   const path = week && shelf ? weekPath(shelf.unitId, week.number) : '';
   const saved = week && shelf?.weeks.get(week.number);
   /** What a teacher wrote on the page of this week. */
-  const written = (html: string) => (
-    <Cleaned html={html} link={`${MOODLE_ORIGIN}${path}`} site="Moodle" />
+  const written = (id: string, html: string) => (
+    <Cleaned
+      id={id}
+      html={html}
+      link={`${MOODLE_ORIGIN}${path}`}
+      site="Moodle"
+    />
   );
   const inside = (section: SavedSection, week: Week) => {
     const text = saved?.texts[section.number];
     return (
       <>
         {text ? (
-          <div className="between">{written(text)}</div>
+          <div className="between">
+            {written(textNames.section(week.number, section.number), text)}
+          </div>
         ) : (
           section.hasText && (
             <p className="note">
@@ -829,7 +876,7 @@ function Weeks({
             if (html && isBetween(piece))
               return (
                 <li key={piece.id} className="between">
-                  {written(html)}
+                  {written(textNames.part(piece.id), html)}
                 </li>
               );
             return (
@@ -844,7 +891,11 @@ function Weeks({
                   said={saidOf(piece, said)}
                   mark={mark}
                 />
-                {html && <div className="described">{written(html)}</div>}
+                {html && (
+                  <div className="described">
+                    {written(textNames.part(piece.id), html)}
+                  </div>
+                )}
               </li>
             );
           })}

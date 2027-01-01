@@ -1004,6 +1004,19 @@ progress::-webkit-progress-value {
   height: 16px;
   vertical-align: middle;
 }
+/* The videos of the open slide. */
+.slides ul {
+  margin: 2px 0 6px 20px;
+  list-style: none;
+}
+.slides ul button {
+  font-size: 14px;
+  line-height: 18px;
+}
+.slides ul small {
+  display: block;
+  color: var(--mute);
+}
 .on-ed {
   display: flex;
   flex-wrap: wrap;

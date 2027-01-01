@@ -33,7 +33,7 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 |---|---|---|---|---|---|
 | .1 | Lecture recordings play in Unidock | P0 | "Videos" on the page of a unit lists its lectures; a press plays one | questions 1, 2, 3 | built |
 | .2 | Videos in lessons and pages play in place | P0 | an Ed lesson with YouTube and Panopto videos plays them between its texts | .1; questions 1, 2, 3 | built |
-| .3 | Every video of a unit in one list | P1 | "Videos" also lists those of lessons and pages; under an open slide stand its own | .1, .2 | not started |
+| .3 | Every video of a unit in one list | P1 | "Videos" also lists those of lessons and pages; under an open slide stand its own | .1, .2 | built |
 | .4 | Search across all units | P0 | typing in the side panel finds units, deadlines, material, texts and announcements | question 1 | not started |
 | .5 | Student support | P1 | a page with 38 links in 8 groups, and your Moodle pages that are no units | nothing | not started |
 
@@ -98,7 +98,9 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 
 ## .3 · Every video of a unit in one list
 
-1. **Status**: not started.
+1. **Status**: built 2027-01-01, not yet tried by the owner.
+   - Checked: all tests and screen tests named in point 6, and seven faults put in on purpose, each of which was caught.
+   - Not checked: one unit beside Moodle and Ed, by the owner.
 2. **Waits for**: .1 and .2.
 3. **Files**: `src/core/videos.ts`, `src/store/` (`videos`, `material`), `src/pages/` (`Videos`, `Viewer`, `Cleaned`, `Player`, `Unit`, `App`, texts, styles), `tests/screens/`.
 4. **Change** (P-09, A-13, S-06, S-07):
@@ -178,4 +180,6 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
   - On Ed, a video between the texts is a `video` element with a YouTube or Panopto address, and a video slide holds its address apart. On Moodle, YouTube is an embedded frame, and a file that Moodle plays itself stays a link.
 - A text is no longer made anew when the network goes or comes, because that would stop a video that plays. Its links and pictures are changed where they stand.
 - Announcements from Ed that are older than the part a sync reads again keep a line in place of a video, with the way to Ed.
+- "Videos" counts the pages and lessons that were not read, such as a timed lesson or a page that Moodle ticks by viewing, and says so under the list. Such a unit never says "There are no videos".
+- A slide with one video has no list under it, as S-07 says.
 - Two tabs behind can now be open at once, one for Ed and one for Echo360, so the background program remembers all of them and closes each.

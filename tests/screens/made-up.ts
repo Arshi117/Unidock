@@ -1013,8 +1013,15 @@ const onPanopto = `https://monash.au.panopto.com/Panopto/Pages/Viewer.aspx?id=${
 const FILMS = lessonsOf(
   901,
   [{ id: 1, name: 'Week 10' }],
-  [lesson(571, 'Films of the shore', { module: 1, slides: 5 })],
   [
+    lesson(571, 'Films of the shore', { module: 1, slides: 5 }),
+    lesson(572, 'Film test', { module: 1, timed: true }),
+    lesson(573, 'Films to come', { module: 1, open: false, later: true }),
+    lesson(574, 'Films of last year', { module: 1, gone: true }),
+    lesson(575, 'Films nobody read', { module: 1 }),
+  ],
+  [
+    [574, [slide(76, 'text', '', { html: film(onYouTube(FILM)) })]],
     [
       571,
       [
@@ -1535,6 +1542,7 @@ const neverRead = (outcome?: SyncOutcome): SavedTool => ({
   isEcho: true,
   ...(outcome ? { lastTry: { at: READ, outcome } } : {}),
 });
+type Pressed = [moves?: readonly Move[], ticks?: readonly Tick[]];
 const videos =
   (
     tools: readonly SavedTool[] = [ECHO, NO_ECHO],
@@ -1559,6 +1567,19 @@ const videos =
     }))(moves, ticks);
     return { ...shown, ...(echo ? { echo } : {}) };
   };
+const WEEK_FILM = `<p>Before the lab:</p><iframe title="What to bring" src="https://www.youtube.com/embed/made-up-wee"></iframe>`;
+/** A unit of which every page and lesson was read. */
+const nothingMissing =
+  (make: ReturnType<typeof videos>, ed: EdShelf = lessonsOf(901, [], [], [])) =>
+  (...pressed: Pressed) => {
+    const shown = make(...pressed);
+    const page = shown.one['moodle:1'];
+    const sections = [
+      { id: 1, number: 0, title: 'Start', pieces: [{ ...TUTORS }] },
+    ];
+    const material = { ...MATERIAL, sections };
+    return { ...shown, one: { 'moodle:1': { ...page, material, ed } } };
+  };
 /** The lecture recordings of a unit (S-06, S-07). */
 export const VIDEO_SCREENS = {
   videos: videos(),
@@ -1577,15 +1598,35 @@ export const VIDEO_SCREENS = {
     NO_ECHO,
   ]),
   videosNotReadFault: videos([NO_ECHO]),
-  videosNone: videos([NO_ECHO], [TUTORS]),
+  videosNone: nothingMissing(videos([NO_ECHO], [TUTORS])),
+  /** The same, but one lesson is timed and is never read. */
+  videosNoneTimed: nothingMissing(
+    videos([NO_ECHO], [TUTORS]),
+    lessonsOf(901, [], [lesson(572, 'Film test', { timed: true })], []),
+  ),
   videosEmpty: videos([{ ...ECHO, lectures: [] }, NO_ECHO]),
   videosCut: videos([{ ...ECHO, isCut: true }, NO_ECHO]),
   /** They stand in the lessons and the pages too. */
-  videosInTexts: one({}, withLessons(FILMS)),
+  videosInTexts: one({}, (page) => {
+    const { shelf } = page;
+    const week = shelf?.weeks.get(10);
+    return {
+      ...withLessons(FILMS)(page),
+      ...(shelf &&
+        week && {
+          shelf: {
+            ...shelf,
+            weeks: new Map([
+              ...shelf.weeks,
+              [10, { ...week, texts: { 10: WEEK_FILM } }],
+            ]),
+          },
+        }),
+    };
+  }),
   videosCompleted: videos(undefined, undefined, { moves: inCompleted(1) }),
 };
 
-type Pressed = [moves?: readonly Move[], ticks?: readonly Tick[]];
 const ALL_READ: Stocks = {
   units: [],
   ticks: [],
