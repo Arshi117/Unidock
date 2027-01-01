@@ -33,7 +33,7 @@ topics: [extension, grades, course-total, today]
 ## Evidence / checks
 
 - All eleven checks of `python3 scripts/check.py`, run side by side after each part. After the last part: 917 rule tests and 871 of 872 screen tests passed; the one left was the count of placeholders above, and it passed alone once corrected.
-- Code broken on purpose in 46 places. In the end a test noticed every one that mattered: six only after a test was added, and checks that turned out to do nothing were taken out.
+- Code broken on purpose in 46 places: 39 were noticed at once and six after a test was added; the last one was a line that did nothing, which was taken out.
 - The built extension in Edge and in Chrome with a made-up Moodle on this computer: first sync, New grades, percentages from names, the total as worked out by hand, no request for "Save", a mark and a percentage in a name that change, a restart.
 - Not checked: anything with the owner's own marks; the total of a real unit; how long the first sync takes, since it opens the page of every graded assignment once; a real new grade on Today; an update from the version the owner has now, in a browser.
 
