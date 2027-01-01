@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2027-01-01 (UD-21 built, waiting for the owner's look)
+Updated: 2027-01-01 (UD-21 done)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -12,12 +12,12 @@ This records only the present, not history: at the end of a task, rewrite the af
 - Since UD-09 every product decision needs a record against the hard gates, and the words of a finished document never change: since UD-16 a small change is a new decision in it, a large one a new version; the check command enforces both. In force: [intent v4](../intent/2026-12-25-intent-v4.md) (R-01 to R-19, confirmed), [product v4](../product/2026-12-25-product-v4.md) (P-01 to P-35 without P-33, H-01 to H-08) and [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md), both approved.
 - Unidock becomes a browser extension only, with no website and no server (owner, 2026-12-25, UD-12). [Architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-01 to D-22) is accepted. Two experiments support the form in Chrome: videos (E9) and background reading (E10).
 - Finished plans: [plan 1, deadlines first](../plans/2026-12-25-deadlines-first.md) (UD-14) and [plan 2, announcements and only this semester's units](../plans/2026-12-27-announcements.md) (UD-15). Unidock syncs every 30 minutes and on opening, compares the dates of the calendar and of each unit's lists, shows the staff announcements of Moodle and Ed, and counts on its icon what is due in the next 7 days and unread, or shows "?". Units are sorted into "This semester" and "Completed". `python3 scripts/check.py` also checks the code, the screens in Edge, the build and the permissions. Finished since: [plan 3](../plans/2026-12-29-marks-and-done.md) (UD-17: work with a mark leaves Overdue, and the student can mark done what Moodle does not track; P-26, P-27, D-20), [plan 4](../plans/2026-12-29-today-settings-sign-in.md) (UD-18: Today as the first page, language and time zone, Ed renews its sign-in by itself; Moodle does not, see [E11](../architecture/prototype/2026-12-30-moodle-sign-in-again.md), so Unidock asks at once; P-28, D-21), [plan 5](../plans/2026-12-30-unit-material.md) (UD-19: a unit week by week, with Moodle's texts and PDFs and Ed's lessons read inside Unidock, and the material still to do on Today) and [plan 6: Ed's dates, quizzes and code, and fixing a match](../plans/2026-12-31-ed-dates-quizzes-match.md) (UD-20), signed off 2027-01-01 before a look at real quizzes and code tasks. Its part .4, fixing a match, was dropped by the owner. Dates of Ed lessons are deadlines, and lessons without one have "Mark done" (P-32). Quizzes on Ed show their questions, own answers and results. Code tasks on Ed show the last result and its feedback; the code itself stays on Ed (owner). These parts of plan 6 were tried on made-up data only.
-- Active plan: [Development plan 7: grades and the course total](../plans/2027-01-01-grades-course-total.md), approved 2027-01-01 (UD-21). All three parts are built on its branch, not merged: every mark of a unit, percentages and the total so far, and new grades on Today. Tried on made-up data only.
+- No active plan. Last finished: [plan 7: grades and the course total](../plans/2027-01-01-grades-course-total.md), signed off 2027-01-01 before a look at real grades (UD-21). Built: every mark of a unit, percentages and the total so far, and new grades on Today. Tried on made-up data only.
 - Every screen is drawn in its states in the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html), called final by the owner, in [visual style v4](../product/design-decisions/2026-12-25-visual-style.md) (P-11), now with Unidock's own icon. The interface in Chinese is not drawn.
 
 ## Waiting on you
 
-- UD-21, branch `claude/ud-21-grades-course-total`: load the extension from its worktree, compare the grades of three units with Moodle and the total of two with your own sum, and say how long the first sync takes. Then: keep changing, or done. The next assignment that is graded should stand on Today for a day.
+- After UD-21, no hurry: load the extension from `output/chrome-mv3` and compare the grades of three units with Moodle and the total of two with your own sum, and say how long the first sync takes. The next assignment that is graded should stand on Today for a day.
 - After UD-20, no hurry: load the extension and compare Deadlines with before: every Moodle deadline should stand where it stood. Once Ed has some again: open one finished and one open quiz beside Ed, and say how long a full sync takes. The same with a code task you handed in, best one with tests or feedback. What you find becomes a small task of its own.
 - May the extension ask for one more permission, `webRequest`, only to name the site a refused PDF lies on (D-22)? Without it the page says only that Unidock may not read that site.
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed a done mark cannot be undone, on Moodle a read mark cannot. The "Mark read" button waits for it.
@@ -26,7 +26,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Next steps
 
-1. After UD-21: the next plan, one of the rows under "Later plans" in plan 7. Four improvements to how we work are noted under "Still open" in the record of UD-21; the owner put them off.
+1. Plan 8: videos, search and Student support ("Later plans" in plan 7). Four improvements to how we work are noted under "Still open" in the record of UD-21; the owner put them off.
 2. Rerun probe E6 (exam timetable) once exams are published.
 3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 

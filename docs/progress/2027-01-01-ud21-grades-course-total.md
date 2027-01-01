@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2027-01-01
 task: UD-21
 scope: Every mark of a unit, percentages with the course total so far, and new grades on Today; decisions P-34 and P-35, plan 7 and its building
@@ -16,7 +16,8 @@ topics: [extension, grades, course-total, today]
 - UD-21.1: the page of a unit has a part "Grades" with every mark, highest mark and feedback, sorted into parts.
 - UD-21.2: "Add percentages", with those from the names filled in to be checked; then the course total so far and how much of the unit is marked.
 - UD-21.3: "New grades" on Today shows this semester's assignments graded in the last 24 hours.
-- One commit for each part on `claude/ud-21-grades-course-total`. Not merged and not pushed.
+- One commit for each part on `claude/ud-21-grades-course-total`.
+- Owner sign-off: "Done, go on" (2027-01-01), before a look at real grades.
 
 ## Problems met
 
@@ -49,4 +50,4 @@ topics: [extension, grades, course-total, today]
 
 ## Next step
 
-The owner says what to change, or that it is done.
+The next plan: videos, search and Student support. What the owner's later look finds is repaired as a task of its own.

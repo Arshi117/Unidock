@@ -1,6 +1,6 @@
 # Development plan 7: grades and the course total
 
-- State: approved by the owner 2027-01-01 ("Approve as recommended", UD-21), with both questions below answered as recommended. Nothing is built.
+- State: approved by the owner 2027-01-01 ("Approve as recommended", UD-21), with both questions below answered as recommended. .1 to .3 are built and signed off the same day ("Done, go on").
 - Goal: each unit has a Grades part with every mark and the course total so far, and Today points out new grades.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-02, P-05, P-13, P-17, P-18, P-20, P-21, P-23, P-26, P-34, P-35; H-02 to H-06, H-08), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-03, S-06, A-20), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-08, D-11 to D-13, D-17, D-20), probes [E5](../architecture/prototype/2026-12-17-lms-access.md) and [E10](../architecture/prototype/2026-12-25-extension-background.md), the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html).
 - Follows [plan 6](2026-12-31-ed-dates-quizzes-match.md) and takes over the first row of its "Later plans". It overturns nothing that was built.
