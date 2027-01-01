@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { createEcho360 } from '../connectors/echo360';
 import { createEd } from '../connectors/ed';
 import { createFileGate, createGate } from '../connectors/gate';
 import { createMoodle } from '../connectors/moodle';
@@ -35,6 +36,7 @@ import {
 } from '../store/moodle';
 import { changeSetting, readSavedSettings } from '../store/settings';
 import { markDone } from '../store/ticks';
+import { type RecordingParts, readRecordings } from '../sync/recordings';
 import type { OpenBehind } from '../sync/renew';
 import {
   type EdSignInKeeper,
@@ -45,7 +47,7 @@ import {
   syncEdUnit,
   syncUnit,
 } from '../sync/run';
-import { ED_ORIGIN } from '../university/monash';
+import { ECHO_ORIGIN, ED_ORIGIN, MOODLE_ORIGIN } from '../university/monash';
 
 /** Every half hour (P-04). */
 const REGULAR = 'sync';
@@ -55,10 +57,17 @@ const GO_ON = 'go on';
 /** The name of the sign-in to Ed in the extension's own storage. */
 const ED_TOKEN = 'edToken';
 
-/** The name under which the open tab behind is noted until the browser ends. */
-const BEHIND = 'tabBehind';
+/** Under this name the open tabs behind are noted until the browser ends. */
+const BEHIND = 'tabsBehind';
+/** The sites on which such a tab may stand when it is closed again. */
+const LEFT_BEHIND = [ED_ORIGIN, ECHO_ORIGIN, MOODLE_ORIGIN];
+
+/** The links to recordings that could not sign in, until the browser ends. */
+const NO_SIGN_IN = 'echoFailed';
 
 const now = () => pointInTime(Date.now());
+const pause = (milliseconds: number) =>
+  new Promise<void>((over) => setTimeout(over, milliseconds));
 
 /**
  * Whether the content policy kept back the request for this address, which a
@@ -89,6 +98,7 @@ export default defineBackground(() => {
   const fileGate = createFileGate(send, stillHere, wasRefused);
   const moodle = createMoodle(gate);
   const ed = createEd(gate);
+  const echo = createEcho360(gate);
   // A failure lands in the browser's error list for Unidock; the page tells
   // the student.
   const database = openDatabase();
@@ -108,20 +118,22 @@ export default defineBackground(() => {
   };
   closed.catch(() => {});
 
-  /** A tab that Unidock opened behind, while it is open and not looked at. */
-  let behind: number | undefined;
   const session = browser.storage.session;
+  /** The tabs that Unidock opened behind, while they are open. */
+  const behind = new Set<number>();
+  const noteBehind = () => session.set({ [BEHIND]: [...behind] });
   const closeBehind = async (id: number) => {
     const tab = await browser.tabs.get(id).catch(() => undefined);
     // Its number may be that of another tab by now. The browser shows the
     // address only of sites that Unidock may read.
-    if (!tab || tab.active || !tab.url?.startsWith(ED_ORIGIN)) return;
+    const { active, url } = tab ?? {};
+    if (active || !url || !LEFT_BEHIND.includes(new URL(url).origin)) return;
     await browser.tabs.remove(id).catch(() => {});
   };
-  // The browser stopped this program while one was open.
-  const tidied = session.get(BEHIND).then(async ({ [BEHIND]: id }) => {
-    if (typeof id !== 'number') return;
-    await closeBehind(id);
+  // The browser stopped this program while some were open.
+  const tidied = session.get(BEHIND).then(async ({ [BEHIND]: left }) => {
+    if (!Array.isArray(left)) return;
+    for (const id of left) if (typeof id === 'number') await closeBehind(id);
     await session.remove(BEHIND);
   });
   tidied.catch(() => {});
@@ -137,20 +149,20 @@ export default defineBackground(() => {
       .catch(() => undefined);
     const id = tab?.id;
     if (id === undefined) return undefined;
-    behind = id;
+    behind.add(id);
     // Once the student has looked at it, it is theirs.
     const look = ({ tabId }: { tabId: number }) => {
-      if (tabId === id) behind = undefined;
+      if (tabId === id) behind.delete(id);
     };
     browser.tabs.onActivated.addListener(look);
-    await session.set({ [BEHIND]: id });
+    await noteBehind();
     return {
+      address: async () =>
+        (await browser.tabs.get(id).catch(() => undefined))?.url,
       close: async () => {
         browser.tabs.onActivated.removeListener(look);
-        const ours = behind === id;
-        behind = undefined;
-        if (ours) await closeBehind(id);
-        await session.remove(BEHIND);
+        if (behind.delete(id)) await closeBehind(id);
+        await noteBehind();
       },
     };
   };
@@ -233,14 +245,14 @@ export default defineBackground(() => {
           return undefined;
         }
         return {
+          ...tab,
           close: async () => {
             renewing = false;
             await tab.close();
           },
         };
       },
-      pause: (milliseconds) =>
-        new Promise((over) => setTimeout(over, milliseconds)),
+      pause,
       moodle,
       database: await database,
       now: () => new Date(),
@@ -337,6 +349,47 @@ export default defineBackground(() => {
     return fileGate(asked);
   };
 
+  const failedSignIns = async () => {
+    const { [NO_SIGN_IN]: links } = await session.get(NO_SIGN_IN);
+    return new Set<unknown>(Array.isArray(links) ? links : []);
+  };
+  const failed: RecordingParts['failed'] = {
+    has: async (link) => (await failedSignIns()).has(link),
+    add: async (link) =>
+      session.set({ [NO_SIGN_IN]: [...(await failedSignIns()).add(link)] }),
+    remove: async (link) => {
+      const links = await failedSignIns();
+      if (links.delete(link)) await session.set({ [NO_SIGN_IN]: [...links] });
+    },
+  };
+  /** The lectures of a unit whose videos the student opened (P-09). */
+  const readRecordingsNow = async (unit: UnitKey, again: boolean) => {
+    const saved = await database;
+    const { unitId } = await findSites(saved, unit);
+    // Only Moodle leads to recordings.
+    if (unitId === undefined) return;
+    // One after another, so that two pages do not open two tabs.
+    const outcome = await navigator.locks.request('recordings', () =>
+      readRecordings(
+        {
+          moodle,
+          echo,
+          database: saved,
+          openBehind,
+          pause,
+          failed,
+          now: () => new Date(),
+          online: () => navigator.onLine,
+        },
+        unitId,
+        again,
+      ),
+    );
+    // Another account hides the deadlines too.
+    await showBadge();
+    if (outcome !== 'done') throw new Error(`Not read: ${outcome}`);
+  };
+
   /** The same as `readItemNow` for a lesson on Ed. */
   const readLessonNow = async (unit: UnitKey, lesson: number) => {
     const saved = await database;
@@ -423,6 +476,8 @@ export default defineBackground(() => {
       handOver(command.to, await openFile(command));
     else if (command.type === 'readLesson')
       await readLessonNow(command.unit, command.lesson);
+    else if (command.type === 'readRecordings')
+      await readRecordingsNow(command.unit, command.again ?? false);
     else if (command.type === 'openSlide')
       handOver(command.to, await openSlide(command));
     else if (command.type === 'opened') await syncBothIfDue(true);

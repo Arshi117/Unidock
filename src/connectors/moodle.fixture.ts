@@ -96,6 +96,8 @@ export type MadeUpActivity = {
   files?: string[];
   /** The folder lies open on the page of its week. */
   isOpenThere?: boolean;
+  /** Where a tool leads. */
+  leadsTo?: string;
 };
 
 /** The same two, with the dates as Moodle writes them in Melbourne's time. */
@@ -578,6 +580,16 @@ export type MadeUpMoodle = {
 };
 
 /** A gate to the made-up Moodle that writes down every request. */
+/**
+ * The page that leads on to a tool, with a name and a key for that site. A
+ * browser sends it on at once.
+ */
+export const toolPage = (to: string, id = 'ltiLaunchForm') =>
+  `<form action="${to}" name="${id}" id="${id}" method="post" encType="application/x-www-form-urlencoded">
+<input type="hidden" name="lis_person_name_full" value="Made Up"/>
+<input type="hidden" name="oauth_signature" value="made-up"/>
+</form><script>document.${id}.submit();</script>`;
+
 export function madeUpGate(moodle: MadeUpMoodle) {
   const requests: MoodleRequest[] = [];
   const forums = moodle.forums ?? [];
@@ -637,6 +649,12 @@ export function madeUpGate(moodle: MadeUpMoodle) {
       const one = activities.find(({ cmid }) => cmid === request.cmid);
       return moodle.userId && one && !one.closed && !one.hidden
         ? text(itemPage(one, moodle.userId))
+        : { kind: 'redirect' };
+    }
+    if ('tool' in request) {
+      const one = activities.find(({ cmid }) => cmid === request.tool);
+      return moodle.userId && one?.leadsTo && !one.closed
+        ? text(toolPage(one.leadsTo))
         : { kind: 'redirect' };
     }
     if ('assignment' in request) {

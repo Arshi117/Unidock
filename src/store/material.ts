@@ -54,6 +54,7 @@ import {
   thisSemester,
   type UnitKey,
 } from '../core/units';
+import type { SavedTool } from '../core/videos';
 import {
   type Database,
   defined,
@@ -82,6 +83,8 @@ export type UnitPage = Readonly<{
   /** Its deadlines on both sites, once one of them was read. */
   deadlines?: DeadlineLists;
   news: Announcements;
+  /** The tools of the unit, of which some lead to lecture recordings. */
+  tools?: readonly SavedTool[];
 }>;
 
 /** The numbers of a unit on the sites that it is on. */
@@ -146,6 +149,7 @@ export async function readUnit(
     lessons,
     grades,
     worth,
+    tools,
   ] = await Promise.all([
     database.dates.filter(({ itemId }) => ids.includes(itemId)).toArray(),
     database.ticks.toArray(),
@@ -156,6 +160,7 @@ export async function readUnit(
     course && readEdShelf(database, course.id),
     unit && database.grades.get(moodleUnit(unit.id)),
     unit && database.worths.get(moodleUnit(unit.id)),
+    database.tools.where('unit').anyOf(keys).toArray(),
   ]);
   const onMoodle =
     last && unit?.lists
@@ -184,6 +189,7 @@ export async function readUnit(
     ...(lessons ? { ed: lessons } : {}),
     ...(grades ? { grades } : {}),
     ...(worth ? { worth } : {}),
+    tools,
     ticks,
     ...(deadlines ? { deadlines } : {}),
     news: listAnnouncements({
@@ -218,6 +224,7 @@ const tablesOf = (database: Database) => [
   database.grades,
   database.worths,
   database.graded,
+  database.tools,
 ];
 
 /** Calls `show` now and after every change. Gives back how to stop. */

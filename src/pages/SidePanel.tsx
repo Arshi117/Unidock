@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { itemPath } from '../core/material';
 import type { SyncOutcome } from '../core/reading';
 import type { PointInTime } from '../core/time';
 import type { UnitKey } from '../core/units';
@@ -51,6 +52,7 @@ export function SidePanel({ page, overview, updating, syncNow }: Props) {
         <div role="group" aria-label={t.sources}>
           <Moodle overview={overview} updating={updating} />
           <Ed overview={overview} />
+          <Echo360 overview={overview} />
         </div>
         <div className="sync">
           <button
@@ -102,7 +104,7 @@ export function SidePanel({ page, overview, updating, syncNow }: Props) {
 }
 
 type SourceProps = {
-  name: 'Moodle' | 'Ed';
+  name: 'Moodle' | 'Ed' | 'Echo360';
   start: string;
   outcome: SyncOutcome | undefined;
   readAt: PointInTime | undefined;
@@ -235,5 +237,21 @@ function Ed({ overview }: { overview: Overview | undefined }) {
     >
       {unconnected && <p>{t.connectEd}</p>}
     </Source>
+  );
+}
+
+/** It joins once a unit was asked for its lecture recordings. */
+function Echo360({ overview }: { overview: Overview | undefined }) {
+  const echo = overview?.hidden ? undefined : overview?.echo;
+  return (
+    echo && (
+      <Source
+        name="Echo360"
+        // Only the link on Moodle signs in there.
+        start={itemPath({ id: echo.link, module: 'lti' })}
+        outcome={echo.lastTry.outcome}
+        readAt={echo.lastRead}
+      />
+    )
   );
 }

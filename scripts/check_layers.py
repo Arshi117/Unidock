@@ -59,7 +59,8 @@ MAY_SHOW_OUTSIDE_TEXT = "pages/Cleaned.tsx"
 # What such an address holds runs as a page of the extension, unless it is a PDF.
 FRAME = re.compile(r"\bcreateObjectURL\b|\bcreateElement\(\s*['\"](?:iframe|frame|embed|object)")
 FRAME_TAG = re.compile(r"<(?:iframe|frame|embed|object)[\s/>]")
-MAY_SHOW_FRAMES = "pages/Viewer.tsx"
+# A PDF that the gate fetched, and a player whose address comes from a checked number.
+MAY_SHOW_FRAMES = ("pages/Viewer.tsx", "pages/Player.tsx")
 
 COMMENT = re.compile(r"/\*.*?\*/|(?<![:'\"])//[^\n]*", re.DOTALL)
 IMPORT = re.compile(
@@ -98,8 +99,8 @@ def problems(name, text):
     if not test and name != MAY_SHOW_OUTSIDE_TEXT and OUTSIDE_TEXT.search(text):
         found.append(f"src/{name}: only {MAY_SHOW_OUTSIDE_TEXT} shows text from outside, uses {OUTSIDE_TEXT.search(text).group(0)}")
     frame = FRAME.search(text) or (name.endswith(".tsx") and FRAME_TAG.search(text))
-    if not test and name != MAY_SHOW_FRAMES and frame:
-        found.append(f"src/{name}: only {MAY_SHOW_FRAMES} shows frames, uses {frame.group(0).strip()}")
+    if not test and name not in MAY_SHOW_FRAMES and frame:
+        found.append(f"src/{name}: only {' and '.join(MAY_SHOW_FRAMES)} show frames, uses {frame.group(0).strip()}")
     for owner, use in STORAGE.items():
         if not test and name != owner and use.search(text):
             found.append(f"src/{name}: only {owner} may use {use.search(text).group(0)}")

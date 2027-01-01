@@ -27,6 +27,7 @@ import type { Renewal } from '../core/schedule';
 import type { SavedSetting } from '../core/settings';
 import type { PointInTime } from '../core/time';
 import type { Move } from '../core/units';
+import type { SavedTool } from '../core/videos';
 
 /** What is known about Moodle: whose data this is, and how reading went. */
 export type SiteState = {
@@ -128,6 +129,8 @@ export type Database = Dexie & {
   worths: EntityTable<SavedWorth, 'id'>;
   /** When each assignment was graded, by the assignment. */
   graded: EntityTable<SavedGraded, 'id'>;
+  /** The tools of each unit, with the lectures of those that lead to some. */
+  tools: EntityTable<SavedTool, 'id'>;
 };
 
 /**
@@ -192,6 +195,7 @@ export async function openDatabase(): Promise<Database> {
   database.version(16).stores({ grades: 'id' });
   database.version(17).stores({ worths: 'id' });
   database.version(18).stores({ graded: 'id' });
+  database.version(19).stores({ tools: 'id, unit' });
   await database.open();
   return database;
 }

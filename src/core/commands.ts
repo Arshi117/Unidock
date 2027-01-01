@@ -137,6 +137,15 @@ export type Command =
       readonly slide: number;
       readonly to: string;
     }
+  /**
+   * The student opened the videos of a unit, or pressed "Try again" there: read
+   * its lectures, which may take a sign-in to Echo360 (D-09).
+   */
+  | {
+      readonly type: 'readRecordings';
+      readonly unit: UnitKey;
+      readonly again?: true;
+    }
   /** The student moved a unit to the other group (A-15). */
   | {
       readonly type: 'moveUnit';
@@ -254,6 +263,15 @@ export function readCommand(message: unknown): Command | undefined {
     return isNumber(slide) && isChannel(to)
       ? { type: 'openSlide', unit, lesson, slide, to }
       : undefined;
+  }
+  if (message.type === 'readRecordings') {
+    if (!('unit' in message) || !isUnitKey(message.unit)) return undefined;
+    const again = 'again' in message && message.again === true;
+    return {
+      type: 'readRecordings',
+      unit: message.unit,
+      ...(again && { again }),
+    };
   }
   if (message.type === 'syncUnit')
     return 'unit' in message && isUnitKey(message.unit)

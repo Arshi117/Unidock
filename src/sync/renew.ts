@@ -12,6 +12,11 @@ import { ED_START } from '../university/monash';
  */
 export type OpenBehind = (address: string) => Promise<TabBehind | undefined>;
 export type TabBehind = Readonly<{
+  /**
+   * Where it is now. Undefined once it is closed, and on a site that Unidock
+   * may not read, such as Monash's sign-in page.
+   */
+  address: () => Promise<string | undefined>;
   /** Closes it, unless the student has looked at it: then it is theirs. */
   close: () => Promise<void>;
 }>;
@@ -27,8 +32,8 @@ export type RenewParts = Readonly<{
 }>;
 
 /** The tab stays no longer than this (D-09). */
-const TAB_LASTS = 20_000;
-const LOOK_EVERY = 500;
+export const TAB_LASTS = 20_000;
+export const LOOK_EVERY = 500;
 
 /**
  * Opens Ed once behind, when the limits allow it. Ed's own page then renews the

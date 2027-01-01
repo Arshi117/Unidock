@@ -11,6 +11,7 @@ import { ED_FILES } from '../../src/core/announcements';
 import {
   ED_SCREENS,
   type FILES,
+  LECTURE,
   NEWS_SCREENS,
   NOW,
   ONE_SCREENS,
@@ -21,6 +22,7 @@ import {
   TEXTS_AT,
   TODAY_SCREENS,
   UNIT_SCREENS,
+  VIDEO_SCREENS,
 } from './made-up';
 
 const HOUR = 60 * 60_000;
@@ -52,7 +54,7 @@ beforeAll(async () => {
       port: 0,
       headers: {
         'content-security-policy':
-          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://d25zr1xy094zys.cloudfront.net https://static.au.edusercontent.com; font-src 'self'; frame-src blob:",
+          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://d25zr1xy094zys.cloudfront.net https://static.au.edusercontent.com; font-src 'self'; frame-src blob: https://echo360.net.au",
       },
     },
   });
@@ -119,6 +121,7 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
     if (url.startsWith(address)) return route.continue();
     if (url.startsWith(ED_FILES) && !url.endsWith('/missing'))
       return route.fulfill(PICTURE);
+    if (url === PLAYER) return route.fulfill(MADE_UP_PLAYER);
     return route.abort();
   });
   const page = await context.newPage();
@@ -133,17 +136,19 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   const asked = new URLSearchParams({ screen, language, zone, chosen });
   const at =
     way.at ??
-    (screen in ONE_SCREENS
-      ? `unit/${ONLY_ON_ED.has(screen) ? 'ed:903' : 'moodle:1'}${screen.startsWith('unitGrades') ? '/grades' : ''}`
-      : screen in UNIT_SCREENS
-        ? 'units'
-        : screen in NEWS_SCREENS
-          ? 'announcements'
-          : screen in SETTINGS_SCREENS
-            ? 'settings'
-            : screen in TODAY_SCREENS
-              ? 'today'
-              : 'deadlines');
+    (screen in VIDEO_SCREENS
+      ? 'unit/moodle:1/videos'
+      : screen in ONE_SCREENS
+        ? `unit/${ONLY_ON_ED.has(screen) ? 'ed:903' : 'moodle:1'}${screen.startsWith('unitGrades') ? '/grades' : ''}`
+        : screen in UNIT_SCREENS
+          ? 'units'
+          : screen in NEWS_SCREENS
+            ? 'announcements'
+            : screen in SETTINGS_SCREENS
+              ? 'settings'
+              : screen in TODAY_SCREENS
+                ? 'today'
+                : 'deadlines');
   await page.goto(`${address}?${asked}#${at}`);
   await page.locator('h1').waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -162,6 +167,14 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   expect(faults).toEqual([]);
   return page;
 }
+
+/** Where Echo360 shows the lecture that the tests open. */
+const PLAYER = `https://echo360.net.au/lesson/${encodeURIComponent(LECTURE)}/classroom`;
+const MADE_UP_PLAYER = {
+  contentType: 'text/html',
+  body: '<!doctype html><html lang="en"><title>Made up</title><main><h1>Player</h1><button>Pause</button></main></html>',
+};
+const LECTURE_AT = `unit/moodle:1/video/${LECTURE}` as const;
 
 const PICTURE = {
   contentType: 'image/svg+xml',
@@ -261,6 +274,7 @@ const NAMES = Object.keys({
   ...SETTINGS_SCREENS,
   ...ONE_SCREENS,
   ...ED_SCREENS,
+  ...VIDEO_SCREENS,
 }) as ScreenName[];
 /** States that Today shares with Deadlines, and shows in its own way. */
 const ON_TODAY = [
@@ -327,7 +341,7 @@ async function faintOnGlass(page: Page) {
       range.selectNodeContents(node);
       const box = range.getBoundingClientRect();
       if (!element || !node.textContent?.trim() || box.width < 2) continue;
-      if (element.closest('.unseen')) continue;
+      if (element.closest('.unseen, .skip:not(:focus)')) continue;
       // Cut off by the lower edge of the page, where a bar can stand.
       const edge = element.closest('main')?.getBoundingClientRect().bottom;
       if (edge !== undefined && box.bottom > edge) continue;
@@ -421,6 +435,11 @@ describe.concurrent('every state', () => {
     ['unitEdDates', { at: 'unit/ed:903/deadlines' }],
     ...Object.values(TEXTS_AT).map((at): [ScreenName, Way] => ['unit', { at }]),
     ['unit', { at: SLIDES_AT }],
+    ...(['videos', 'videosSigningInReading', 'videosEndedFault'] as const).map(
+      (name): [ScreenName, Way] => [name, { at: LECTURE_AT }],
+    ),
+    ['videos', { at: 'unit/moodle:1/video/e' }],
+    ['videos', { at: 'unit/moodle:1/video/gone' }],
     ...[
       [IN_WEEK, LESSON, 'Where to start'] as const,
       [IN_WEEK, LESSON, 'Field sheet'] as const,
@@ -522,6 +541,20 @@ describe.concurrent('every state', () => {
       expect(await wide(page)).toBe(false);
       expect(shown?.width).toBeGreaterThan(width === 320 ? 230 : 500);
       expect(shown?.height).toBeGreaterThanOrEqual(420);
+    });
+
+  for (const width of [1440, 900, 640, 320])
+    test(`the videos and a player fit into a window of ${width} px`, async ({
+      open,
+    }) => {
+      const page = await open('videos', { width, height: 720 });
+      expect(await wide(page)).toBe(false);
+      await page.getByRole('link', { name: /^Lecture 10/ }).click();
+      const shown = await page.locator('.video iframe').boundingBox();
+      expect(await wide(page)).toBe(false);
+      expect(shown?.width).toBeGreaterThan(width === 320 ? 230 : 500);
+      expect(shown?.height).toBeGreaterThanOrEqual(200);
+      expect(shown?.height).toBeLessThan(720);
     });
 
   for (const width of [900, 800, 320])
@@ -2666,6 +2699,7 @@ describe.concurrent('the page of a unit', () => {
       'Materials',
       'Announcements',
       'Deadlines',
+      'Videos',
     ]);
     expect(await parts(page).locator('[aria-current]').innerText()).toBe(
       'Materials',
@@ -3910,5 +3944,195 @@ describe.concurrent('dates of lessons on Ed (P-32)', () => {
     await page.keyboard.press('Enter');
     await row.getByRole('button', { name: /^Mark done/ }).waitFor();
     expect(await progress()).toBe(before);
+  });
+});
+
+describe.concurrent('the videos of a unit', () => {
+  const list = (page: Page) => page.locator('.videos li');
+  const sent = (page: Page) =>
+    page.evaluate(() => (window as unknown as { sent: string[] }).sent);
+  const play = (page: Page) => button(page, /^Play/);
+  const inPlayer = (page: Page) =>
+    page.waitForFunction(
+      () => document.activeElement?.tagName === 'IFRAME',
+      undefined,
+      { timeout: 5000 },
+    );
+
+  test('the lectures stand there, the newest first, and no player is loaded', async ({
+    open,
+  }) => {
+    const page = await open('videos');
+    expect(await list(page).allInnerTexts()).toEqual([
+      expect.stringMatching(/^Lecture 10.*\s+Mon 12 Oct, 09:00, Echo360$/),
+      expect.stringMatching(/^Lecture 9/),
+      expect.stringMatching(/^Lecture 8.*\s+Mon 6 Oct 2025, 09:00, Echo360$/),
+      expect.stringMatching(/^Lecture\s+No date set, Echo360$/),
+      expect.stringMatching(/^Lecture 11.*\s+.*No recording yet$/),
+    ]);
+    // One without a recording is no way to anything.
+    expect(await list(page).getByRole('link').count()).toBe(4);
+    expect(await page.locator('iframe').count()).toBe(0);
+    expect(await sent(page)).toEqual(['opened', 'readRecordings']);
+  });
+
+  test('a press on a lecture plays it, and by keyboard the way leads on and back', async ({
+    open,
+  }) => {
+    const page = await open('videos');
+    await list(page).getByRole('link').first().press('Enter');
+    await inPlayer(page);
+    const frame = page.locator('.video iframe');
+    expect(await frame.getAttribute('src')).toBe(PLAYER);
+    expect(await frame.getAttribute('title')).toBe(
+      'Lecture 10: How an estuary fills',
+    );
+    const original = page.getByRole('link', { name: /^Open on Echo360/ });
+    expect(await original.getAttribute('href')).toBe(PLAYER);
+    await page.getByRole('link', { name: 'Back to Videos' }).press('Enter');
+    await focusOn(page, 'Lecture 10');
+    expect(await frame.count()).toBe(0);
+    // The browser's own way back to it is no press on the lecture.
+    await page.goBack();
+    await play(page).waitFor();
+    expect(await frame.count()).toBe(0);
+    // Playing read nothing, and marked nothing.
+    expect(await sent(page)).toEqual(['opened', 'readRecordings']);
+  });
+
+  test('an address alone loads nothing: "Play" does', async ({ open }) => {
+    const page = await open('videos', { at: LECTURE_AT });
+    await play(page).waitFor();
+    expect(await page.locator('iframe').count()).toBe(0);
+    await play(page).press('Enter');
+    await inPlayer(page);
+    await page.frameLocator('.video iframe').getByText('Player').waitFor();
+  });
+
+  test('"Skip this video" comes before the player and leads behind it', async ({
+    open,
+  }) => {
+    const page = await open('videos', { at: LECTURE_AT });
+    await play(page).press('Enter');
+    await inPlayer(page);
+    const skip = button(page, 'Skip this video');
+    await page.getByRole('link', { name: 'Back to Videos' }).focus();
+    await page.keyboard.press('Tab');
+    expect(await focused(page)).toBe('Skip this video');
+    expect((await skip.boundingBox())?.width).toBeGreaterThan(60);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    expect(await focused(page)).toMatch(/^Open on Echo360/);
+  });
+
+  test('a press that opens another tab plays nothing here', async ({
+    open,
+  }) => {
+    const page = await open('videos');
+    await list(page)
+      .getByRole('link')
+      .first()
+      .click({ modifiers: ['Control'] });
+    expect(await page.locator('iframe').count()).toBe(0);
+  });
+
+  for (const at of [undefined, LECTURE_AT])
+    test(`signed out of Echo360 ${at ? 'at a lecture' : 'in the list'}: the way on Moodle stands there`, async ({
+      open,
+    }) => {
+      const page = await open('videosEndedFault', at ? { at } : {});
+      await page.getByText('Sign in to Echo360 to watch.').waitFor();
+      const way = page
+        .locator('.instead')
+        .getByRole('link', { name: /^Open on Echo360/ });
+      await way.waitFor();
+      // The link on Moodle: only it signs in.
+      expect(await way.getAttribute('href')).toMatch(
+        /^https:\/\/learning\.monash\.edu\/mod\/lti\/view\.php\?id=\d+$/,
+      );
+      expect(await play(page).count()).toBe(0);
+      await button(page, 'Try again').press('Enter');
+      expect(await sent(page)).toEqual([
+        'opened',
+        'readRecordings',
+        'readRecordings',
+      ]);
+    });
+
+  test('while Unidock signs in, a pressed lecture waits and is not loaded', async ({
+    open,
+  }) => {
+    const page = await open('videosSigningInReading');
+    await page.getByText('Sign in to Echo360 to watch. Updating…').waitFor();
+    expect(await page.locator('iframe').count()).toBe(0);
+    expect(await button(page, 'Try again').count()).toBe(0);
+  });
+
+  test('what was not read is named, and never said to be none', async ({
+    open,
+  }) => {
+    const page = await open('videosNotReadFault');
+    const panel = page.locator('.week-items');
+    await panel
+      .getByText('The lecture recordings could not be read.')
+      .waitFor();
+    await panel.getByRole('link', { name: /^Lecture recordings/ }).waitFor();
+    expect(await panel.innerText()).not.toMatch(/no lecture|Ask a tutor/);
+  });
+
+  test.for([
+    ['videosNone', 'There are no lecture recordings in this unit.'],
+    ['videosEmpty', 'Echo360 lists no lectures for this unit.'],
+    ['videosCut', 'Echo360 lists something here that Unidock does not know.'],
+    ['videosOldFault', 'They are shown as they were yesterday 21:14.'],
+  ] as const)('%s says: %s', async ([name, words], { open }) => {
+    const page = await open(name);
+    await page.getByText(words).waitFor();
+  });
+
+  test('a unit without a tool is not asked about, nor a completed one that was read', async ({
+    open,
+  }) => {
+    for (const name of ['videosNone', 'videosCompleted'] as const) {
+      const page = await open(name);
+      await page.locator('.week-items').waitFor();
+      expect(await sent(page)).toEqual(['opened']);
+    }
+    // Its own "Sync now" reads them.
+    const page = await open('videosCompleted');
+    await page.locator('.banner').getByRole('button').first().press('Enter');
+    await page.waitForFunction('window.sent.length === 3');
+    expect(await sent(page)).toEqual(['opened', 'syncUnit', 'readRecordings']);
+  });
+
+  test('offline a video needs a connection, and one that plays is left alone', async ({
+    open,
+  }) => {
+    const page = await open('videos', { at: LECTURE_AT });
+    await page.context().setOffline(true);
+    const needs = button(page, /^Needs a connection/);
+    await needs.waitFor();
+    expect(await needs.isDisabled()).toBe(true);
+    await page.context().setOffline(false);
+    await play(page).press('Enter');
+    await inPlayer(page);
+    await page.context().setOffline(true);
+    await page.getByText('Offline', { exact: true }).waitFor();
+    expect(await page.locator('.video iframe').count()).toBe(1);
+  });
+
+  test('Echo360 stands beside Moodle and Ed once it was asked', async ({
+    open,
+  }) => {
+    const page = await open('videosEndedFault');
+    await button(page, /^Echo360/).click();
+    expect(await card(page).innerText()).toContain('Signed out');
+    expect(
+      await card(page)
+        .getByRole('link', { name: /^Open Echo360/ })
+        .getAttribute('href'),
+    ).toContain('https://learning.monash.edu/mod/lti/view.php?id=');
+    const without = await open('unit');
+    expect(await button(without, /^Echo360/).count()).toBe(0);
   });
 });

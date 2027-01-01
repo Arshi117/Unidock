@@ -47,6 +47,7 @@ import {
   sortedUnits,
   thisSemester,
 } from '../../src/core/units';
+import { echoOf, type Lecture, type SavedTool } from '../../src/core/videos';
 import type { Stocks, UnitPage } from '../../src/store/material';
 import type { EdOverview, Overview } from '../../src/store/moodle';
 
@@ -1454,6 +1455,100 @@ const onlyOnEd = (ed?: EdShelf) => () => ({
   },
 });
 
+/** The unit with a link to its lecture recordings, and one to another tool. */
+const RECORDINGS = piece('lti', 'Lecture recordings');
+const TUTORS = piece('lti', 'Ask a tutor');
+const lecture = (
+  id: string,
+  name: string,
+  written?: string,
+  more: Partial<Lecture> = {},
+): Lecture => ({
+  id,
+  name,
+  ...(written ? { at: at(written) } : {}),
+  ...more,
+});
+/** As Echo360 writes the number of a lecture. */
+export const LECTURE =
+  'G_0a1b-2c_2026-10-12T09:00:00.000_2026-10-12T10:00:00.000';
+const LECTURES = [
+  lecture(LECTURE, 'Lecture 10: How an estuary fills', '2026-10-12T09:00'),
+  lecture(
+    'b',
+    'Lecture 9: Counting what lives on a shore, with everything that may go wrong',
+    '2026-10-05T09:00',
+  ),
+  lecture('c', 'Lecture 8: Salt', '2025-10-06T09:00'),
+  lecture('d', ''),
+  lecture('e', 'Lecture 11: Mangroves', '2026-10-19T09:00', {
+    isWaiting: true,
+  }),
+];
+const ECHO: SavedTool = {
+  id: RECORDINGS.id,
+  unit: moodleUnit(1),
+  isEcho: true,
+  section: 'made-up',
+  lectures: LECTURES,
+  readAt: READ,
+  lastTry: { at: READ, outcome: 'done' },
+};
+const NO_ECHO = { id: TUTORS.id, unit: moodleUnit(1), isEcho: false };
+const neverRead = (outcome?: SyncOutcome): SavedTool => ({
+  id: ECHO.id,
+  unit: ECHO.unit,
+  isEcho: true,
+  ...(outcome ? { lastTry: { at: READ, outcome } } : {}),
+});
+const videos =
+  (
+    tools: readonly SavedTool[] = [ECHO, NO_ECHO],
+    pieces: readonly SavedPiece[] = [RECORDINGS, TUTORS],
+    change: Change = {},
+  ) =>
+  (moves: readonly Move[] = [], ticks: readonly Tick[] = []) => {
+    const echo = echoOf(tools);
+    const shown = one(change, (usual) => ({
+      ...usual,
+      tools,
+      material: {
+        ...MATERIAL,
+        sections: MATERIAL.sections.map((section) => ({
+          ...section,
+          pieces: [
+            ...section.pieces.filter(({ module }) => module !== 'lti'),
+            ...(section.number === 0 ? pieces : []),
+          ],
+        })),
+      },
+    }))(moves, ticks);
+    return { ...shown, ...(echo ? { echo } : {}) };
+  };
+/** The lecture recordings of a unit (S-06, S-07). */
+export const VIDEO_SCREENS = {
+  videos: videos(),
+  /** Asked for the first time: where its tools lead is not known. */
+  videosReading: videos([]),
+  /** Echo360 is known, and the student is being signed in. */
+  videosSigningInReading: videos([neverRead(), NO_ECHO]),
+  videosSignedOutFault: videos([neverRead('signedOut'), NO_ECHO]),
+  /** The lectures are there, and the sign-in has ended. */
+  videosEndedFault: videos([
+    { ...ECHO, readAt: YESTERDAY, lastTry: { at: READ, outcome: 'signedOut' } },
+    NO_ECHO,
+  ]),
+  videosOldFault: videos([
+    { ...ECHO, readAt: YESTERDAY, lastTry: { at: READ, outcome: 'changed' } },
+    NO_ECHO,
+  ]),
+  videosNotReadFault: videos([NO_ECHO]),
+  videosNone: videos([NO_ECHO], [TUTORS]),
+  videosEmpty: videos([{ ...ECHO, lectures: [] }, NO_ECHO]),
+  videosCut: videos([{ ...ECHO, isCut: true }, NO_ECHO]),
+  videosCompleted: videos(undefined, undefined, { moves: inCompleted(1) }),
+};
+
 type Pressed = [moves?: readonly Move[], ticks?: readonly Tick[]];
 const ALL_READ: Stocks = {
   units: [],
@@ -1686,6 +1781,7 @@ export type ScreenName =
   | keyof typeof ONE_SCREENS
   | keyof typeof SCREENS
   | keyof typeof UNIT_SCREENS
+  | keyof typeof VIDEO_SCREENS
   | keyof typeof NEWS_SCREENS
   | keyof typeof TODAY_SCREENS
   | keyof typeof SETTINGS_SCREENS;

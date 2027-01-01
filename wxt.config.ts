@@ -1,6 +1,7 @@
 import { defineConfig } from 'wxt';
 import { ED_FILES } from './src/core/announcements';
 import {
+  ECHO_ORIGIN,
   ED_ORIGIN,
   MOODLE_FILE_STORE,
   MOODLE_FILES,
@@ -48,6 +49,7 @@ export default defineConfig({
       `${ED_ORIGIN}/*`,
       `${MOODLE_FILE_STORE}/*`,
       `${ED_FILES}/*`,
+      `${ECHO_ORIGIN}/*`,
     ],
     icons: Object.fromEntries(
       ICON_SIZES.map((size) => [size, `icon/${size}.png`]),
@@ -55,14 +57,13 @@ export default defineConfig({
     action: { default_title: 'Unidock' },
     content_security_policy: {
       // Nothing from outside the package but pictures, from where Moodle and
-      // Ed keep files. A frame shows only what the page itself holds: a PDF
-      // that the gate fetched (D-22). The players are added by the task that
-      // shows them (D-13).
+      // Ed keep files. A frame shows a PDF that the gate fetched, which the
+      // page itself holds (D-22), or the player of a listed site (D-13).
       extension_pages:
         // This holds for the background program too, whose gate reads them. It
         // also stops a request that a site sends on to any other address.
         // That no page makes requests is held by scripts/check_layers.py.
-        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN} ${MOODLE_FILE_STORE} ${ED_FILES}; frame-src blob:; base-uri 'none'; form-action 'none'`,
+        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN} ${MOODLE_FILE_STORE} ${ED_FILES} ${ECHO_ORIGIN}; frame-src blob: ${ECHO_ORIGIN}; base-uri 'none'; form-action 'none'`,
     },
   },
 });

@@ -1,6 +1,6 @@
 # Development plan 8: videos, search and Student support
 
-- State: approved by the owner 2027-01-01 ("按推荐全部批准", UD-22), with all three questions below answered as recommended, and P-36 with it. Nothing is built yet.
+- State: approved by the owner 2027-01-01 ("按推荐全部批准", UD-22), with all three questions below answered as recommended, and P-36 with it. What is built stands in the table below.
 - Goal: videos and lecture recordings play inside Unidock, one search finds everything that is saved, and Student support leads to Monash's own services.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-05, P-09, P-14, P-18, P-24, PN-05, PN-06; H-02 to H-08), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-06, S-07, S-08, S-10, A-08, A-13, A-19), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-09, D-13, D-14, D-17), probes [E3b](../architecture/prototype/2026-12-17-lms-access.md), [E9](../architecture/prototype/2026-12-24-video-in-extension-page.md) and [E10](../architecture/prototype/2026-12-25-extension-background.md), the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html).
 - Follows [plan 7](2027-01-01-grades-course-total.md) and takes over the third row of its "Later plans". It overturns nothing that was built.
@@ -31,7 +31,7 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
-| .1 | Lecture recordings play in Unidock | P0 | "Videos" on the page of a unit lists its lectures; a press plays one | questions 1, 2, 3 | not started |
+| .1 | Lecture recordings play in Unidock | P0 | "Videos" on the page of a unit lists its lectures; a press plays one | questions 1, 2, 3 | built |
 | .2 | Videos in lessons and pages play in place | P0 | an Ed lesson with YouTube and Panopto videos plays them between its texts | .1; questions 1, 2, 3 | not started |
 | .3 | Every video of a unit in one list | P1 | "Videos" also lists those of lessons and pages; under an open slide stand its own | .1, .2 | not started |
 | .4 | Search across all units | P0 | typing in the side panel finds units, deadlines, material, texts and announcements | question 1 | not started |
@@ -62,7 +62,9 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 
 ## .1 · Lecture recordings play in Unidock
 
-1. **Status**: not started.
+1. **Status**: built 2027-01-01, not yet tried by the owner. The look of question 2 was done the same day, with the owner's yes; what it showed is under "Found on the way".
+   - Checked: all tests and screen tests named in point 6, with made-up answers, and twelve faults put into the code on purpose, each of which made a test fail.
+   - Not checked: a real lecture inside Unidock, in Chrome or Edge, and whether its player starts by itself after the press. The owner tries both.
 2. **Waits for**: the owner's answers to questions 1, 2 and 3. The look comes first.
 3. **Files**: new `src/connectors/echo360.ts` with a fixture, `src/core/videos.ts`, `src/store/videos.ts`, `src/sync/recordings.ts`, `src/pages/Videos.tsx`, `src/pages/Player.tsx`. Changed: `src/connectors/` (`gate`, `moodle`, `moodle.fixture`), `src/core/commands.ts`, `src/store/database.ts`, `src/university/monash.ts`, `src/entrypoints/background.ts`, `src/pages/` (`App`, `Unit`, `SidePanel`, texts, drawings, styles), `wxt.config.ts`, `permissions.json`, `scripts/check_permissions.py`, `scripts/check_layers.py`, `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (P-09, P-36, S-06, S-07, D-06 to D-09, D-13):
@@ -165,3 +167,9 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 - All 38 addresses of Student support were opened on 2027-01-01, without signing in, and the title of each page was compared with the name of its link. What is behind a sign-in was not looked at.
 - In Moodle's public code (version 4.5, read 2027-01-01) `triggerview=0` skips the step that records a view and ticks completion, for both ways of leading to a tool. That Monash's site does the same is not proven; E10 used it once.
 - In the same code a YouTube video in a text is not always a frame: one of Moodle's players writes the address into an attribute of a `video` element. Which one Monash uses is part of the look.
+- The look of question 2 (2027-01-01, the owner signed in to Moodle; only structure was kept):
+  - Moodle's page that leads to a tool holds one form, `ltiLaunchForm` or `ltiInitiateLoginForm`, whose address names the site. So Echo360 is told from the other tools without sending the student on. The page does not say which account it belongs to; that is asked just before.
+  - The recording link ended at Echo360's page of the unit without any input, and Moodle did not tick the activity. That page's address holds the number of the list.
+  - The list names each lecture with its start in UTC. An entry of a kind nobody has seen is not left out in silence: the page says that Echo360 lists something more. Signed out, Echo360 sends the request on to a sign-in; for an unknown list it answers with a server error.
+  - On Ed, a video between the texts is a `video` element with a YouTube or Panopto address, and a video slide holds its address apart. On Moodle, YouTube is an embedded frame, and a file that Moodle plays itself stays a link.
+- Two tabs behind can now be open at once, one for Ed and one for Echo360, so the background program remembers all of them and closes each.

@@ -58,6 +58,7 @@ import {
   type UnitKey,
   withoutCompleted,
 } from '../core/units';
+import { type EchoOverview, echoOf } from '../core/videos';
 import {
   type Database,
   defined,
@@ -617,6 +618,8 @@ export type Overview = SyncState &
     /** Where that account is signed in. */
     hiddenBy?: Site;
     ed: EdOverview;
+    /** Missing until a unit with lecture recordings was asked for them. */
+    echo?: EchoOverview;
     /** The zone of the Moodle account, when it is known. */
     timeZone?: string;
     /** What the last sync could not read, by unit (G-09). */
@@ -640,8 +643,12 @@ export async function readOverview(database: Database): Promise<Overview> {
     lastTry: onEd.lastTry,
     lastRead: hiddenBy ? undefined : onEd.lastRead,
   });
-  const state = { ...defined({ lastTry, running }), ed };
-  if (hiddenBy) return { ...state, hidden: true, hiddenBy, unread: [] };
+  const known = { ...defined({ lastTry, running }), ed };
+  if (hiddenBy) return { ...known, hidden: true, hiddenBy, unread: [] };
+  const state = {
+    ...known,
+    ...defined({ echo: echoOf(await database.tools.toArray()) }),
+  };
   // All at once. After a long row of reads one by one, Dexie loses the
   // transaction of the page that asks, and nothing can be shown.
   const [saved, onMoodle, moves, courses, ticks, shelves, news] =
@@ -733,6 +740,7 @@ export function watchOverview(
         database.ticks,
         database.lessons,
         database.slides,
+        database.tools,
       ],
       () => readOverview(database),
     ),

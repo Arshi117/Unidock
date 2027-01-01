@@ -27,6 +27,9 @@ export const ED_START = `${ED_ORIGIN}/au/`;
 /** Under this name Ed's own page keeps the sign-in for Monash's region. */
 export const ED_SIGN_IN = 'authToken:au';
 
+/** Monash's region of Echo360, which keeps the recordings of lectures. */
+export const ECHO_ORIGIN = 'https://echo360.net.au';
+
 const UNIT_CODE = /(?<![A-Za-z0-9])[A-Z]{3}\d{4}(?!\d)/g;
 
 /**

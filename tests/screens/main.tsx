@@ -22,6 +22,7 @@ import {
   SETTINGS_SCREENS,
   TODAY_SCREENS,
   UNIT_SCREENS,
+  VIDEO_SCREENS,
 } from './made-up';
 
 /*
@@ -46,6 +47,7 @@ const overview = () =>
     ...SETTINGS_SCREENS,
     ...ONE_SCREENS,
     ...ED_SCREENS,
+    ...VIDEO_SCREENS,
   })[screen](moves, ticks);
 let showAgain = (_: Overview) => {};
 let showStocks = () => {};
@@ -129,6 +131,8 @@ const show = () =>
           worth = worthToSave(unit, page?.grades?.items ?? [], parts);
           return showOne();
         }
+        if (command.type === 'readRecordings')
+          return /reading/i.test(screen) ? new Promise(() => {}) : undefined;
         if (command.type === 'readItem') {
           if (screen === 'unitReading') return new Promise(() => {});
           opened.add(command.item);

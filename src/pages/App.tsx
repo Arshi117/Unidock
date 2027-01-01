@@ -57,6 +57,8 @@ type Place = Readonly<{
   item?: Piece['id'];
   /** The lesson of Ed that is open in them. */
   lesson?: OpenLesson;
+  /** The lecture that is open in the videos. */
+  lecture?: string;
 }>;
 
 /** The page the address names; the first one when it names none. */
@@ -68,8 +70,8 @@ function usePlace(): Place {
     },
     () => location.hash,
   );
-  const [, unit, part, cmid, lesson, slide] =
-    /^#unit\/((?:moodle|ed):[1-9]\d*)(?:\/(\w+)|\/text\/([1-9]\d*)|\/lesson\/([1-9]\d*)(?:\/([1-9]\d*))?)?$/.exec(
+  const [, unit, part, cmid, lesson, slide, lecture] =
+    /^#unit\/((?:moodle|ed):[1-9]\d*)(?:\/(\w+)|\/text\/([1-9]\d*)|\/lesson\/([1-9]\d*)(?:\/([1-9]\d*))?|\/video\/([\w.:-]+))?$/.exec(
       hash,
     ) ?? [];
   // One that is not there leads to all that are.
@@ -77,7 +79,8 @@ function usePlace(): Place {
     return {
       page: 'units',
       unit: unit as UnitKey,
-      part: isPart(part) ? part : 'materials',
+      part: lecture ? 'videos' : isPart(part) ? part : 'materials',
+      ...(lecture ? { lecture } : {}),
       ...(cmid ? { item: `moodle:${Number(cmid)}` } : {}),
       ...(lesson && {
         lesson: { id: Number(lesson), ...(slide && { slide: Number(slide) }) },
@@ -106,7 +109,14 @@ export function App({
   /** Which was the last try when a press failed. A later one makes it old. */
   const [faultAfter, setFaultAfter] = useState<number>();
   const [unitKey, setUnitKey] = useState<UnitKey>();
-  const { page, unit: asked, part = 'materials', item, lesson } = usePlace();
+  const {
+    page,
+    unit: asked,
+    part = 'materials',
+    item,
+    lesson,
+    lecture,
+  } = usePlace();
   const main = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const online = useOnline();
@@ -336,6 +346,7 @@ export function App({
             part={part}
             item={item}
             lesson={lesson}
+            lecture={lecture}
             start={start}
             watch={watchOne}
             fail={() => setOverview('failed')}

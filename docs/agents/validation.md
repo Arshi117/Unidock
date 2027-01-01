@@ -64,7 +64,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### layers
 
 - Command: `python3 scripts/check_layers.py` (exit 0 = pass)
-- Proves: each folder of `src/` uses only the folders that D-17 of the [architecture](../architecture/2026-12-25-architecture-v1.md) allows it, `core` and `university` use no package, only the entry files in `src/entrypoints/` use WXT (D-03), and only the gate, `src/connectors/gate.ts`, makes requests (invariant 5). The browser alone would let a page ask Moodle too, because pages and the background program share one content policy. A new folder needs a row in the script's table, which follows D-17.
+- Proves: each folder of `src/` uses only the folders that D-17 of the [architecture](../architecture/2026-12-25-architecture-v1.md) allows it, `core` and `university` use no package, only the entry files in `src/entrypoints/` use WXT (D-03), and only the gate, `src/connectors/gate.ts`, makes requests (invariant 5), and only `src/pages/Viewer.tsx` and `src/pages/Player.tsx` show frames. The browser alone would let a page ask Moodle too, because pages and the background program share one content policy. A new folder needs a row in the script's table, which follows D-17.
 
 ### types
 
@@ -87,6 +87,7 @@ Each check is listed as: name, command, what it proves, when to run it.
   - "New grades" on Today shows only what was graded in the last 24 hours, with the mark, and names the units whose grades were not read;
   - the grades of a unit show each part with its mark, highest mark and feedback, and no grades, no grade page and a page that was not read are three different sentences;
   - percentages are typed and saved by keyboard, count only after "Save", and the page says when the total is missing or not complete;
+  - no player is loaded before the student's press, by an address alone or while Unidock signs in; the way to the original and "Skip this video" stand with each video; the made-up player shows nothing of the real ones;
   - the page of a unit says what was not read, what is not open and what is gone, and leads to Moodle or Ed for what Unidock does not show.
 - The page is shown by a test page (`tests/screens/main.tsx`), not by the loaded extension, because the state, the clock and the language cannot be set there. So loading, the icon, updating and real syncs are still tried by hand, and likeness to the mock is judged by the owner.
 
@@ -99,7 +100,7 @@ Each check is listed as: name, command, what it proves, when to run it.
 ### permissions
 
 - Command: `python3 scripts/check_permissions.py`, after a build (exit 0 = pass)
-- Proves, from the manifest that was built: the permissions and sites equal `permissions.json`, where each has its reason; the extension's ID is unchanged (D-02); no web page may talk to Unidock; scripts come only from the package, and pictures from there and the addresses under `pictures`.
+- Proves, from the manifest that was built: the permissions and sites equal `permissions.json`, where each has its reason; the extension's ID is unchanged (D-02); no web page may talk to Unidock; scripts come only from the package, pictures from there and the addresses under `pictures`, and frames from those under `frames`.
 - A new permission is added to `permissions.json` in the task that needs it.
 
 ## Not yet

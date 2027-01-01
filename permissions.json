@@ -9,7 +9,8 @@
     "https://learning.monash.edu/*": "the gate reads who is signed in, the units, the calendar and each unit's contents, assignment list, quiz list and list of forums, and its announcements on Monash's Moodle (D-06)",
     "https://edstem.org/*": "the gate reads the account, its courses and their lessons, and what staff wrote in each course on Ed, of which only announcements are kept (D-06). Ed is also opened in a tab behind, to connect it or renew its sign-in, and that tab is closed again (D-09)",
     "https://d25zr1xy094zys.cloudfront.net/*": "where Moodle may keep a PDF: the gate fetches it when the student opens it and Moodle sends the request on, and it is not saved (D-22)",
-    "https://static.au.edusercontent.com/*": "where Ed keeps the PDF of a slide: the gate fetches it when the student opens the slide, and it is not saved (D-06, D-13)"
+    "https://static.au.edusercontent.com/*": "where Ed keeps the PDF of a slide: the gate fetches it when the student opens the slide, and it is not saved (D-06, D-13)",
+    "https://echo360.net.au/*": "the gate reads the list of a unit's lecture recordings when the student opens its videos (D-06). To sign in, the unit's own recording link on Moodle is opened in a tab behind, and that tab is closed again (D-09)"
   },
   "optional_permissions": {},
   "optional_host_permissions": {},
@@ -19,7 +20,8 @@
     "https://static.au.edusercontent.com": "pictures in Ed's texts (D-13)"
   },
   "frames": {
-    "blob:": "a PDF that the gate fetched, in the browser's own viewer (D-13, D-22)"
+    "blob:": "a PDF that the gate fetched, in the browser's own viewer (D-13, D-22)",
+    "https://echo360.net.au": "the player of a lecture recording, once the student pressed Play (D-13, P-36)"
   },
   "content_scripts": {
     "https://edstem.org/*": "a small script copies the sign-in that Ed's page keeps in this browser, and reads nothing else (D-06)"

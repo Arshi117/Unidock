@@ -9,6 +9,8 @@ import {
   type MoodleRequest,
 } from './gate';
 
+const SECTION = '0a1b2c3d-0000-4000-8000-00000000000a';
+
 function recording(response: () => Response | Promise<Response>) {
   const sent: { url: string; init: RequestInit }[] = [];
   const history: string[] = [];
@@ -71,6 +73,21 @@ test('a week, a text page and a folder are asked for by their number', async () 
   ]);
 });
 
+test('the way to a tool counts no view, and the lectures are asked by number', async () => {
+  const { gate, sent } = recording(() => new Response(''));
+  await gate({ tool: 1031 });
+  await gate({ echo: 'lectures', section: SECTION });
+  expect(sent.map(({ url, init }) => [init.method, url])).toEqual([
+    [
+      'GET',
+      'https://learning.monash.edu/mod/lti/launch.php?id=1031&triggerview=0',
+    ],
+    ['GET', `https://echo360.net.au/section/${SECTION}/syllabus`],
+  ]);
+  // Signed out, Echo360 sends the browser on to a sign-in.
+  expect(sent.every(({ init }) => init.redirect === 'manual')).toBe(true);
+});
+
 test('the browser is called before every request, so it does not stop us', async () => {
   const { gate, history } = recording(() => new Response(''));
   await gate({ page: 'dashboard' });
@@ -112,6 +129,11 @@ test.each([
   { text: 'page', cmid: '11&forceview=1' },
   { text: 'page', cmid: 0 },
   { assignment: 0 },
+  { tool: 0 },
+  { tool: '1031&triggerview=1' },
+  { echo: 'lectures', section: '../login' },
+  { echo: 'lectures', section: `${SECTION}/home?` },
+  { echo: 'lecture', section: SECTION },
   { assignment: '11&action=grader' },
   { call: 'mod_forum_set_subscription_state', args: {}, sesskey: 'k' },
   {

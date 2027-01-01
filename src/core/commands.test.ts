@@ -51,6 +51,17 @@ test('a unit is moved only by its key and to one of the two groups', () => {
     expect(readCommand({ ...move, ...wrong })).toBeUndefined();
 });
 
+test('the recordings of a unit are read by its key alone', () => {
+  const read = { type: 'readRecordings', unit: 'moodle:101' };
+  expect(readCommand({ ...read, more: 1, again: 'yes' })).toEqual(read);
+  expect(readCommand({ ...read, again: true })).toEqual({
+    ...read,
+    again: true,
+  });
+  for (const unit of [undefined, 101, 'moodle:0', 'https://echo360.net.au/'])
+    expect(readCommand({ ...read, unit })).toBeUndefined();
+});
+
 test('only an item of Moodle or a lesson of Ed is marked done, or not done', () => {
   const mark = { type: 'markDone', item: 'moodle:1031', done: true };
   expect(readCommand({ ...mark, more: 1 })).toEqual(mark);

@@ -64,6 +64,7 @@ import {
   useMarks,
 } from './parts';
 import { fill, type Texts } from './texts';
+import { Videos } from './Videos';
 import {
   type Content,
   closedWords,
@@ -79,7 +80,13 @@ import {
 } from './Viewer';
 
 /** The parts of a unit, by the end of their address (S-06). */
-const PARTS = ['materials', 'announcements', 'deadlines', 'grades'] as const;
+const PARTS = [
+  'materials',
+  'announcements',
+  'deadlines',
+  'grades',
+  'videos',
+] as const;
 export type Part = (typeof PARTS)[number];
 export const isPart = (value: string | undefined): value is Part =>
   PARTS.some((part) => part === value);
@@ -93,6 +100,8 @@ type Props = {
   item: Piece['id'] | undefined;
   /** The lesson of Ed whose address is open. */
   lesson: OpenLesson | undefined;
+  /** The lecture whose recording is open. */
+  lecture: string | undefined;
   /** What the student pressed on Today, until this page has gone on with it. */
   start: RefObject<ToDo | undefined>;
   watch: typeof watchUnit;
@@ -118,6 +127,7 @@ export function Unit({
   part: asked,
   item,
   lesson,
+  lecture,
   start,
   watch,
   fail,
@@ -177,11 +187,12 @@ export function Unit({
       'unitFailed',
       fill(t.unitRead, { unit: unit.code }),
     );
+    if (asked === 'videos') await readRecordings(false);
     setPressed(false);
   };
 
   /** The student's own press on what is kept under this name in the page. */
-  const readNow = async (id: RowKey, command: Command) => {
+  const readNow = async (id: RowKey | 'recordings', command: Command) => {
     if (!online || reads.get(id) === 'reading') return;
     const note = (state: 'reading' | 'failed' | undefined) =>
       setReads((before) => new Map(before).set(id, state));
@@ -193,6 +204,13 @@ export function Unit({
       note('failed');
     }
   };
+  /** The lectures of the unit. */
+  const readRecordings = (again: boolean) =>
+    readNow('recordings', {
+      type: 'readRecordings',
+      unit: unit.id,
+      ...(again && { again }),
+    });
   /** On a text page or a folder. */
   const read = ({ id }: SavedPiece) =>
     readNow(id, { type: 'readItem', unit: unit.id, item: id });
@@ -369,6 +387,17 @@ export function Unit({
             save={(parts) => send({ type: 'saveWorth', unit: unit.id, parts })}
             path={gradesPath(unit)}
             updating={isOver ? pressed : updating}
+          />
+        ) : part === 'videos' ? (
+          <Videos
+            page={page}
+            isOnMoodle={onMoodle}
+            open={lecture}
+            addressOf={(id) => unitAddress(unit.id, `video/${id}`)}
+            back={unitAddress(unit.id, 'videos')}
+            isOver={isOver}
+            state={reads.get('recordings')}
+            read={readRecordings}
           />
         ) : page.deadlines ? (
           <>

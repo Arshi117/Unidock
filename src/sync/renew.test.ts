@@ -61,6 +61,7 @@ const parts = (moodleUser = 7) => {
       done.push(`open ${address}`);
       openedAt = clock;
       return {
+        address: async () => address,
         close: async () => {
           done.push(`close after ${(clock - openedAt) / 1000} s`);
         },

@@ -11,6 +11,7 @@ import {
   type PointInTime,
 } from '../core/time';
 import { MOODLE_ORIGIN, unitCode } from '../university/monash';
+import { leadsToEcho } from './echo360';
 import type { Answer, Gate, MoodleCall, MoodleRequest } from './gate';
 import {
   type ForumPage,
@@ -77,6 +78,12 @@ export interface Moodle {
     unitId: number,
     id: Piece['id'],
   ): Promise<Read<{ at?: PointInTime }>>;
+  /** Whether a tool leads to Echo360. Opens nothing but Moodle's own page. */
+  isEcho(
+    session: Session,
+    unitId: number,
+    id: Piece['id'],
+  ): Promise<Read<boolean>>;
 }
 
 export function createMoodle(gate: Gate): Moodle {
@@ -266,6 +273,18 @@ export function createMoodle(gate: Gate): Moodle {
       return text.ok
         ? readGradedAt(text.value, assignment, session.timeZone)
         : text;
+    },
+    async isEcho(session, unitId, id) {
+      const answer = await gate({ tool: Number(id.slice('moodle:'.length)) });
+      if (answer.kind === 'redirect') {
+        const other = await contents(session, unitId);
+        return unread(other.ok ? 'notAllowed' : other.reason);
+      }
+      // This page names no account. Nothing on it is given back that could
+      // belong to another one.
+      const reason = refusal(answer);
+      if (reason) return unread(reason);
+      return leadsToEcho(answer.kind === 'text' ? answer.text : '');
     },
   };
 }

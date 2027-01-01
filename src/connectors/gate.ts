@@ -1,6 +1,7 @@
 import { ED_FILES } from '../core/announcements';
 import { type FileAsk, isEdToken, type OpenedFile } from '../core/commands';
 import {
+  ECHO_ORIGIN,
   ED_ORIGIN,
   MOODLE_FILE_STORE,
   MOODLE_FILES,
@@ -63,6 +64,11 @@ export type MoodleRequest =
    */
   | { readonly assignment: number }
   /**
+   * The page with which Moodle leads on to a tool, such as that of the lecture
+   * recordings. It is only read, never sent on, and counts no view (D-09).
+   */
+  | { readonly tool: number }
+  /**
    * One page of the list in the announcement forum. moodle-announcements.ts
    * says which forum that is; no other one is asked for (N-05).
    */
@@ -111,6 +117,9 @@ export type EdRequest =
       /** What Ed gave with the first part, so that the parts fit together. */
       sortKey?: string;
     }>;
+
+/** What may be asked of Echo360: the list of lectures of one unit, by number. */
+export type EchoRequest = Readonly<{ echo: 'lectures'; section: string }>;
 
 /** Ed gives at most so many threads at once. */
 export const THREADS_AT_ONCE = 100;
@@ -171,7 +180,31 @@ function edAddress(request: EdRequest): URL {
   return url;
 }
 
-function build(request: MoodleRequest | EdRequest): [URL, RequestInit] {
+/**
+ * The way to a tool, which a tab behind takes too. By Moodle's public source
+ * the sign at the end keeps it from counting a view.
+ */
+export function toolAddress(cmid: number): string {
+  if (!Number.isSafeInteger(cmid) || cmid < 1) throw refused('tool');
+  const url = new URL('/mod/lti/launch.php', MOODLE_ORIGIN);
+  url.searchParams.set('id', String(cmid));
+  url.searchParams.set('triggerview', '0');
+  return url.href;
+}
+
+export const isSection = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(value);
+
+function build(
+  request: MoodleRequest | EdRequest | EchoRequest,
+): [URL, RequestInit] {
+  if ('echo' in request) {
+    const { echo, section } = request;
+    if (echo !== 'lectures' || !isSection(section)) throw refused('lectures');
+    const url = new URL(`/section/${section}/syllabus`, ECHO_ORIGIN);
+    return [url, { method: 'GET' }];
+  }
   if ('ed' in request) {
     if (!isEdToken(request.token)) throw refused('a sign-in of another form');
     return [
@@ -212,6 +245,8 @@ function build(request: MoodleRequest | EdRequest): [URL, RequestInit] {
     url.searchParams.set('id', String(cmid));
     return [url, { method: 'GET' }];
   }
+  if ('tool' in request)
+    return [new URL(toolAddress(request.tool)), { method: 'GET' }];
   if ('assignment' in request) {
     const { assignment } = request;
     if (!Number.isSafeInteger(assignment) || assignment < 1)
@@ -258,7 +293,7 @@ export function createGate(
   stillHere: () => void,
   wait = (time: number) =>
     new Promise<void>((resolve) => setTimeout(resolve, time)),
-): Gate<MoodleRequest | EdRequest> {
+): Gate<MoodleRequest | EdRequest | EchoRequest> {
   const ask = async (url: URL, init: RequestInit): Promise<Answer> => {
     stillHere();
     try {
