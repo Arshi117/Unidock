@@ -17,6 +17,7 @@ import type {
   Material,
   SavedQuiz,
   SavedSlides,
+  SavedTask,
   SavedText,
   SavedWeek,
 } from '../core/material';
@@ -116,6 +117,8 @@ export type Database = Dexie & {
   slides: EntityTable<SavedSlides, 'id'>;
   /** The questions of each quiz in them, with the student's own answers. */
   quizzes: EntityTable<SavedQuiz, 'id'>;
+  /** What the student handed in last for each code task in them. */
+  tasks: EntityTable<SavedTask, 'id'>;
   /** The same as `jobs`, for the last part of a sync. */
   materialJobs: EntityTable<MaterialJob, 'id'>;
 };
@@ -165,6 +168,20 @@ export async function openDatabase(): Promise<Database> {
       }),
   );
   database.version(14).stores({ quizzes: 'id, unit' });
+  // Slides were kept without the numbers of their code tasks. Without its sign
+  // a lesson is read again in the next sync, and stays as it is until then.
+  database
+    .version(15)
+    .stores({ tasks: 'id, unit' })
+    .upgrade((change) =>
+      change
+        .table('slides')
+        .toCollection()
+        .modify((saved: SavedSlides & { sign?: string }) => {
+          if (saved.slides.some(({ kind }) => kind === 'code'))
+            delete saved.sign;
+        }),
+    );
   await database.open();
   return database;
 }

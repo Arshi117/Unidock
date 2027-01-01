@@ -394,7 +394,13 @@ export function textToKeep(
 
 /** Notes that it could not be read in this sync either. The rest stays. */
 export const missOnce = <
-  T extends SavedWeek | SavedText | LessonList | SavedSlides | SavedQuiz,
+  T extends
+    | SavedWeek
+    | SavedText
+    | LessonList
+    | SavedSlides
+    | SavedQuiz
+    | SavedTask,
 >(
   saved: T,
 ): T => ({
@@ -505,6 +511,8 @@ export type Slide = Readonly<{
   html?: string;
   /** Where the PDF lies. */
   file?: string;
+  /** The number of the code task. */
+  task?: number;
 }>;
 export type SavedSlides = Readonly<{
   /** The number of the lesson. */
@@ -549,6 +557,39 @@ export type SavedQuiz = Readonly<{
   missed?: Missed;
 }>;
 
+/** What the student handed in last for a code task, and what came of it. */
+export type Submission = Readonly<{
+  at: PointInTime;
+  /** 'waiting' is still being tested. 'other' is what Ed does not explain. */
+  state:
+    | 'passed'
+    | 'failed'
+    | 'error'
+    | 'submitted'
+    | 'waiting'
+    | 'unmarked'
+    | 'other';
+  /** How many tests passed of how many. Missing when Ed does not say. */
+  tests?: Readonly<{ passed: number; all: number }>;
+  /** What staff wrote, not cleaned yet. Only what Ed shows the student. */
+  feedback?: string;
+  mark?: string;
+  /** There is feedback that only Ed can show. */
+  more?: true;
+}>;
+export type SavedTask = Readonly<{
+  /** The number of its slide. */
+  id: number;
+  unit: UnitKey;
+  /** How the task stood on Ed when it was read. */
+  sign?: string;
+  readAt?: PointInTime;
+  /** Missing when nothing was handed in. */
+  last?: Submission;
+  emptySince?: PointInTime;
+  missed?: Missed;
+}>;
+
 /** All that is saved of the lessons of one course. */
 export type EdShelf = Readonly<{
   courseId: number;
@@ -556,6 +597,7 @@ export type EdShelf = Readonly<{
   slides: ReadonlyMap<number, SavedSlides>;
   /** By the number of the slide. */
   quizzes: ReadonlyMap<number, SavedQuiz>;
+  tasks: ReadonlyMap<number, SavedTask>;
 }>;
 
 /**
@@ -568,11 +610,12 @@ export const mayReadLesson = (lesson: SavedLesson): lesson is ReadableLesson =>
   lesson.open && !lesson.timed && !lesson.gone;
 
 /**
- * A lesson whose questions may be asked for. With a limit to the attempts it
- * is unknown whether asking uses one up, so Unidock leaves those alone.
+ * A lesson whose quizzes and code tasks may be asked for. With a limit to the
+ * attempts it is unknown whether asking uses one up, so Unidock leaves those
+ * alone.
  */
-export type QuizLesson = ReadableLesson & Readonly<{ free: true }>;
-export const mayReadQuiz = (lesson: SavedLesson): lesson is QuizLesson =>
+export type WorkLesson = ReadableLesson & Readonly<{ free: true }>;
+export const mayReadWork = (lesson: SavedLesson): lesson is WorkLesson =>
   mayReadLesson(lesson) && lesson.free === true;
 
 const MINUTE = 60 * 1000;
@@ -675,41 +718,48 @@ export function lessonsToRead(
   ];
 }
 
-/** One quiz to ask for. */
-export type QuizAsk = Readonly<{
-  lesson: QuizLesson;
+/** One quiz to ask for, or what was handed in for one code task. */
+export type WorkAsk = Readonly<{
+  lesson: WorkLesson;
   slide: number;
   sign: string;
+  /** The number of the code task. Missing for a quiz. */
+  task?: number;
 }>;
 
-/** The quizzes in a lesson, as far as its slides were read. */
-export const quizzesIn = (
+/** The quizzes and code tasks in a lesson, as far as its slides were read. */
+export const workIn = (
   lesson: SavedLesson,
   saved: SavedSlides | undefined,
-): QuizAsk[] =>
-  mayReadQuiz(lesson)
+): WorkAsk[] =>
+  mayReadWork(lesson)
     ? (saved?.slides ?? [])
-        .filter(({ kind }) => kind === 'quiz')
-        .map(({ id, done }) => ({
+        .filter(({ kind, task }) => kind === 'quiz' || task !== undefined)
+        .map(({ id, done, task }) => ({
           lesson,
           slide: id,
-          // Another answer can only have come with one of these (D-08).
+          // Another result mostly comes with one of these (D-08).
           sign: `${lesson.status} ${done}`,
+          ...(task === undefined ? {} : { task }),
         }))
     : [];
 
-/** The same as `lessonsToRead` for the quizzes in them. */
-export function quizzesToRead(
-  { list, slides, quizzes }: EdShelf,
+/** The same as `lessonsToRead` for the quizzes and code tasks in them. */
+export function workToRead(
+  { list, slides, quizzes, tasks }: EdShelf,
   at: PointInTime,
-): QuizAsk[] {
-  const isNew = ({ slide, sign }: QuizAsk) => quizzes.get(slide)?.sign !== sign;
+): WorkAsk[] {
+  const savedOf = ({ slide, task }: WorkAsk) =>
+    task === undefined ? quizzes.get(slide) : tasks.get(slide);
+  const isNew = (ask: WorkAsk) =>
+    savedOf(ask)?.sign !== ask.sign ||
+    tasks.get(ask.slide)?.last?.state === 'waiting';
   const all = list.lessons.flatMap((lesson) =>
-    quizzesIn(lesson, slides.get(lesson.id)),
+    workIn(lesson, slides.get(lesson.id)),
   );
   return [
     ...all.filter(isNew),
-    ...all.filter((one) => !isNew(one) && isOld(quizzes.get(one.slide), at)),
+    ...all.filter((one) => !isNew(one) && isOld(savedOf(one), at)),
   ];
 }
 
@@ -719,7 +769,7 @@ export function quizzesToRead(
  */
 export function quizToKeep(
   unit: UnitKey,
-  { slide, sign }: Pick<QuizAsk, 'slide' | 'sign'>,
+  { slide, sign }: Pick<WorkAsk, 'slide' | 'sign'>,
   questions: readonly Question[],
   saved: SavedQuiz | undefined,
   at: PointInTime,
@@ -736,6 +786,25 @@ export function quizToKeep(
   }
   return {
     quiz: { id: slide, unit, sign, readAt: at, questions },
+    isBelieved: true,
+  };
+}
+
+/** What to save of a code task. Not believed when it is suddenly empty. */
+export function taskToKeep(
+  unit: UnitKey,
+  { slide, sign }: Pick<WorkAsk, 'slide' | 'sign'>,
+  last: Submission | undefined,
+  saved: SavedTask | undefined,
+  at: PointInTime,
+): { task: SavedTask; isBelieved: boolean } {
+  if (saved?.last && !last) {
+    const emptySince = saved.emptySince ?? at;
+    if (at - emptySince < BELIEVE_EMPTY)
+      return { task: { ...saved, emptySince }, isBelieved: false };
+  }
+  return {
+    task: { id: slide, unit, sign, readAt: at, ...(last ? { last } : {}) },
     isBelieved: true,
   };
 }
@@ -793,7 +862,7 @@ export const datedLessons = ({ lessons }: LessonList) =>
 /** The lessons of one unit that stand in Deadlines, on Today and on the icon. */
 export function lessonRows(
   { id, code, name }: Pick<SortedUnit, 'id' | 'code' | 'name'>,
-  { courseId, list, slides }: Omit<EdShelf, 'quizzes'>,
+  { courseId, list, slides }: Pick<EdShelf, 'courseId' | 'list' | 'slides'>,
   ticks: readonly Tick[],
 ): Row[] {
   const tickOf = new Map(ticks.map((tick) => [tick.id, tick]));

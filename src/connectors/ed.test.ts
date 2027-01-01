@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import type { QuizLesson, ReadableLesson } from '../core/material';
+import type { ReadableLesson, WorkLesson } from '../core/material';
 import {
   createEd,
   readAccount,
   readLessons,
   readQuiz,
   readSlides,
+  readSubmissions,
   readThreads,
   signInEnds,
   toHtml,
@@ -17,12 +18,15 @@ import {
   lessonsAnswer,
   type MadeUpLesson,
   type MadeUpQuestion,
+  type MadeUpSubmission,
   madeUpEdGate,
   questionsAnswer,
   SIGNED_OUT,
   SOLUTION,
+  submissionsAnswer,
   TOKEN,
   TOO_MANY,
+  taskAnswer,
   threadsAnswer,
   tokenUntil,
 } from './ed.fixture';
@@ -666,7 +670,7 @@ describe('a quiz', () => {
     };
     const asked = async (slide: number) => {
       const { gate, requests } = madeUpEdGate({ lessons });
-      await createEd(gate).quiz(TOKEN, {} as QuizLesson, slide);
+      await createEd(gate).quiz(TOKEN, {} as WorkLesson, slide);
       return requests;
     };
     expect(await asked(7)).toEqual([
@@ -674,5 +678,191 @@ describe('a quiz', () => {
       { ed: 'answers', token: TOKEN, slideId: 7 },
     ]);
     expect(await asked(8)).toHaveLength(1);
+  });
+});
+
+describe('a code task', () => {
+  const last = (...made: MadeUpSubmission[]) => {
+    const found = readSubmissions(submissionsAnswer(made), 70);
+    if (!found.ok) throw new Error(found.reason);
+    return found.value;
+  };
+
+  test('its number comes with the slide, when Ed gives one', () => {
+    const found = readSlides(
+      lessonAnswer({
+        id: 1,
+        slides: [
+          { id: 1, type: 'code', challenge_id: 8 },
+          { id: 2, type: 'code', challenge_id: null },
+          { id: 3, challenge_id: 9 },
+        ],
+      }),
+      1,
+    );
+    expect(
+      found.ok && found.value.map(({ kind, task }) => [kind, task]),
+    ).toEqual([
+      ['code', 8],
+      ['code', undefined],
+      ['text', undefined],
+    ]);
+  });
+
+  test('none handed in, and of several the last one counts', () => {
+    expect(last()).toEqual({});
+    const found = last(
+      {
+        status: 'failed',
+        created_at: '2026-10-02T09:00:00+11:00',
+        testcase_pass_count: 1,
+        testcase_total_count: 5,
+      },
+      {
+        status: 'passed',
+        created_at: '2026-10-02T09:00:00.1+10:00',
+        testcase_pass_count: 5,
+        testcase_total_count: 5,
+      },
+    );
+    expect(found).toEqual({
+      last: {
+        at: Date.parse('2026-10-02T09:00:00.1+10:00'),
+        state: 'passed',
+        tests: { passed: 5, all: 5 },
+      },
+    });
+  });
+
+  test('each state has its words, and the tests are counted only once it was tested', () => {
+    const count = { testcase_pass_count: 0, testcase_total_count: 5 };
+    const states = [
+      'failed',
+      'errored',
+      'submitted',
+      'queued',
+      'queued-silent',
+      'marking',
+      'unmarked',
+      'constructor',
+    ].map((status) => last({ status, ...count }).last);
+    expect(states.map((one) => one?.state)).toEqual([
+      'failed',
+      'error',
+      'submitted',
+      'waiting',
+      'waiting',
+      'waiting',
+      'unmarked',
+      'other',
+    ]);
+    expect(states.map((one) => one?.tests)).toEqual([
+      { passed: 0, all: 5 },
+      ...Array(7).fill(undefined),
+    ]);
+    expect(last({ status: 'passed' }).last).not.toHaveProperty('tests');
+  });
+
+  test('what the tests expect is a part of the solution and is dropped', () => {
+    const found = last({ status: 'failed', feedback: { content: 'Close!' } });
+    expect(JSON.stringify(found)).not.toContain(SOLUTION);
+  });
+
+  test('feedback in any form is read, and what only Ed can show is named', () => {
+    const said = (more: MadeUpSubmission) => last(more).feedback;
+    expect(said({ feedback: { content: 'a < b\nNext', mark: '8' } })).toEqual({
+      feedback: '<p>a &#60; b<br>Next</p>',
+      mark: '8',
+    });
+    expect(
+      said({
+        feedback: {
+          content:
+            '<document version="2.0"><paragraph>Good</paragraph></document>',
+          formatted: true,
+          criteria: [{ name: 'Style' }],
+        },
+      }),
+    ).toEqual({ feedback: '<p>Good</p>', more: true });
+    for (const more of [
+      { feedback_provided: true },
+      { feedback: { content: 5 } },
+      { feedback_comments_count: 2 },
+    ])
+      expect(said(more)).toEqual({ more: true });
+    expect(said({})).toBeUndefined();
+    expect(said({ feedback: { content: ' ', mark: '' } })).toEqual({
+      more: true,
+    });
+  });
+
+  test('of somebody else, or in another form, is not read', () => {
+    const answers = [
+      [submissionsAnswer([{}, { user_id: 71 }]), 'changed'],
+      [submissionsAnswer([{ created_at: 'soon' }]), 'changed'],
+      [text(200, '{}'), 'changed'],
+      [SIGNED_OUT, 'signedOut'],
+      [TOO_MANY, 'tooMany'],
+      [{ kind: 'none' }, 'unreachable'],
+    ] as const;
+    for (const [answer, reason] of answers)
+      expect(readSubmissions(answer, 70)).toEqual({ ok: false, reason });
+  });
+
+  test('feedback is shown only when the page of Ed shows it too', async () => {
+    const asked = async (
+      feedback: unknown,
+      settings?: Parameters<typeof taskAnswer>[0],
+    ) => {
+      const { gate, requests } = madeUpEdGate({
+        submissions: { 8: [{ feedback }] },
+        lessonsInstead: ({ ed }) =>
+          ed === 'task' ? taskAnswer(settings) : undefined,
+      });
+      const ed = createEd(gate);
+      await ed.account(TOKEN);
+      const found = await ed.submission(TOKEN, {} as WorkLesson, 8);
+      return { found, requests: requests.slice(1) };
+    };
+    const words = { content: 'Good' };
+    const own = { ed: 'submissions', token: TOKEN, accountId: 70, taskId: 8 };
+    const shown = await asked(words);
+    expect(shown.requests).toEqual([
+      own,
+      { ed: 'task', token: TOKEN, taskId: 8 },
+    ]);
+    expect(shown.found).toMatchObject({
+      value: { last: { feedback: '<p>Good</p>' } },
+    });
+    for (const [feedback, settings] of [
+      [words, { isShown: false }],
+      // Not marked yet.
+      [words, { max_mark: '10' }],
+    ] as const) {
+      const { found } = await asked(feedback, settings);
+      expect(found.ok && found.value.last).not.toHaveProperty('feedback');
+    }
+    expect(
+      (await asked({ ...words, mark: '9' }, { max_mark: '10' })).found,
+    ).toMatchObject({
+      value: { last: { mark: '9', feedback: '<p>Good</p>' } },
+    });
+    expect((await asked(null)).requests).toEqual([own]);
+    expect((await asked(words, { isShown: 'yes' })).found).toEqual({
+      ok: false,
+      reason: 'changed',
+    });
+  });
+
+  test('is never asked for before Ed said whose the sign-in is', async () => {
+    const { gate, requests } = madeUpEdGate({ userId: 71, takes: () => true });
+    const ed = createEd(gate);
+    const ask = (token: string) => ed.submission(token, {} as WorkLesson, 8);
+    await expect(ask(TOKEN)).rejects.toThrow('whose');
+    await ed.account(TOKEN);
+    await expect(ask('another')).rejects.toThrow('whose');
+    expect(requests).toHaveLength(1);
+    await ask(TOKEN);
+    expect(requests[1]).toMatchObject({ accountId: 71 });
   });
 });

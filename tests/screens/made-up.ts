@@ -23,10 +23,12 @@ import {
   type Question,
   type SavedLesson,
   type SavedPiece,
+  type SavedTask,
   type SavedText,
   type Shelf,
   type Slide,
   type Stock,
+  type Submission,
 } from '../../src/core/material';
 import type { SyncOutcome } from '../../src/core/reading';
 import { type PointInTime, pointInTime } from '../../src/core/time';
@@ -909,6 +911,7 @@ const lessonsOf = (
   lessons: readonly SavedLesson[],
   slides: readonly (readonly [number, readonly Slide[]])[],
   quizzes: readonly (readonly [number, readonly Question[]])[] = [],
+  tasks: readonly (readonly [number, Partial<SavedTask>])[] = [],
 ): EdShelf => ({
   courseId,
   list: { id: `ed:${courseId}`, readAt: READ, modules, lessons },
@@ -922,6 +925,12 @@ const lessonsOf = (
     quizzes.map(([id, questions]) => [
       id,
       { id, unit: `ed:${courseId}`, sign: '', readAt: YESTERDAY, questions },
+    ]),
+  ),
+  tasks: new Map(
+    tasks.map(([id, more]) => [
+      id,
+      { id, unit: `ed:${courseId}`, sign: '', readAt: YESTERDAY, ...more },
     ]),
   ),
 });
@@ -1012,6 +1021,64 @@ const QUESTIONS: readonly Question[] = [
   },
   { id: 4, kind: 'other', html: '', answered: true },
 ];
+const code = (id: number, name: string, more: Partial<Slide> = {}) =>
+  slide(id, 'code', name, { task: id * 10, ...more });
+/** Code tasks on Ed in every state. */
+const TASKS = lessonsOf(
+  901,
+  [EXTRAS],
+  [
+    lesson(561, 'Counting with code', { module: 2, free: true, slides: 8 }),
+    lesson(562, 'One try only', { module: 2, slides: 1 }),
+    lesson(563, 'Old task', { module: 2, free: true, gone: true }),
+  ],
+  [
+    [
+      561,
+      [
+        code(61, 'Add up the counts', {
+          done: true,
+          html: '<p>Write a function that adds up one frame.</p>',
+        }),
+        code(62, 'Find the largest'),
+        code(63, 'Sort the frames'),
+        code(64, 'Draw the shoreline'),
+        code(65, 'Not read'),
+        code(66, 'Broken'),
+        code(67, 'Handed in by hand', { done: true }),
+        code(68, 'Too many tries'),
+      ],
+    ],
+    [562, [code(69, 'Only once')]],
+    [563, [code(70, 'From last year')]],
+  ],
+  [],
+  (
+    [
+      [
+        61,
+        {
+          state: 'passed',
+          tests: { passed: 5, all: 5 },
+          mark: '9',
+          feedback:
+            '<p>Good, and <b>clear</b>.</p><pre>total = sum(one_very_long_name_for_a_frame[index] for index in range(len(one_very_long_name_for_a_frame)))</pre>',
+          more: true,
+        },
+      ],
+      [62, { state: 'failed', tests: { passed: 2, all: 5 } }],
+      [63, { state: 'waiting' }],
+      [64, undefined],
+      [66, { state: 'error' }],
+      [67, { state: 'submitted', feedback: '<p>See me about line 3.</p>' }],
+      [68, { state: 'unmarked' }],
+      [70, { state: 'other' }],
+    ] as [number, Omit<Submission, 'at'> | undefined][]
+  ).map(([id, last]): [number, Partial<SavedTask>] => [
+    id,
+    last ? { last: { at: YESTERDAY, ...last } } : {},
+  ]),
+);
 /** Quizzes on Ed in every state. */
 const QUIZZES = lessonsOf(
   901,
@@ -1433,6 +1500,9 @@ export const ONE_SCREENS = {
   unitQuiz: one({}, withLessons(QUIZZES)),
   unitQuizReading: one({}, withLessons(QUIZZES)),
   unitQuizFault: one({}, withLessons(QUIZZES)),
+  unitTask: one({}, withLessons(TASKS)),
+  unitTaskReading: one({}, withLessons(TASKS)),
+  unitTaskFault: one({}, withLessons(TASKS)),
   /** The list was not read for a while, and one lesson never was. */
   unitLessonsOld: one(
     {},

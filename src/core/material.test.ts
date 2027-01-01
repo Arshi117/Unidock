@@ -29,24 +29,26 @@ import {
   progressOf,
   type Question,
   quizToKeep,
-  quizzesToRead,
   type Said,
   type SavedLesson,
   type SavedPiece,
   type SavedQuiz,
   type SavedSection,
   type SavedSlides,
+  type SavedTask,
   type SavedText,
   type SavedWeek,
   type Section,
   type Shelf,
   type Slide,
   type Stock,
+  type Submission,
   saidOf,
   shareOf,
   signOf,
   slideProgress,
   slidesToKeep,
+  taskToKeep,
   textToKeep,
   toKeep,
   unitProgress,
@@ -56,6 +58,7 @@ import {
   weeksOf,
   weekToKeep,
   whatIsSaid,
+  workToRead,
 } from './material';
 import { pointInTime } from './time';
 import type { SortedUnit } from './units';
@@ -499,11 +502,13 @@ const edShelf = (
   lessons: readonly SavedLesson[],
   slides: readonly SavedSlides[] = [],
   quizzes: readonly SavedQuiz[] = [],
+  tasks: readonly SavedTask[] = [],
 ): EdShelf => ({
   courseId: 9,
   list: list(lessons),
   slides: new Map(slides.map((one) => [one.id, one])),
   quizzes: new Map(quizzes.map((one) => [one.id, one])),
+  tasks: new Map(tasks.map((one) => [one.id, one])),
 });
 
 describe('the quizzes of Ed', () => {
@@ -526,7 +531,7 @@ describe('the quizzes of Ed', () => {
   const free = (id: number, more: Partial<SavedLesson> = {}) =>
     lesson(id, { free: true, ...more });
   const asks = (...of: Parameters<typeof edShelf>) =>
-    quizzesToRead(edShelf(...of), at(1)).map(({ slide }) => slide);
+    workToRead(edShelf(...of), at(1)).map(({ slide }) => slide);
 
   test('only those are asked for that are in a lesson without a timer or a limit to the attempts', () => {
     const slides = [read(1, { slides: quizzes })];
@@ -573,6 +578,62 @@ describe('the quizzes of Ed', () => {
     }
     expect(quizToKeep('ed:9', ask, [asked(1)], quiz(2), at(1))).toEqual({
       quiz: quiz(2, { sign: 'done true', readAt: at(1) }),
+      isBelieved: true,
+    });
+  });
+});
+
+describe('the code tasks of Ed', () => {
+  const last: Submission = { at: at(-1), state: 'passed' };
+  const task = (more: Partial<SavedTask> = {}): SavedTask => ({
+    id: 2,
+    unit: 'ed:9',
+    sign: 'new false',
+    readAt: at(0),
+    ...more,
+  });
+  const slides = [
+    read(1, { slides: [slide(1), slide(2, { kind: 'code', task: 7 })] }),
+  ];
+  const free = (more: Partial<SavedLesson> = {}) =>
+    lesson(1, { free: true, ...more });
+  const asks = (one: SavedLesson, ...tasks: SavedTask[]) =>
+    workToRead(edShelf([one], slides, [], tasks), at(1)).map(
+      ({ slide, task }) => [slide, task],
+    );
+
+  test('follow the same rule as quizzes, and one still being tested is asked for each time', () => {
+    expect(asks(free())).toEqual([[2, 7]]);
+    for (const closed of [
+      lesson(1),
+      free({ timed: true }),
+      free({ gone: true }),
+    ])
+      expect(asks(closed)).toEqual([]);
+    expect(asks(free(), task({ last }))).toEqual([]);
+    expect(asks(free(), task({ sign: 'new true' }))).toEqual([[2, 7]]);
+    expect(asks(free(), task({ readAt: at(-7 * 24) }))).toEqual([[2, 7]]);
+    const waiting = task({ last: { ...last, state: 'waiting' } });
+    expect(asks(free(), waiting)).toEqual([[2, 7]]);
+    // Without its number nothing can be asked.
+    const unnumbered = [read(1, { slides: [slide(2, { kind: 'code' })] })];
+    expect(workToRead(edShelf([free()], unnumbered), at(1))).toEqual([]);
+  });
+
+  test('a submission that is suddenly gone is doubted for a while', () => {
+    const ask = { slide: 2, sign: 'done true' };
+    const before = task({ last });
+    const doubted = taskToKeep('ed:9', ask, undefined, before, at(1));
+    expect(doubted).toEqual({
+      task: { ...before, emptySince: at(1) },
+      isBelieved: false,
+    });
+    const gone = { sign: 'done true', readAt: at(24 * 60) };
+    expect(
+      taskToKeep('ed:9', ask, undefined, doubted.task, at(24 * 60)),
+    ).toEqual({ task: task(gone), isBelieved: true });
+    expect(taskToKeep('ed:9', ask, last, undefined, at(1))).toEqual({
+      task: task({ sign: 'done true', readAt: at(1), last }),
       isBelieved: true,
     });
   });

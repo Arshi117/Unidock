@@ -83,7 +83,9 @@ const askedFor = (requests: readonly EdRequest[]) =>
         ? [one.lessonId]
         : one.ed === 'questions' || one.ed === 'answers'
           ? [`${one.ed} ${one.slideId}`]
-          : [],
+          : one.ed === 'submissions' || one.ed === 'task'
+            ? [`${one.ed} ${one.taskId}`]
+            : [],
   );
 async function read(made: MadeUpEd, during?: (request: EdRequest) => unknown) {
   clock += MINUTE;
@@ -549,6 +551,80 @@ describe('quizzes', () => {
     const { asked } = await read({ lessons, userId: 71 });
     expect(asked).toEqual([]);
     expect(await database.quizzes.count()).toBe(0);
+  });
+});
+
+describe('code tasks', () => {
+  const withTask = (id: number, more: Partial<MadeUpLesson> = {}) => ({
+    id,
+    slides: [{ id }, { id: 99 + id, type: 'code', challenge_id: 7 + id }],
+    ...more,
+  });
+  const LISTS = ['list 9001', 'list 9002'];
+
+  test('come last in a sync, again only when something changed, and keep nothing of the solution', async () => {
+    const lessons = { 9001: [withTask(1), withTask(2)] };
+    const submissions = {
+      8: [{ status: 'passed', feedback: { content: 'Good' } }],
+    };
+    expect(await read({ lessons, submissions })).toEqual({
+      outcome: 'done',
+      asked: [...LISTS, 1, 2, 'submissions 8', 'task 8', 'submissions 9'],
+    });
+    const { tasks } = await shelf();
+    expect(tasks.get(100)?.last).toMatchObject({
+      state: 'passed',
+      feedback: '<p>Good</p>',
+    });
+    expect(tasks.get(101)?.readAt).toBeDefined();
+    expect(tasks.get(101)).not.toHaveProperty('last');
+    expect(JSON.stringify(await database.tasks.toArray())).not.toContain(
+      SOLUTION,
+    );
+    expect((await read({ lessons, submissions })).asked).toEqual(LISTS);
+  });
+
+  test('of a timed lesson or one with limited attempts are never asked for', async () => {
+    const lessons = {
+      9001: [
+        withTask(1, { attempts: 1, attempts_remaining: 1 }),
+        withTask(2, { is_timed: true }),
+      ],
+    };
+    expect((await read({ lessons })).asked).toEqual([...LISTS, 1]);
+  });
+
+  test('one that Ed refuses is noted and tried again, and leaves the rest alone', async () => {
+    const lessons = { 9001: [withTask(1)] };
+    const refused = { ed: 'submissions' };
+    const made: MadeUpEd = {
+      lessons,
+      lessonsInstead: ({ ed }) => (ed === refused.ed ? REFUSED : undefined),
+    };
+    expect((await read(made)).asked).toEqual([
+      ...LISTS,
+      1,
+      'submissions 8',
+      'submissions 8',
+    ]);
+    const { tasks, quizzes, slides } = await shelf();
+    expect(tasks.get(100)).toEqual({
+      id: 100,
+      unit: 'ed:9001',
+      missed: { times: 1 },
+    });
+    expect(quizzes.size).toBe(0);
+    expect(slides.get(1)).not.toHaveProperty('missed');
+    expect((await read({ lessons })).asked).toContain('submissions 8');
+  });
+
+  test('are read with the lesson that the student opens', async () => {
+    const lessons = { 9001: [withTask(1)] };
+    await read({ lessons });
+    const again = parts({ lessons, submissions: { 8: [{}] } });
+    expect(await readLesson(again.parts, 9001, 1)).toBe('done');
+    expect(askedFor(again.requests)).toEqual([1, 'submissions 8']);
+    expect((await shelf()).tasks.get(100)?.last?.state).toBe('submitted');
   });
 });
 

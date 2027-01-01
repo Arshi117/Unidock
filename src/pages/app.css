@@ -945,6 +945,15 @@ progress::-webkit-progress-value {
   color: var(--mute);
   font-weight: 700;
 }
+.submission {
+  margin: 4px 0 20px;
+}
+.submission h3 {
+  margin: 18px 0 6px;
+}
+.submission p {
+  margin: 4px 0;
+}
 .result.right {
   color: var(--good);
 }

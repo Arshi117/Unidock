@@ -7,10 +7,11 @@ import type {
   LessonDue,
   LessonsFound,
   Question,
-  QuizLesson,
   ReadableLesson,
   Slide,
   SlideKind,
+  Submission,
+  WorkLesson,
 } from '../core/material';
 import { type Read, type Reason, read, unread } from '../core/reading';
 import { type PointInTime, pointInTime } from '../core/time';
@@ -49,9 +50,18 @@ export interface Ed {
    */
   quiz(
     token: string,
-    lesson: QuizLesson,
+    lesson: WorkLesson,
     slide: number,
   ): Promise<Read<Question[]>>;
+  /**
+   * What the student handed in last for a code task, if anything. Of whom is
+   * not for the caller to say: it is the account that was read before.
+   */
+  submission(
+    token: string,
+    lesson: WorkLesson,
+    task: number,
+  ): Promise<Read<{ last?: Submission }>>;
 }
 
 const Ends = v.object({ exp: v.pipe(v.number(), v.finite(), v.minValue(1)) });
@@ -74,49 +84,75 @@ export function signInEnds(token: string): PointInTime | undefined {
 /** No list is followed further than this. */
 const MOST_PARTS = 20;
 
-export const createEd = (gate: Gate<EdRequest>): Ed => ({
-  account: async (token) => readAccount(await gate({ ed: 'account', token })),
-  announcements: async (token, courseId) => {
-    const found = new Map<string, Announcement>();
-    const seen = new Set<number>();
-    let sortKey = '';
-    for (let part = 0; part < MOST_PARTS; part += 1) {
-      const answer = await gate({
-        ed: 'staffThreads',
-        token,
-        courseId,
-        offset: part * THREADS_AT_ONCE,
-        ...(sortKey ? { sortKey } : {}),
-      });
-      const threads = readThreads(answer, courseId);
-      if (!threads.ok) return threads;
-      const { ids, announcements } = threads.value;
-      // Threads were added meanwhile, or Ed gave the same part again.
-      const moved = sortKey !== '' && threads.value.sortKey !== sortKey;
-      if (
-        moved ||
-        (part > 0 && ids.length > 0 && ids.every((id) => seen.has(id)))
-      )
-        break;
-      for (const id of ids) seen.add(id);
-      for (const one of announcements) found.set(one.id, one);
-      if (ids.length < THREADS_AT_ONCE)
-        return read({ announcements: [...found.values()], complete: true });
-      sortKey = threads.value.sortKey;
-    }
-    return read({ announcements: [...found.values()], complete: false });
-  },
-  lessons: async (token, courseId) =>
-    readLessons(await gate({ ed: 'lessons', token, courseId })),
-  slides: async (token, { id }) =>
-    readSlides(await gate({ ed: 'lesson', token, lessonId: id }), id),
-  quiz: async (token, _lesson, slideId) => {
-    const questions = await gate({ ed: 'questions', token, slideId });
-    const reason = refusal(questions);
-    if (reason) return unread(reason);
-    return readQuiz(questions, await gate({ ed: 'answers', token, slideId }));
-  },
-});
+export function createEd(gate: Gate<EdRequest>): Ed {
+  /** Whose sign-in it is, as Ed itself said last. */
+  let own: Readonly<{ token: string; accountId: number }> | undefined;
+  return {
+    account: async (token) => {
+      const found = readAccount(await gate({ ed: 'account', token }));
+      if (found.ok) own = { token, accountId: found.value.accountId };
+      return found;
+    },
+    announcements: async (token, courseId) => {
+      const found = new Map<string, Announcement>();
+      const seen = new Set<number>();
+      let sortKey = '';
+      for (let part = 0; part < MOST_PARTS; part += 1) {
+        const answer = await gate({
+          ed: 'staffThreads',
+          token,
+          courseId,
+          offset: part * THREADS_AT_ONCE,
+          ...(sortKey ? { sortKey } : {}),
+        });
+        const threads = readThreads(answer, courseId);
+        if (!threads.ok) return threads;
+        const { ids, announcements } = threads.value;
+        // Threads were added meanwhile, or Ed gave the same part again.
+        const moved = sortKey !== '' && threads.value.sortKey !== sortKey;
+        if (
+          moved ||
+          (part > 0 && ids.length > 0 && ids.every((id) => seen.has(id)))
+        )
+          break;
+        for (const id of ids) seen.add(id);
+        for (const one of announcements) found.set(one.id, one);
+        if (ids.length < THREADS_AT_ONCE)
+          return read({ announcements: [...found.values()], complete: true });
+        sortKey = threads.value.sortKey;
+      }
+      return read({ announcements: [...found.values()], complete: false });
+    },
+    lessons: async (token, courseId) =>
+      readLessons(await gate({ ed: 'lessons', token, courseId })),
+    slides: async (token, { id }) =>
+      readSlides(await gate({ ed: 'lesson', token, lessonId: id }), id),
+    quiz: async (token, _lesson, slideId) => {
+      const questions = await gate({ ed: 'questions', token, slideId });
+      const reason = refusal(questions);
+      if (reason) return unread(reason);
+      return readQuiz(questions, await gate({ ed: 'answers', token, slideId }));
+    },
+    submission: async (token, _lesson, taskId) => {
+      if (own?.token !== token) throw new Error('Nobody knows whose this is');
+      const { accountId } = own;
+      const found = readSubmissions(
+        await gate({ ed: 'submissions', token, accountId, taskId }),
+        accountId,
+      );
+      if (!found.ok) return found;
+      const { last, feedback } = found.value;
+      if (!last) return read({});
+      if (!feedback) return read({ last });
+      // Ed sends it also when its own page does not show it to the student yet.
+      const shown = readShown(
+        await gate({ ed: 'task', token, taskId }),
+        feedback,
+      );
+      return shown.ok ? read({ last: { ...last, ...shown.value } }) : shown;
+    },
+  };
+}
 
 function refusal(answer: Answer): Reason | undefined {
   if (answer.kind === 'none') return 'unreachable';
@@ -367,6 +403,7 @@ const OneLesson = v.object({
         content: Written,
         /** What stands above the questions of a quiz. */
         passage: Written,
+        challenge_id: v.optional(v.unknown()),
         file_url: Written,
       }),
     ),
@@ -402,6 +439,9 @@ export function readSlides(answer: Answer, id: number): Read<Slide[]> {
           kind,
           done: slide.status === 'completed',
           ...(kind === 'text' || html ? { html: html ?? '' } : {}),
+          ...(kind === 'code' && v.is(Id, slide.challenge_id)
+            ? { task: slide.challenge_id }
+            : {}),
           ...(kind === 'pdf' && URL.canParse(slide.file_url)
             ? { file: slide.file_url }
             : {}),
@@ -508,7 +548,129 @@ const isEdText = (content: string) =>
   content.trimStart().startsWith('<document');
 /** Parts of a quiz can also be plain words. */
 const wordsToHtml = (content: string) =>
-  isEdText(content) ? toHtml(content) : `<p>${escaped(content)}</p>`;
+  isEdText(content)
+    ? toHtml(content)
+    : `<p>${escaped(content).replace(/\r?\n/g, '<br>')}</p>`;
+
+const Submissions = v.object({
+  submissions: v.array(
+    v.object({
+      user_id: Id,
+      created_at: Time,
+      status: v.string(),
+      testcase_pass_count: v.optional(v.unknown()),
+      testcase_total_count: v.optional(v.unknown()),
+      feedback: v.optional(v.unknown()),
+      feedback_provided: v.optional(v.unknown()),
+      feedback_comments_count: v.optional(v.unknown()),
+    }),
+  ),
+});
+/** Ed's words (its public web program, 2027-01-01). */
+const STATES: Record<string, Submission['state']> = {
+  passed: 'passed',
+  failed: 'failed',
+  errored: 'error',
+  submitted: 'submitted',
+  queued: 'waiting',
+  'queued-silent': 'waiting',
+  marking: 'waiting',
+  unmarked: 'unmarked',
+};
+const Count = v.pipe(v.number(), v.integer(), v.minValue(0));
+const Feedback = v.object({
+  content: Written,
+  mark: v.optional(v.unknown()),
+  criteria: v.optional(v.unknown()),
+});
+type Feedbacks = Readonly<Pick<Submission, 'feedback' | 'mark' | 'more'>>;
+
+/**
+ * The last of an account's submissions, with its feedback apart, because that
+ * may not be for the student yet. The tests themselves are not kept: what they
+ * expect is a part of the solution.
+ */
+export function readSubmissions(
+  answer: Answer,
+  accountId: number,
+): Read<{ last?: Submission; feedback?: Feedbacks }> {
+  const reason = refusal(answer);
+  if (reason) return unread(reason);
+  const parsed = v.safeParse(
+    Submissions,
+    parseJson(answer.kind === 'text' ? answer.text : ''),
+  );
+  if (!parsed.success) return unread('changed');
+  const { submissions } = parsed.output;
+  // Somebody else's are none of our business.
+  if (submissions.some(({ user_id }) => user_id !== accountId))
+    return unread('changed');
+  const last = submissions.sort((a, b) => b.created_at - a.created_at)[0];
+  if (!last) return read({});
+  const { status, testcase_pass_count: passed } = last;
+  const all = last.testcase_total_count;
+  const state = has(STATES, status) ? (STATES[status] ?? 'other') : 'other';
+  const isTested = state === 'passed' || state === 'failed';
+  return read({
+    last: {
+      at: pointInTime(last.created_at),
+      state,
+      ...(isTested && v.is(Count, passed) && v.is(Count, all) && all >= passed
+        ? { tests: { passed, all } }
+        : {}),
+    },
+    ...feedbackOf(last),
+  });
+}
+
+function feedbackOf({
+  feedback: written,
+  feedback_provided: isProvided,
+  feedback_comments_count: comments,
+}: v.InferOutput<typeof Submissions>['submissions'][number]): {
+  feedback?: Feedbacks;
+} {
+  const parsed = v.safeParse(Feedback, written);
+  const { content = '', mark, criteria } = parsed.success ? parsed.output : {};
+  const words = typeof mark === 'number' ? String(mark) : mark;
+  const feedback: Feedbacks = {
+    ...(content.trim() ? { feedback: wordsToHtml(content) } : {}),
+    ...(typeof words === 'string' && words.trim()
+      ? { mark: words.trim() }
+      : {}),
+  };
+  const hasMore =
+    (Array.isArray(criteria) && criteria.length > 0) ||
+    (typeof comments === 'number' && comments > 0) ||
+    ((isProvided === true || !!written) && Object.keys(feedback).length === 0);
+  const all = { ...feedback, ...(hasMore ? { more: true as const } : {}) };
+  return Object.keys(all).length > 0 ? { feedback: all } : {};
+}
+
+const Task = v.object({
+  challenge: v.object({
+    is_feedback_visible: v.boolean(),
+    settings: v.object({ max_mark: v.optional(v.unknown()) }),
+  }),
+});
+
+/** As much of the feedback as Ed's own page shows the student. */
+export function readShown(
+  answer: Answer,
+  feedback: Feedbacks,
+): Read<Feedbacks> {
+  const reason = refusal(answer);
+  if (reason) return unread(reason);
+  const parsed = v.safeParse(
+    Task,
+    parseJson(answer.kind === 'text' ? answer.text : ''),
+  );
+  if (!parsed.success) return unread('changed');
+  const { is_feedback_visible, settings } = parsed.output.challenge;
+  // Staff write first and mark later. Until then Ed shows neither.
+  const isReady = !settings.max_mark || feedback.mark || !feedback.feedback;
+  return read(is_feedback_visible && isReady ? feedback : {});
+}
 
 /** Ed's own names for parts of a text that HTML has too. */
 const SAME = {

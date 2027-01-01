@@ -195,12 +195,16 @@ test('lessons are asked for by their number, never with the sign that counts as 
   } as EdRequest);
   await gate({ ed: 'questions', token: TOKEN, slideId: 7 });
   await gate({ ed: 'answers', token: TOKEN, slideId: 7 });
+  await gate({ ed: 'submissions', token: TOKEN, accountId: 70, taskId: 8 });
+  await gate({ ed: 'task', token: TOKEN, taskId: 8, view: 1 } as EdRequest);
   expect(sent.map(({ url, init }) => [init.method, url])).toEqual([
     ['GET', 'https://edstem.org/api/courses/9001/lessons'],
     ['GET', 'https://edstem.org/api/lessons/5'],
     ['GET', 'https://edstem.org/api/lessons/6'],
     ['GET', 'https://edstem.org/api/lessons/slides/7/questions'],
     ['GET', 'https://edstem.org/api/lessons/slides/7/questions/responses'],
+    ['GET', 'https://edstem.org/api/users/70/challenges/8/submissions'],
+    ['GET', 'https://edstem.org/api/challenges/8'],
   ]);
   for (const wrong of [
     { ed: 'lessons', courseId: 0 },
@@ -208,11 +212,16 @@ test('lessons are asked for by their number, never with the sign that counts as 
     { ed: 'lesson', lessonId: '5?view=1' },
     { ed: 'questions', slideId: 0 },
     { ed: 'answers', slideId: '7?user_id=8' },
+    { ed: 'submissions', accountId: 0, taskId: 8 },
+    { ed: 'submissions', accountId: '70/../71', taskId: 8 },
+    { ed: 'submissions', taskId: 8 },
+    { ed: 'submissions', accountId: 70, taskId: '8/x' },
+    { ed: 'task', taskId: '8?view=1' },
   ])
     await expect(
       gate({ token: TOKEN, ...wrong } as unknown as EdRequest),
     ).rejects.toThrow('does not know');
-  expect(sent).toHaveLength(5);
+  expect(sent).toHaveLength(7);
 });
 
 test('Ed gets one request at a time with a pause between, and Moodle does not wait', async () => {

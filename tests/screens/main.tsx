@@ -118,7 +118,7 @@ const show = () =>
           return showOne();
         }
         if (command.type === 'readLesson') {
-          if (/^unit(Lessons|Quiz)Reading$/.test(screen))
+          if (/^unit(Lessons|Quiz|Task)Reading$/.test(screen))
             return new Promise(() => {});
           opened.add(`ed:${command.lesson}`);
           return showOne();

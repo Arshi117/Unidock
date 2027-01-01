@@ -85,6 +85,18 @@ export type EdRequest =
    * takes only one in a lesson without a limit to the attempts.
    */
   | Readonly<{ ed: 'questions' | 'answers'; token: string; slideId: number }>
+  /**
+   * What one account handed in for a code task. ed.ts puts in the number of
+   * the account that the sign-in belongs to, and lets nobody choose another.
+   */
+  | Readonly<{
+      ed: 'submissions';
+      token: string;
+      accountId: number;
+      taskId: number;
+    }>
+  /** The settings of a code task, without the sign that counts as viewing. */
+  | Readonly<{ ed: 'task'; token: string; taskId: number }>
   | Readonly<{
       ed: 'staffThreads';
       token: string;
@@ -126,6 +138,16 @@ function edAddress(request: EdRequest): URL {
     if (!Number.isSafeInteger(slideId) || slideId < 1) throw refused('slide');
     const end = request.ed === 'answers' ? '/responses' : '';
     return new URL(`/api/lessons/slides/${slideId}/questions${end}`, ED_ORIGIN);
+  }
+  if (request.ed === 'submissions' || request.ed === 'task') {
+    const { taskId } = request;
+    if (!Number.isSafeInteger(taskId) || taskId < 1) throw refused('task');
+    const task = `challenges/${taskId}`;
+    if (request.ed === 'task') return new URL(`/api/${task}`, ED_ORIGIN);
+    const { accountId } = request;
+    if (!Number.isSafeInteger(accountId) || accountId < 1)
+      throw refused('account');
+    return new URL(`/api/users/${accountId}/${task}/submissions`, ED_ORIGIN);
   }
   if (request.ed !== 'staffThreads' && request.ed !== 'lessons')
     throw refused((request as { ed: string }).ed);

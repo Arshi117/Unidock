@@ -109,6 +109,18 @@ export type MadeUpSlide = Readonly<{
   passage?: string;
   /** Of a quiz. */
   questions?: readonly MadeUpQuestion[];
+  /** Of a code task. */
+  challenge_id?: unknown;
+}>;
+export type MadeUpSubmission = Readonly<{
+  status?: string;
+  created_at?: string;
+  user_id?: number;
+  testcase_pass_count?: unknown;
+  testcase_total_count?: unknown;
+  feedback?: unknown;
+  feedback_provided?: unknown;
+  feedback_comments_count?: unknown;
 }>;
 /** With `said` the student has answered it. */
 export type MadeUpQuestion = Readonly<{
@@ -261,6 +273,50 @@ export const answersAnswer = (questions: readonly MadeUpQuestion[]) =>
     ),
   });
 
+/** In the form of the look on 2027-01-01: names and kinds of fields only. */
+export const submissionsAnswer = (submissions: readonly MadeUpSubmission[]) =>
+  text(200, {
+    submissions: submissions.map((submission, n) => ({
+      id: 800 + n,
+      user_id: 70,
+      submitter_id: 70,
+      course_id: 9001,
+      challenge_id: 1,
+      workspace_id: 'made-up',
+      type: 'code',
+      status: 'submitted',
+      result: {
+        passed: false,
+        testcases: [{ name: 'sum', expected: SOLUTION, output: 'made up' }],
+      },
+      feedback: null,
+      created_at: '2026-10-01T09:00:00.123456+10:00',
+      marked_at: '2026-10-01T09:00:01.123456+10:00',
+      is_completed: null,
+      feedback_provided: false,
+      testcase_pass_count: null,
+      testcase_total_count: null,
+      ...submission,
+    })),
+  });
+export const taskAnswer = ({
+  isShown = true,
+  max_mark = '',
+}: {
+  isShown?: unknown;
+  max_mark?: unknown;
+} = {}) =>
+  text(200, {
+    challenge: {
+      id: 1,
+      content: DOCUMENT,
+      explanation: SOLUTION,
+      is_feedback_visible: isShown,
+      settings: { max_mark, criteria: [] },
+      status: 'completed',
+    },
+  });
+
 export type MadeUpEd = {
   userId?: number;
   /** The sign-ins Ed takes; usually only the one above. */
@@ -275,12 +331,16 @@ export type MadeUpEd = {
   /** By course. A course without any has the lessons feature off. */
   lessons?: Readonly<Record<number, readonly MadeUpLesson[]>>;
   modules?: readonly MadeUpModule[];
-  /** The same as for threads, for a list of lessons, one of them or a quiz. */
+  /** What was handed in, by the number of the code task. */
+  submissions?: Readonly<Record<number, readonly MadeUpSubmission[]>>;
+  /** The same as for threads, for anything about lessons. */
   lessonsInstead?: (request: LessonsRequest, n: number) => Answer | undefined;
 };
 type LessonsRequest = Extract<
   EdRequest,
-  { ed: 'lessons' | 'lesson' | 'questions' | 'answers' }
+  {
+    ed: 'lessons' | 'lesson' | 'questions' | 'answers' | 'submissions' | 'task';
+  }
 >;
 type ThreadsRequest = Extract<EdRequest, { ed: 'staffThreads' }>;
 
@@ -294,6 +354,7 @@ export function madeUpEdGate({
   threadsInstead,
   lessons = {},
   modules = [],
+  submissions = {},
   lessonsInstead,
 }: MadeUpEd) {
   const requests: EdRequest[] = [];
@@ -317,6 +378,9 @@ export function madeUpEdGate({
         .find(({ id }) => id === request.lessonId);
       return found ? lessonAnswer(found) : text(404, {});
     }
+    if (request.ed === 'task') return taskAnswer();
+    if (request.ed === 'submissions')
+      return submissionsAnswer(submissions[request.taskId] ?? []);
     if ('slideId' in request) {
       const found = Object.values(lessons)
         .flat()

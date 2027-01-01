@@ -48,6 +48,7 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
     'settings',
     'sites',
     'slides',
+    'tasks',
     'texts',
     'ticks',
     'units',
@@ -259,6 +260,28 @@ test('data from before the lessons is kept whole, and no lesson is claimed', asy
   const page = await readUnit(now, 'ed:9');
   expect(page).toBeDefined();
   expect(page).not.toHaveProperty('ed');
+  now.close();
+});
+
+test('a lesson with a code task is read again for its number, and no other', async () => {
+  const old = new Dexie('unidock');
+  old.version(14).stores({ slides: 'id, unit' });
+  await old.open();
+  const slides = ['code', 'text'].map((kind, n) => ({
+    id: n + 1,
+    unit: 'ed:9',
+    sign: 'a',
+    readAt: 5,
+    slides: [{ id: n + 7, kind, name: '', done: true, html: '<p>Hi</p>' }],
+  }));
+  await old.table('slides').bulkPut(slides);
+  old.close();
+
+  const now = await openDatabase();
+  const [code, text] = await now.slides.toArray();
+  expect(code).not.toHaveProperty('sign');
+  expect({ ...code, sign: 'a' }).toEqual(slides[0]);
+  expect(text).toEqual(slides[1]);
   now.close();
 });
 

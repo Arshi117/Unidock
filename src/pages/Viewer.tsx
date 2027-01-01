@@ -12,16 +12,18 @@ import {
   itemPath,
   mayRead,
   mayReadLesson,
-  mayReadQuiz,
+  mayReadWork,
   type Part,
   type Question,
   type SavedLesson,
   type SavedPiece,
   type SavedQuiz,
   type SavedSlides,
+  type SavedTask,
   type SavedText,
   type Slide,
   type SlideKind,
+  type Submission,
 } from '../core/material';
 import { ED_START, MOODLE_ORIGIN, MOODLE_START } from '../university/monash';
 import { Cleaned } from './Cleaned';
@@ -468,7 +470,7 @@ const ON_ED = {
 
 /** One lesson of Ed: its slides on the left, the open one beside them (S-07). */
 export function LessonViewer({
-  shelf: { courseId, slides: allSlides, quizzes },
+  shelf: { courseId, slides: allSlides, quizzes, tasks },
   lesson,
   chosen,
   choose,
@@ -588,7 +590,12 @@ export function LessonViewer({
           {place}
           {open.done && `${t.comma}${fill(t.complete, { site: 'Ed' })}`}
           <br />
-          <Since content={{ saved: quizzes.get(open.id) ?? saved, state }} />
+          <Since
+            content={{
+              saved: quizzes.get(open.id) ?? tasks.get(open.id) ?? saved,
+              state,
+            }}
+          />
           {!canOpen && (
             <>
               <br />
@@ -602,13 +609,23 @@ export function LessonViewer({
           link={lessonPath(courseId, lesson.id, open.id)}
           canOpen={canOpen}
           fetchSlide={() => fetchSlide(open.id)}
+          task={
+            <CodeTask
+              saved={tasks.get(open.id)}
+              link={lessonPath(courseId, lesson.id, open.id)}
+              canOpen={canOpen}
+              mayRead={mayReadWork(lesson)}
+              state={state}
+              read={read}
+            />
+          }
           quiz={
             <Quiz
               quiz={quizzes.get(open.id)}
               link={lessonPath(courseId, lesson.id, open.id)}
               canOpen={canOpen}
               isDone={open.done}
-              mayRead={mayReadQuiz(lesson)}
+              mayRead={mayReadWork(lesson)}
               state={state}
               read={read}
             />
@@ -707,6 +724,7 @@ function SlideContent({
   canOpen,
   fetchSlide,
   quiz,
+  task,
 }: {
   slide: Slide;
   link: string;
@@ -714,6 +732,8 @@ function SlideContent({
   fetchSlide: () => Promise<OpenedFile>;
   /** What stands there when it is a quiz. */
   quiz: ReactNode;
+  /** What stands there when it is a code task. */
+  task: ReactNode;
 }) {
   const { t } = useLook();
   const { kind, html, file } = slide;
@@ -725,6 +745,8 @@ function SlideContent({
         <SlideFile slide={slide} link={file} fetchSlide={fetchSlide} />
       ) : kind === 'quiz' ? (
         quiz
+      ) : slide.task !== undefined ? (
+        task
       ) : kind === 'text' ? (
         !html && <p>{fill(t.textEmpty, { site: 'Ed' })}</p>
       ) : (
@@ -763,7 +785,7 @@ function Quiz({
   state: Content['state'];
   read: () => void;
 }) {
-  const { t, online } = useLook();
+  const { t } = useLook();
   const onEd = (words: string) =>
     canOpen && (
       <MoodleLink path={link} className="button">
@@ -779,26 +801,15 @@ function Quiz({
           {opensOn}
         </div>
       );
-    if (state === 'reading') return <Reading />;
-    const isFailed = state === 'failed' || quiz?.missed !== undefined;
     return (
-      <div className="instead">
-        <p role="status">
-          {isFailed ? t.quizFailed : t.quizNotRead}
-          {!online && ` ${t.needsConnection}`}
-        </p>
-        <div className="actions">
-          <button
-            type="button"
-            className="button"
-            disabled={!online}
-            onClick={read}
-          >
-            {isFailed ? t.tryAgain : t.readIt}
-          </button>
-          {opensOn}
-        </div>
-      </div>
+      <WorkNotRead
+        notRead={t.quizNotRead}
+        failed={t.quizFailed}
+        isMissed={quiz?.missed !== undefined}
+        state={state}
+        read={read}
+        way={opensOn}
+      />
     );
   }
   if (quiz.questions.length === 0)
@@ -828,6 +839,135 @@ function Quiz({
         ))}
       </ol>
       {!isDone && onEd(t.answerOnEd)}
+    </>
+  );
+}
+
+/** A quiz or a result that is not here yet, and the way to get it. */
+function WorkNotRead({
+  notRead,
+  failed,
+  isMissed,
+  state,
+  read,
+  way,
+}: {
+  notRead: string;
+  failed: string;
+  isMissed: boolean;
+  state: Content['state'];
+  read: () => void;
+  /** The link to Ed. */
+  way: ReactNode;
+}) {
+  const { t, online } = useLook();
+  if (state === 'reading') return <Reading />;
+  const isFailed = state === 'failed' || isMissed;
+  return (
+    <div className="instead">
+      <p role="status">
+        {isFailed ? failed : notRead}
+        {!online && ` ${t.needsConnection}`}
+      </p>
+      <div className="actions">
+        <button
+          type="button"
+          className="button"
+          disabled={!online}
+          onClick={read}
+        >
+          {isFailed ? t.tryAgain : t.readIt}
+        </button>
+        {way}
+      </div>
+    </div>
+  );
+}
+
+/** How a submission stands, in words. */
+const SUBMITTED = {
+  passed: 'taskPassed',
+  failed: 'taskFailed',
+  error: 'taskError',
+  submitted: 'submitted',
+  waiting: 'taskWaiting',
+  unmarked: 'taskUnmarked',
+  other: 'taskOther',
+} as const satisfies Record<Submission['state'], keyof Texts>;
+
+/** What came of the student's last submission. The code itself stays on Ed. */
+function CodeTask({
+  saved,
+  link,
+  canOpen,
+  mayRead: isFree,
+  state,
+  read,
+}: {
+  saved: SavedTask | undefined;
+  link: string;
+  canOpen: boolean;
+  /** Ed sets no limit to the attempts. */
+  mayRead: boolean;
+  state: Content['state'];
+  read: () => void;
+}) {
+  const { t, write } = useLook();
+  const way = canOpen && (
+    <MoodleLink path={link} className="button">
+      {t.openCode}
+    </MoodleLink>
+  );
+  if (saved?.readAt === undefined && isFree)
+    return (
+      <WorkNotRead
+        notRead={t.resultNotRead}
+        failed={t.resultFailed}
+        isMissed={saved?.missed !== undefined}
+        state={state}
+        read={read}
+        way={way}
+      />
+    );
+  if (!saved?.last)
+    return (
+      <div className="instead">
+        <p>
+          {saved?.readAt !== undefined
+            ? t.nothingSubmitted
+            : canOpen
+              ? t.limitedResult
+              : t.resultNotRead}
+        </p>
+        {way}
+      </div>
+    );
+  const { at, state: outcome, tests, feedback, mark, more } = saved.last;
+  return (
+    <>
+      <section className="submission">
+        <h3>{t.lastSubmission}</h3>
+        <p
+          className={`result ${outcome === 'passed' ? 'right' : outcome === 'failed' || outcome === 'error' ? 'wrong' : ''}`}
+        >
+          {t[SUBMITTED[outcome]]}
+        </p>
+        {tests && (
+          <p>{fill(t.testsPassed, { n: tests.passed, all: tests.all })}</p>
+        )}
+        <p className="posted">
+          {fill(t.submittedAt, { time: write.since(at) })}
+        </p>
+        {(feedback || mark || more) && (
+          <>
+            <h3>{t.feedback}</h3>
+            {mark && <p>{fill(t.markIs, { mark })}</p>}
+            {feedback && <Cleaned html={feedback} link={link} site="Ed" />}
+            {more && <p>{t.moreFeedback}</p>}
+          </>
+        )}
+      </section>
+      {way}
     </>
   );
 }

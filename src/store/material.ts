@@ -19,19 +19,22 @@ import {
   materialToRead,
   missOnce,
   type Question,
-  type QuizAsk,
   quizToKeep,
   type SavedQuiz,
   type SavedSlides,
+  type SavedTask,
   type SavedText,
   type SavedWeek,
   type Shelf,
   type Slide,
   type Stock,
+  type Submission,
   slidesToKeep,
   type TextFound,
+  taskToKeep,
   textToKeep,
   type WeekFound,
+  type WorkAsk,
   weeksOf,
   weekToKeep,
 } from '../core/material';
@@ -187,6 +190,7 @@ const tablesOf = (database: Database) => [
   database.lessons,
   database.slides,
   database.quizzes,
+  database.tasks,
 ];
 
 /** Calls `show` now and after every change. Gives back how to stop. */
@@ -454,10 +458,11 @@ export async function readEdShelf(
   courseId: number,
 ): Promise<EdShelf | undefined> {
   const unit = edUnit(courseId);
-  const [list, slides, quizzes] = await Promise.all([
+  const [list, slides, quizzes, tasks] = await Promise.all([
     database.lessons.get(unit),
     database.slides.where('unit').equals(unit).toArray(),
     database.quizzes.where('unit').equals(unit).toArray(),
+    database.tasks.where('unit').equals(unit).toArray(),
   ]);
   return (
     list && {
@@ -465,6 +470,7 @@ export async function readEdShelf(
       list,
       slides: new Map(slides.map((one) => [one.id, one])),
       quizzes: new Map(quizzes.map((one) => [one.id, one])),
+      tasks: new Map(tasks.map((one) => [one.id, one])),
     }
   );
 }
@@ -510,7 +516,7 @@ export function saveSlides(
 export function saveQuiz(
   database: Database,
   courseId: number,
-  ask: QuizAsk,
+  ask: WorkAsk,
   found: readonly Question[],
   at: PointInTime,
 ): Promise<boolean> {
@@ -523,22 +529,45 @@ export function saveQuiz(
   });
 }
 
+/** The same for what was handed in for one code task. */
+export function saveTask(
+  database: Database,
+  courseId: number,
+  ask: WorkAsk,
+  last: Submission | undefined,
+  at: PointInTime,
+): Promise<boolean> {
+  return database.transaction('rw', database.tasks, async () => {
+    const saved = await database.tasks.get(ask.slide);
+    const unit = edUnit(courseId);
+    const { task, isBelieved } = taskToKeep(unit, ask, last, saved, at);
+    await database.tasks.put(task);
+    return isBelieved;
+  });
+}
+
 /**
  * The same as `noteMissed`, for the list of a course, one lesson in it, or one
- * quiz in that.
+ * quiz or code task in that.
  */
 export function noteMissedOnEd(
   database: Database,
   courseId: number,
   lesson?: number,
-  quiz?: number,
+  work?: Pick<WorkAsk, 'slide' | 'task'>,
 ): Promise<void> {
   const unit = edUnit(courseId);
-  const { lessons, slides, quizzes } = database;
-  return database.transaction('rw', [lessons, slides, quizzes], async () => {
-    if (quiz !== undefined) {
-      const none: SavedQuiz = { id: quiz, unit, questions: [] };
-      await quizzes.put(missOnce((await quizzes.get(quiz)) ?? none));
+  const { lessons, slides, quizzes, tasks } = database;
+  const all = [lessons, slides, quizzes, tasks];
+  return database.transaction('rw', all, async () => {
+    if (work?.task !== undefined) {
+      const none: SavedTask = { id: work.slide, unit };
+      await tasks.put(missOnce((await tasks.get(work.slide)) ?? none));
+      return;
+    }
+    if (work) {
+      const none: SavedQuiz = { id: work.slide, unit, questions: [] };
+      await quizzes.put(missOnce((await quizzes.get(work.slide)) ?? none));
       return;
     }
     if (lesson === undefined) {

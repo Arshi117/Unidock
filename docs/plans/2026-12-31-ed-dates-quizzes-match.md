@@ -22,7 +22,7 @@
 5. **A lesson without a date gets "Mark done" (P-32) and is not listed in Deadlines**, not even under "without a date", or all lessons would stand there. One that had a date and lost it is listed there.
 6. **A lesson with a date stands in Deadlines and in "Materials to do"**, as P-30 is written.
 7. **Unidock never shows or saves a solution.** If Ed's answer holds the right answer to a question or a model solution, it is dropped while reading. Shown are the question, the choices, the owner's own answer, and whether it was right if Ed tells the student so.
-8. **Of a code task: its starter code and the result of the last submission.** The code the owner wrote is not shown: no way to read it was found (E5).
+8. **Of a code task: the result of the last submission with its feedback.** The code is written on Ed (owner, 2027-01-01: "写代码去ed，结果反馈这些可以在unidock上看"). This replaces "its starter code and the result", because the starter code cannot be read ("Found on the way"). The code the owner wrote is not shown either: no way to read it was found (E5).
 9. Dropped with .4: **A match is corrected from a unit that is on Moodle**, as the mock draws it. The page of a unit that is only on Ed has no such entry.
 
 ## The tasks
@@ -31,7 +31,7 @@
 |---|---|---|---|---|---|
 | .1 | Dates of Ed lessons are deadlines | P0 | a lesson with a date stands in Deadlines, on Today and in the number on the icon; one without has "Mark done" | P-32, stored | built, waits for the owner's look |
 | .2 | Quizzes of Ed are read in Unidock | P1 | a quiz slide shows its questions, own answers and what was right | a look, done | built, waits for the owner's look |
-| .3 | Code tasks of Ed are read in Unidock | P1 | a code slide shows its starter code and the last result | the owner's word on the starter code | stopped before building |
+| .3 | Code tasks of Ed are read in Unidock | P1 | a code slide shows the last result and its feedback | a look, done | built, waits for the owner's look |
 | .4 | Fix the match with Ed | P1 | "More", "Fix the match with Ed" on the page of a unit, and it stays that way | — | dropped |
 
 **Why this order**: .1 comes first because a missed deadline is the worst mistake Unidock can make (P-20). **.2 is the riskiest**: it asks Ed for something Unidock has never read, in a form known only by a few field names, and many more requests come with it. If it fails, .3 most likely fails too, while .1 stands.
@@ -92,15 +92,17 @@
 
 ## .3 · Code tasks of Ed are read in Unidock
 
-1. **Status**: stopped before building, 2027-01-01. The starter code cannot be read without changing something on Ed ("Found on the way").
-2. **Waits for**: the owner's word on going on without the starter code. The yes to a look at one finished code task came on 2027-01-01 ("同意查看").
+1. **Status**: built on 2027-01-01, without the starter code.
+   - Checked with made-up data: all of 6, except "By hand". In the built extension, in Edge and in Chrome, with both sites replaced by made-up ones on this computer: nothing handed in, still being tested, then the last of two results with its feedback, without a network, twelve loads in a row, no solution in anything saved, only the own account number asked for, and no request for a timed or limited task.
+   - Not checked: the page with the owner's own tasks. The task looked at had neither tests nor feedback, so how Ed writes feedback and the states other than "submitted" are known only from its public web program.
+2. **Waited for**: the yes to a look at one finished code task ("同意查看"), and the owner's word on going on without the starter code (8 above), both on 2027-01-01.
 3. **Files**: the same as .2.
 4. **Change** (S-07, P-12, P-14, D-06, D-08):
-   - Below its instructions a code slide shows the starter code, by file when there are several, and the last submission: how many tests passed, and the feedback. Without one: "Nothing submitted yet". The button is "Open the code on Ed".
-   - Submissions are asked for with the number of the owner's own account only; the gate refuses any other.
+   - Below its instructions a code slide shows the last submission: how it stands, how many tests passed, when it was handed in, and the feedback with its mark. Feedback is shown only when Ed's own page shows it to the student; what Unidock cannot show of it is named. Without a submission: "Nothing submitted yet". The button is "Open the code on Ed".
+   - Submissions are asked for with the number of the owner's own account only; that is the account Ed named for the sign-in, and an answer that holds somebody else's is not read.
    - Read, kept and tried again as in .2.
-5. **Done when**: the owner opens a code task they handed in and sees the starter code and the same result as on Ed.
-6. **Checked by**: tests: one file, several, none; no submission, one, several of which the last counts, one still being tested, one without tests; a model solution in the answer, neither saved nor shown; another person's number, refused; code with HTML in it, shown as text. Screen tests, with long lines at 320 px and by keyboard. By hand: one finished task beside Ed.
+5. **Done when**: the owner opens a code task they handed in and sees the same result and feedback as on Ed.
+6. **Checked by**: tests: no submission, one, several of which the last counts, one still being tested, one without tests; feedback as text, in Ed's own form, hidden by Ed, not marked yet, or in a form that is not known; what the tests expect, neither saved nor shown; somebody else's submission, refused; feedback with HTML in it, shown as text. Screen tests, with long lines at 320 px and by keyboard. By hand: one finished task beside Ed.
 7. **At the same time as another**: no.
 
 ## .4 · Fix the match with Ed
@@ -126,7 +128,7 @@ Dropped by the owner on 2026-12-31. What follows is kept for the day it is neede
 |---|---|---|
 | "Done" on Ed slides and Moodle material, sent there | never tried (D-10) | with the marks |
 | Answering a quiz, running code | stays on Ed (R-09, PN-02) | not planned |
-| The code the owner wrote | no way to read it was found (E5) | when one is found |
+| The starter code, and the code the owner wrote | no way to read them without changing something was found (E5, "Found on the way") | when one is found |
 | Fixing the match with Ed (P-03) | not usually wrong (owner) | when a wrong match is seen, or before anyone else uses it |
 | Ed Resources, reading lists | none with content was ever seen | when one is seen; until then a link |
 | Deleting the saved data of a completed unit (A-16) | removing the extension deletes everything until then | before anyone else uses it |
@@ -165,5 +167,8 @@ Dropped by the owner on 2026-12-31. What follows is kept for the day it is neede
   - Ed's answer about the task holds its instructions and settings, but **no starter code**. Probe E2d says it does; it had only looked at whether the request was answered. In Ed's own public web program the files come over a live connection to a workspace, which starts with a request that is not a plain read (`POST /challenges/{id}/connect`). Whether that creates something on Ed is unknown, so Unidock does not do it (R-09).
   - The list of the owner's own submissions can be read: time, state, feedback, and how many tests passed of how many. The task looked at had no tests, so both numbers were empty; E5 saw them filled.
   - How each lesson stands on Ed was the same before and after.
+- Ed sends feedback to the student's own sign-in also when its page hides it, or when a mark is still to come. So when there is feedback, Unidock asks for the settings of the task as well and keeps the feedback only when Ed's page would show it.
+- The lessons with code tasks are read once more after the update, because the numbers of the tasks were not kept before. Until then their slides stay as they were.
+- New feedback on a task that is already done is seen when the student opens the lesson, or after a week, for the same reason as with quizzes below.
 - Of a kind of question that Unidock does not know not even the words are kept: some kinds have the solution among them.
 - An answer changed on Ed without a change in how the lesson or the slide stands is seen when the student opens the lesson, or after a week. Asking each time would cost two requests for every quiz in every sync.

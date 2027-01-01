@@ -419,6 +419,12 @@ describe.concurrent('every state', () => {
       'unitQuiz',
       { at: `unit/moodle:1/lesson/${at}` },
     ]),
+    ...['561/61', '561/62', '561/64', '561/65', '562'].map(
+      (at): [ScreenName, Way] => [
+        'unitTask',
+        { at: `unit/moodle:1/lesson/${at}` },
+      ],
+    ),
   ];
   for (const [name, way] of states)
     for (const look of LOOKS) {
@@ -536,6 +542,18 @@ describe.concurrent('every state', () => {
         width,
         height: 720,
         at: 'unit/moodle:1/lesson/551/51',
+      });
+      expect(await wide(page)).toBe(false);
+    });
+
+  for (const width of [900, 320])
+    test(`the result of a code task fits into a window of ${width} px`, async ({
+      open,
+    }) => {
+      const page = await open('unitTask', {
+        width,
+        height: 720,
+        at: 'unit/moodle:1/lesson/561/61',
       });
       expect(await wide(page)).toBe(false);
     });
@@ -2561,6 +2579,67 @@ describe.concurrent('the page of a unit', () => {
     const gone = await says('unitQuiz', '553/57');
     expect(await gone.viewer.innerText()).toMatch(
       /No longer on Ed[\s\S]*A question that Unidock cannot show/,
+    );
+    expect(await gone.viewer.getByRole('link', { name: /on Ed/ }).count()).toBe(
+      0,
+    );
+  });
+
+  test('a code task shows what came of the last submission, with its feedback', async ({
+    open,
+  }) => {
+    const page = await open('unitTask', { at: `${QUIZ}/561/61` });
+    const viewer = page.locator('.viewer');
+    expect(await viewer.innerText()).toMatch(
+      /Read yesterday 21:14[\s\S]*adds up one frame[\s\S]*Your last submission\s+Passed\s+5 of 5 tests passed\s+Submitted yesterday 21:14\s+Feedback\s+Mark: 9\s+Good, and clear\.[\s\S]*There is more feedback on Ed\./,
+    );
+    const way = viewer.getByRole('link', { name: /^Open the code on Ed/ });
+    expect(await way.getAttribute('href')).toBe(`${ON_ED}/561/slides/61`);
+    expect(await sent(page)).toEqual(['opened']);
+    const next = async (words: RegExp) => {
+      await button(page, 'Next').click();
+      const all = await viewer.innerText();
+      expect(all).toMatch(words);
+      expect(all).toContain('Open the code on Ed');
+      return all;
+    };
+    const failed = await next(/Not passed\s+2 of 5 tests passed/);
+    expect(failed).not.toContain('Feedback');
+    expect(await next(/Ed is still testing it/)).not.toMatch(/\d tests/);
+    expect(await next(/Nothing submitted yet\./)).not.toContain('Submitted ');
+    await next(/Your result has not been read yet\./);
+    await next(/Ed could not test it/);
+    await next(/Submitted\s+Submitted yesterday 21:14\s+Feedback\s+See me/);
+    await next(/Submitted, but not tested/);
+  });
+
+  test('a result that is not read, failed, on its way, limited or gone says so', async ({
+    open,
+  }) => {
+    const says = async (screen: ScreenName, at: string) => {
+      const page = await open(screen, { at: `${QUIZ}/${at}` });
+      return { page, viewer: page.locator('.viewer') };
+    };
+    const { page } = await says('unitTask', '561/65');
+    await button(page, 'Read it now').press('Enter');
+    expect(await sent(page)).toEqual(['opened', 'readLesson']);
+    const failed = await says('unitTaskFault', '561/65');
+    await button(failed.page, 'Read it now').click();
+    await failed.viewer.getByText('Your result could not be read.').waitFor();
+    await button(failed.page, 'Try again').waitFor();
+    const slow = await says('unitTaskReading', '561/65');
+    await button(slow.page, 'Read it now').click();
+    await slow.viewer.locator('[aria-busy=true]').waitFor();
+    const limited = await says('unitTask', '562/69');
+    expect(await limited.viewer.innerText()).toMatch(
+      /limited number of attempts[\s\S]*Open the code on Ed/,
+    );
+    expect(
+      await limited.viewer.getByRole('button', { name: /Read/ }).count(),
+    ).toBe(0);
+    const gone = await says('unitTask', '563/70');
+    expect(await gone.viewer.innerText()).toMatch(
+      /No longer on Ed[\s\S]*How it went is on Ed/,
     );
     expect(await gone.viewer.getByRole('link', { name: /on Ed/ }).count()).toBe(
       0,
