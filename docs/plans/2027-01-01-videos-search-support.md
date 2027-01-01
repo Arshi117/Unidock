@@ -34,7 +34,7 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 | .1 | Lecture recordings play in Unidock | P0 | "Videos" on the page of a unit lists its lectures; a press plays one | questions 1, 2, 3 | built |
 | .2 | Videos in lessons and pages play in place | P0 | an Ed lesson with YouTube and Panopto videos plays them between its texts | .1; questions 1, 2, 3 | built |
 | .3 | Every video of a unit in one list | P1 | "Videos" also lists those of lessons and pages; under an open slide stand its own | .1, .2 | built |
-| .4 | Search across all units | P0 | typing in the side panel finds units, deadlines, material, texts and announcements | question 1 | not started |
+| .4 | Search across all units | P0 | typing in the side panel finds units, deadlines, material, texts and announcements | question 1 | built |
 | .5 | Student support | P1 | a page with 38 links in 8 groups, and your Moodle pages that are no units | nothing | not started |
 
 **Why this order.** .1 is the riskiest. It signs in to a third site through a tab behind, and reads a list nobody has built a reader for; each was tried only once, in Chrome (E10). If it fails, the recordings stay links and .3 loses its main content, so it comes first. .2 uses the player box of .1, and .3 collects what .1 and .2 found. .4 and .5 wait for no other task; .4 comes first because it is the larger one and a promise of its own (R-05d).
@@ -113,7 +113,9 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 
 ## .4 · Search across all units
 
-1. **Status**: not started.
+1. **Status**: built 2027-01-01, not yet tried by the owner.
+   - Checked: all tests and screen tests named in point 6, and sixteen faults put in on purpose, each of which was caught. Measured with 3,000 made-up entries (5.7 million characters): a search takes at most 54 ms (limit 100), the index at most 9 MB of memory (limit 100) and 2.8 MB on disk; making it takes 0.4 s in steps of at most 13 ms.
+   - Not checked: five words of the owner's choice, on their own units.
 2. **Waits for**: question 1, for the package. Not for .1 to .3, but it also finds what they saved.
 3. **Files**: new `src/core/search.ts`, `src/store/search.ts`, `src/pages/Search.tsx`. Changed: `package.json` and its lock file, `src/store/database.ts`, `src/pages/` (`App`, `SidePanel`, `Announcements`, `Unit`, texts, drawings, styles), `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (P-14, P-18, PN-05, S-08, A-08, D-14):
@@ -183,3 +185,6 @@ All three were answered as recommended on 2027-01-01. P-36 stands in product v4 
 - "Videos" counts the pages and lessons that were not read, such as a timed lesson or a page that Moodle ticks by viewing, and says so under the list. Such a unit never says "There are no videos".
 - A slide with one video has no list under it, as S-07 says.
 - Two tabs behind can now be open at once, one for Ed and one for Echo360, so the background program remembers all of them and closes each.
+- Search finds a deadline only among the deadlines, and a lesson only among the materials, so nothing is listed twice. A deadline has no page of its own in Unidock, so its result leads only to its site.
+- Names of files in folders are found as materials too. What stands inside files is not, as PN-05 says.
+- A folder that is opened from Today now gets the keyboard, as one opened from the search does. Before, it stayed at the title of the unit.

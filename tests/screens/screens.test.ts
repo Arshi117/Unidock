@@ -20,6 +20,7 @@ import {
   REFUSED,
   SCREENS,
   type ScreenName,
+  SEARCH_SCREENS,
   SETTINGS_SCREENS,
   SLIDES_AT,
   TEXTS_AT,
@@ -90,9 +91,12 @@ type Way = Readonly<{
     | 'announcements'
     | 'units'
     | 'settings'
+    | 'search'
     | `unit/${string}`;
   /** The lesson to open, by the place it stands in, and a slide of it. */
   lesson?: readonly [place: string, lesson: string, slide?: string];
+  /** What is typed into the search box. */
+  typed?: string;
 }>;
 
 const ONLY_ON_ED = new Set<ScreenName>([
@@ -110,6 +114,29 @@ const onSlide = (page: Page, title = '') =>
   page
     .locator('.viewer h2:focus', { hasText: title })
     .waitFor({ timeout: 5000 });
+
+/** The search box, which stands beside every page. */
+const box = (page: Page) => page.getByRole('searchbox');
+/** Types something into it, and waits until the results are of it. */
+async function look(page: Page, words: string) {
+  await box(page).fill(words);
+  await page.waitForFunction(
+    (words) => {
+      const said = document.querySelector('main [role=status].unseen');
+      const shown = document.querySelector('.results, .empty');
+      return (
+        location.hash === '#search' &&
+        shown &&
+        (/\d/.test(said?.textContent ?? '') ||
+          document.querySelector('.banner')) &&
+        (document.querySelector('.results mark') ||
+          shown.textContent.includes(words))
+      );
+    },
+    words,
+    { timeout: 5000 },
+  );
+}
 
 async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   const { language = 'en', zone = 'Australia/Melbourne', calm = true } = way;
@@ -140,22 +167,25 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   const asked = new URLSearchParams({ screen, language, zone, chosen });
   const at =
     way.at ??
-    (screen in VIDEO_SCREENS
-      ? 'unit/moodle:1/videos'
-      : screen in ONE_SCREENS
-        ? `unit/${ONLY_ON_ED.has(screen) ? 'ed:903' : 'moodle:1'}${screen.startsWith('unitGrades') ? '/grades' : ''}`
-        : screen in UNIT_SCREENS
-          ? 'units'
-          : screen in NEWS_SCREENS
-            ? 'announcements'
-            : screen in SETTINGS_SCREENS
-              ? 'settings'
-              : screen in TODAY_SCREENS
-                ? 'today'
-                : 'deadlines');
+    (screen in SEARCH_SCREENS
+      ? 'search'
+      : screen in VIDEO_SCREENS
+        ? 'unit/moodle:1/videos'
+        : screen in ONE_SCREENS
+          ? `unit/${ONLY_ON_ED.has(screen) ? 'ed:903' : 'moodle:1'}${screen.startsWith('unitGrades') ? '/grades' : ''}`
+          : screen in UNIT_SCREENS
+            ? 'units'
+            : screen in NEWS_SCREENS
+              ? 'announcements'
+              : screen in SETTINGS_SCREENS
+                ? 'settings'
+                : screen in TODAY_SCREENS
+                  ? 'today'
+                  : 'deadlines');
   await page.goto(`${address}?${asked}#${at}`);
   await page.locator('h1').waitFor();
   await page.evaluate(() => document.fonts.ready);
+  if (way.typed) await look(page, way.typed);
   if (way.lesson) {
     const [place, lesson, slide] = way.lesson;
     await page.locator('.week-list button', { hasText: place }).click();
@@ -292,6 +322,7 @@ const NAMES = Object.keys({
   ...ONE_SCREENS,
   ...ED_SCREENS,
   ...VIDEO_SCREENS,
+  ...SEARCH_SCREENS,
 }) as ScreenName[];
 /** States that Today shares with Deadlines, and shows in its own way. */
 const ON_TODAY = [
@@ -470,6 +501,10 @@ describe.concurrent('every state', () => {
       ['Extras', 'Empty so far'] as const,
     ].map((lesson): [ScreenName, Way] => ['unitLessons', { lesson }]),
     ['unitLessonsFault', { lesson: ['Extras', 'How to measure'] }],
+    ...['week', 'salt', 'kayak', 'statistics', 'nothing like it'].map(
+      (typed): [ScreenName, Way] => ['search', { typed }],
+    ),
+    ['searchIndexing', { typed: 'week' }],
     ...['551/51', '551/52', '551/53', '552'].map((at): [ScreenName, Way] => [
       'unitQuiz',
       { at: `unit/moodle:1/lesson/${at}` },
@@ -4468,4 +4503,303 @@ describe.concurrent('every video of a unit in one list (A-13)', () => {
     await page.getByText('Its lessons on Ed have not been read yet.').waitFor();
     expect(await page.getByText('There are no videos').count()).toBe(0);
   });
+});
+
+describe.concurrent('search', () => {
+  const groups = (page: Page) => page.locator('.results h3').allInnerTexts();
+  const line = (page: Page, name: string | RegExp) =>
+    page.locator('.results .notices').getByRole('button', { name });
+  const preview = (page: Page) => page.locator('.results .reader');
+  const sent = (page: Page) =>
+    page.evaluate(() => (window as unknown as { sent: string[] }).sent);
+  const inBox = (page: Page) =>
+    page.evaluate(() => document.activeElement?.matches('[type=search]'));
+
+  test('results open while typing, from any page, and the keyboard stays in the box', async ({
+    open,
+  }) => {
+    const page = await open('search', { at: 'today' });
+    await box(page).click();
+    await page.keyboard.type('tide');
+    await page.locator('.results mark').first().waitFor();
+    expect(await inBox(page)).toBe(true);
+    expect(await box(page).inputValue()).toBe('tide');
+    expect(await page.locator('h1').innerText()).toBe('Search results');
+    expect(await groups(page)).toEqual([
+      'Materials, 2',
+      'Page and lesson text, 3',
+      'Announcements, 1',
+    ]);
+    // What is typed stands in no address, and nothing is asked for.
+    expect(new URL(page.url()).hash).toBe('#search');
+    expect(page.url()).not.toContain('tide');
+    expect(await sent(page)).toEqual(['opened']);
+    // Another word follows at once, and an empty box leaves the title.
+    await look(page, 'kayak');
+    expect(await groups(page)).toEqual(['Page and lesson text, 1']);
+    await box(page).fill('');
+    await page.locator('.results').waitFor({ state: 'detached' });
+    expect(await page.locator('h1').innerText()).toBe('Search results');
+    expect(await inBox(page)).toBe(true);
+  });
+
+  test('the groups come in their order, and what is in completed units comes last', async ({
+    open,
+  }) => {
+    const page = await open('search', { typed: 'w' });
+    const names = (await groups(page)).map((name) => name.split(',')[0]);
+    expect(names).toEqual([
+      'Units',
+      'Deadlines',
+      'Materials',
+      'Page and lesson text',
+      'Announcements',
+      'Completed units',
+    ]);
+    await look(page, 'guest lecture');
+    expect(await groups(page)).toEqual(['Completed units, 1']);
+    expect(await line(page, /Guest lecture/).innerText()).toContain(
+      'Completed',
+    );
+    expect(await preview(page).innerText()).toContain('Completed');
+  });
+
+  test('a group shows five, and more on a press, where the keyboard goes on', async ({
+    open,
+  }) => {
+    const page = await open('search', { typed: 'week' });
+    const list = page.getByRole('list', { name: /^Materials/ });
+    const lines = list.getByRole('button');
+    expect(await lines.count()).toBe(5);
+    expect(await lines.nth(0).innerText()).toContain('Week 11');
+    expect(await lines.nth(1).innerText()).toContain('Week 9');
+    await button(page, 'Show 25 more Materials').press('Enter');
+    expect(await lines.count()).toBe(30);
+    expect(await focused(page)).toBe(
+      (await lines.nth(5).textContent())?.trim(),
+    );
+    await look(page, 'weekly');
+    expect(await lines.count()).toBe(5);
+  });
+
+  test('every word must be there, its beginning is enough, and a small mistake is forgiven', async ({
+    open,
+  }) => {
+    const page = await open('search', { typed: 'salt wed' });
+    expect(await groups(page)).toEqual(['Materials, 1']);
+    await look(page, 'estaury');
+    expect(await line(page, /^Week 10: Estuaries|estuary/i).count()).not.toBe(
+      0,
+    );
+  });
+
+  test('the chosen one stands on the right, with its text at the place that was found', async ({
+    open,
+  }) => {
+    const page = await open('search', { typed: 'kayak' });
+    const shown = preview(page);
+    expect(await shown.getByRole('heading').innerText()).toBe('Old lab plan');
+    const mark = shown.locator('.words mark');
+    expect(await mark.allInnerTexts()).toEqual(['kayak']);
+    const [pane, place] = [await shown.boundingBox(), await mark.boundingBox()];
+    if (!pane || !place) throw new Error('Nothing is shown');
+    expect(place.y).toBeGreaterThan(pane.y);
+    expect(place.y).toBeLessThan(pane.y + pane.height);
+    await look(page, 'tide');
+    const choice = line(page, /^Where to start/);
+    await choice.press('Enter');
+    expect(await choice.getAttribute('aria-current')).toBe('true');
+    expect(await shown.getByRole('heading').innerText()).toBe('Where to start');
+    expect(await shown.locator('.from').innerText()).toMatch(/^Ed, ABC1001/);
+    // Choosing opens nothing yet.
+    expect(await sent(page)).toEqual(['opened']);
+  });
+
+  test('a result opens at its place, and the way back leads to its line', async ({
+    open,
+  }) => {
+    const page = await open('search');
+    const ways: [string, RegExp, string, string][] = [
+      ['peer', /^Peer tutors|^ABC10/, 'unit/ed:903', 'ABC10**'],
+      ['salt', /^How an estuary/, TEXTS_AT.read, 'How an estuary fills'],
+      ['teaching', /^Week 10/, 'unit/moodle:1/materials', 'This week the tide'],
+      ['what to bring', /^Lab: the/, 'unit/moodle:1/materials', 'What to'],
+      ['low tide', /^Where to start/, 'unit/moodle:1/lesson/501/', 'Where'],
+      ['sampling', /^Lesson 10/, 'unit/moodle:1/lesson/501', ''],
+      ['lecture 10', /^Lecture 10/, LECTURE_AT, 'Lecture'],
+      ['field photos', /^Field photos/, 'unit/moodle:1/materials', 'Field'],
+      ['map.pdf', /^map\.pdf/, 'unit/moodle:1/text/', 'map.pdf'],
+      ['hour early', /^Boats leave/, 'announcements', 'Announcements'],
+      ['guest', /^Guest lecture/, 'unit/moodle:3/announcements', 'ABC1003'],
+    ];
+    for (const [words, name, address, goesOn] of ways) {
+      await look(page, words);
+      await line(page, name).first().click();
+      await preview(page)
+        .getByRole('link', { name: 'Open', exact: true })
+        .press('Enter');
+      await page.waitForFunction(
+        (address) => location.hash.startsWith(`#${address}`),
+        address,
+        { timeout: 5000 },
+      );
+      if (goesOn) await focusOn(page, goesOn);
+      // The words stay in the box, so that the next one is a press away.
+      expect(await box(page).inputValue()).toBe(words);
+      await page
+        .getByRole('link', { name: 'Back to Search results' })
+        .press('Enter');
+      await page.waitForFunction(
+        () => document.activeElement?.matches('.notice[aria-current=true]'),
+        undefined,
+        { timeout: 5000 },
+      );
+      expect(await focused(page)).toMatch(name);
+    }
+  });
+
+  test('an announcement that was found stands open, whatever was chosen there before', async ({
+    open,
+  }) => {
+    const page = await open('search', { at: 'announcements' });
+    await button(page, 'All units').click();
+    await card(page)
+      .getByRole('button', { name: /^ABC1002/ })
+      .click();
+    await look(page, 'hour early');
+    await preview(page)
+      .getByRole('link', { name: 'Open', exact: true })
+      .click();
+    await page
+      .locator('.reader')
+      .getByRole('heading', { name: 'Boats leave an hour early' })
+      .waitFor();
+  });
+
+  test('on its way to another page the box is empty again', async ({
+    open,
+  }) => {
+    const page = await open('search', { typed: 'salt' });
+    await page.getByRole('link', { name: 'Deadlines', exact: true }).click();
+    await focusOn(page, '');
+    expect(await box(page).inputValue()).toBe('');
+    expect(
+      await page.getByRole('link', { name: 'Back to Search results' }).count(),
+    ).toBe(0);
+  });
+
+  test('a deadline opens on its site only, and each result names its site', async ({
+    open,
+  }) => {
+    const page = await open('search', { typed: 'weekly quiz 10' });
+    await line(page, /^Weekly quiz 10/)
+      .first()
+      .click();
+    const shown = preview(page);
+    expect(await shown.getByRole('link').count()).toBe(1);
+    expect(await shown.getByRole('link').innerText()).toMatch(
+      /^Open on Moodle/,
+    );
+    await look(page, 'lecture 10');
+    await line(page, /^Lecture 10/)
+      .first()
+      .click();
+    const link = shown.getByRole('link', { name: 'Open on Echo360' });
+    expect(await link.getAttribute('href')).toMatch(
+      /^https:\/\/learning\.monash\.edu\/mod\/lti\/view\.php\?id=\d+$/,
+    );
+  });
+
+  test('one unit can be chosen, and goes when it has no result', async ({
+    open,
+  }) => {
+    const page = await open('search', { typed: 'room' });
+    await button(page, 'All units').click();
+    await card(page)
+      .getByRole('button', { name: /^ABC1002/ })
+      .click();
+    expect(await groups(page)).toEqual(['Announcements, 1']);
+    expect(
+      await page.locator('.filters').getByText('ABC1002').first().count(),
+    ).toBe(1);
+    await look(page, 'salt');
+    expect(await groups(page)).toEqual([
+      'Materials, 2',
+      'Page and lesson text, 1',
+    ]);
+    expect(await page.locator('.filters').innerText()).toMatch(/^All units/);
+  });
+
+  test('Enter leads from the box to the results', async ({ open }) => {
+    const page = await open('search', { typed: 'salt' });
+    await box(page).press('Enter');
+    expect(await focused(page)).toMatch(/^Lecture 8: Salt|^Lab: the salt/);
+  });
+
+  test('while a Chinese word is being put together its letters are not looked for', async ({
+    open,
+  }) => {
+    const page = await open('search', { at: 'today', language: 'zh-CN' });
+    const session = await page.context().newCDPSession(page);
+    await box(page).focus();
+    const composing = { text: 'salt', selectionStart: 4, selectionEnd: 4 };
+    await session.send('Input.imeSetComposition', composing);
+    expect(await box(page).inputValue()).toBe('salt');
+    expect(new URL(page.url()).hash).toBe('#today');
+    await session.send('Input.insertText', { text: 'salt' });
+    await page.locator('.results').waitFor();
+  });
+
+  test('what cannot be found is said: nothing, not read yet, not all in the index, another account', async ({
+    open,
+  }) => {
+    const page = await open('search', { typed: 'nothing like it' });
+    expect(await page.locator('.empty').innerText()).toBe(
+      "No results for 'nothing like it'. Search covers units, deadlines, material titles, page and lesson text, and announcements, not text inside files.",
+    );
+    const early = await open('searchNotRead', { at: 'search' });
+    await box(early).fill('salt');
+    await early.locator('.empty', { hasText: 'Not read yet' }).waitFor();
+    const half = await open('searchIndexing', { typed: 'week' });
+    expect(await half.locator('.banner').allInnerTexts()).toContain(
+      'Still indexing 12 items',
+    );
+    expect(await half.locator('.results').count()).toBe(1);
+    const other = await open('searchOtherAccount');
+    await box(other).fill('salt');
+    await other
+      .locator('main')
+      .getByText(/with a different account/)
+      .waitFor();
+    expect(await other.locator('.results').count()).toBe(0);
+  });
+
+  test('with the network off everything is found as before', async ({
+    open,
+  }) => {
+    const page = await open('search', { at: 'today' });
+    await page.context().setOffline(true);
+    await look(page, 'salt');
+    await line(page, /^How an estuary/).click();
+    await preview(page)
+      .getByRole('link', { name: 'Open', exact: true })
+      .click();
+    await page.locator('.viewer').getByText('Salt below').waitFor();
+  });
+
+  for (const width of [1440, 1280, 900, 640, 320])
+    test(`the results fit into a window of ${width} px, and a narrow one leads to the chosen one`, async ({
+      open,
+    }) => {
+      const page = await open('search', { width, height: 720, typed: 'week' });
+      expect(await wide(page)).toBe(false);
+      expect(await findings(page)).toEqual([]);
+      const list = await page.locator('.results .notices').boundingBox();
+      const shown = await preview(page).boundingBox();
+      if (!list || !shown) throw new Error('Nothing is shown');
+      expect(shown.y > list.y).toBe(width < 1000);
+      await line(page, /^Week 9/).press('Enter');
+      if (width < 1000) expect(await focused(page)).toBe('Week 9');
+      else expect(await focused(page)).toContain('Section');
+    });
 });

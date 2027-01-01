@@ -2,23 +2,27 @@ import { createRoot } from 'react-dom/client';
 import type { Announcements } from '../../src/core/announcements';
 import type { Tick } from '../../src/core/deadlines';
 import { type SavedWorth, worthToSave } from '../../src/core/grades';
+import { entriesOf } from '../../src/core/search';
 import { readSettings } from '../../src/core/settings';
 import { pointInTime } from '../../src/core/time';
 import type { Move, UnitKey } from '../../src/core/units';
 import { App } from '../../src/pages/App';
 import type { Stocks, UnitPage } from '../../src/store/material';
 import type { Overview } from '../../src/store/moodle';
+import { makeIndex } from '../../src/store/search';
 import '../../src/pages/app.css';
 import { isNight, setNight } from '../../src/pages/theme';
 import {
   afterReading,
   ED_SCREENS,
   FILES,
+  findableOf,
   NEWS_SCREENS,
   NOW,
   ONE_SCREENS,
   SCREENS,
   type ScreenName,
+  SEARCH_SCREENS,
   SETTINGS_SCREENS,
   TODAY_SCREENS,
   UNIT_SCREENS,
@@ -48,6 +52,7 @@ const overview = () =>
     ...ONE_SCREENS,
     ...ED_SCREENS,
     ...VIDEO_SCREENS,
+    ...SEARCH_SCREENS,
   })[screen](moves, ticks);
 let showAgain = (_: Overview) => {};
 let showStocks = () => {};
@@ -100,6 +105,17 @@ const show = () =>
           );
         };
         showStocks();
+        return () => {};
+      }}
+      watchAll={(show) => {
+        const saved = overview();
+        const found = saved && findableOf(saved);
+        const index = makeIndex();
+        if (found) index.take(entriesOf(found));
+        const rest = screen === 'searchIndexing' ? 12 : 0;
+        while (index.left() > rest) index.step(0);
+        const { find } = index;
+        show({ isRead: found !== undefined, left: index.left(), find });
         return () => {};
       }}
       watchOne={(key, show) => {

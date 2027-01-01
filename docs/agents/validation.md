@@ -90,6 +90,7 @@ Each check is listed as: name, command, what it proves, when to run it.
   - no player is loaded before the student's press, by an address alone or while Unidock signs in; the way to the original and "Skip this video" stand with each video; the made-up player shows nothing of the real ones;
   - a video in a text stands at its place, one that plays goes on when the network goes and comes, and an address that only looks like one of the three sites never becomes a player;
   - a press in a list of videos opens the page of that video and plays it there once; a later visit, and a press offline, play nothing;
+  - results of the search open while typing, and the keyboard stays in the box; each leads to its place and back to its line; what was typed stands in no address; another account finds nothing;
   - the page of a unit says what was not read, what is not open and what is gone, and leads to Moodle or Ed for what Unidock does not show.
 - The page is shown by a test page (`tests/screens/main.tsx`), not by the loaded extension, because the state, the clock and the language cannot be set there. So loading, the icon, updating and real syncs are still tried by hand, and likeness to the mock is judged by the owner.
 

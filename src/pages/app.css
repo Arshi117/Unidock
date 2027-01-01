@@ -43,6 +43,7 @@
   --paint: #f8d568;
   --paint-quiz: #b0cdf5;
   --paint-late: #fbd0d2;
+  --found: #ffe48f;
   --glass: rgb(248 249 252 / 72%);
   --float: 0 14px 34px rgb(30 40 80 / 18%), 0 2px 6px rgb(30 40 80 / 10%);
   --card-float: 0 14px 30px rgb(20 28 60 / 14%), 0 3px 10px rgb(20 28 60 / 8%);
@@ -71,6 +72,7 @@
   --paint: #80600f;
   --paint-quiz: #2f5597;
   --paint-late: #5c2433;
+  --found: #56410d;
   --glass: rgb(23 27 47 / 90%);
   --float: 0 16px 38px rgb(0 0 0 / 50%), 0 2px 6px rgb(0 0 0 / 30%);
   --card-float: 0 22px 54px rgb(0 0 0 / 65%);
@@ -426,6 +428,29 @@ small {
   min-width: 0;
   padding: 14px 10px 14px 8px;
   overflow: auto;
+}
+/* The search box: a magnifier, and no words (S-08). */
+.find {
+  position: relative;
+}
+.find .ink {
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  width: 20px;
+  height: 20px;
+  color: var(--mute);
+  pointer-events: none;
+}
+.find input {
+  width: 100%;
+  height: 36px;
+  padding: 0 8px 0 36px;
+  color: var(--ink);
+  background: var(--clay);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font: inherit;
 }
 .side nav a:focus-visible {
   outline-offset: -3px;
@@ -1636,6 +1661,18 @@ button.grade:hover {
   font-weight: 600;
 }
 
+mark {
+  color: var(--ink);
+  background: var(--found);
+  border-radius: 4px;
+  font-weight: 700;
+}
+main > .back {
+  display: block;
+  width: fit-content;
+  margin-bottom: 10px;
+}
+
 /* A text written by somebody else: every part of it stays in its column. */
 .text {
   max-width: 62ch;
@@ -2202,6 +2239,10 @@ details[open]::details-content {
   .reader {
     position: relative;
     order: -1;
+  }
+  /* What was found comes first, and the chosen one below it. */
+  .results .reader {
+    order: 0;
   }
   .scroll {
     max-height: none;

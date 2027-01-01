@@ -37,6 +37,7 @@ import {
   type Submission,
 } from '../../src/core/material';
 import type { SyncOutcome } from '../../src/core/reading';
+import type { Findable } from '../../src/core/search';
 import { type PointInTime, pointInTime } from '../../src/core/time';
 import {
   byUnit,
@@ -46,6 +47,7 @@ import {
   moodleUnit,
   sortedUnits,
   thisSemester,
+  type UnitKey,
 } from '../../src/core/units';
 import { echoOf, type Lecture, type SavedTool } from '../../src/core/videos';
 import type { Stocks, UnitPage } from '../../src/store/material';
@@ -1853,7 +1855,57 @@ export const ONE_SCREENS = {
   unitOnlyOnEd: onlyOnEd(),
 };
 
+/** One unit with all that can be found, and a completed one (S-08). */
+const searched = one({ moves: inCompleted(3) }, (page) => {
+  const { shelf } = withLessons()(page);
+  const long = savedText('Old lab plan', {
+    html: `${'<p>Nothing of it stands here.</p>'.repeat(60)}<p>Only here: a kayak.</p>`,
+  });
+  return {
+    ...withLessons()(page),
+    tools: [ECHO],
+    ...(shelf && {
+      shelf: { ...shelf, texts: new Map([...shelf.texts, [long.id, long]]) },
+    }),
+  };
+});
+const withNews = (...pressed: Pressed) => ({
+  ...searched(...pressed),
+  news: { ...NONE, rows: NEWS },
+});
+export const SEARCH_SCREENS = {
+  search: withNews,
+  /** The index is not finished yet. */
+  searchIndexing: withNews,
+  searchNotRead: () => nothing({ running: READ }),
+  searchOtherAccount: () => SCREENS.otherAccount(),
+};
+
+/** What the search looks in, made from what the other pages show. */
+export const findableOf = (saved: Overview): Findable | undefined => {
+  const { units, lists, hidden } = saved;
+  if (!units || hidden) return undefined;
+  const pages = ('one' in saved ? saved.one : {}) as Record<UnitKey, UnitPage>;
+  const news = ('news' in saved ? saved.news : NONE) as Announcements;
+  const all = [...units.semester, ...units.completed];
+  return {
+    units,
+    lists,
+    material: new Map(
+      all.map(({ id }) => {
+        const { shelf, ed, tools = [] } = pages[id] ?? {};
+        return [id, { shelf, ed, tools }];
+      }),
+    ),
+    news: news.rows.flatMap(({ unit: code, ...row }) => {
+      const unit = all.find((one) => one.code === code);
+      return unit ? [{ ...row, unit: unit.id }] : [];
+    }),
+  };
+};
+
 export type ScreenName =
+  | keyof typeof SEARCH_SCREENS
   | keyof typeof ED_SCREENS
   | keyof typeof ONE_SCREENS
   | keyof typeof SCREENS

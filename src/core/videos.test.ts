@@ -281,6 +281,7 @@ test('a slide that is a video is one of them, with its name and its place', () =
       html: undefined,
       address: 'https://youtu.be/x',
       name: 'Tide',
+      title: 'Tide',
       on: { lesson: lesson(1), slide: video, n: 2, all: 2 },
     },
   ]);

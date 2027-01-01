@@ -182,6 +182,8 @@ export const textNames = {
 /** One saved text with the place where Unidock shows it. */
 export type Source = Readonly<{
   id: string;
+  /** Of the section, the item or the slide it belongs to. Can be empty. */
+  title: string;
   html?: string | undefined;
   /** Of a slide that is itself a video. */
   address?: string | undefined;
@@ -195,6 +197,7 @@ export type Source = Readonly<{
 
 export const slideSource = (slide: Slide) => ({
   id: textNames.slide(slide.id),
+  title: slide.name,
   html: slide.html,
   address: slide.video,
   name: slide.name,
@@ -221,17 +224,24 @@ export function sourcesOf(
       sections.some(({ hasText, pieces }) => hasText || pieces.some(isBetween))
     )
       notRead++;
-    for (const { number, pieces } of sections) {
+    for (const { number, title, pieces } of sections) {
       const id = textNames.section(week?.number ?? 0, number);
-      sources.push({ id, html: saved?.texts[number], on: { place } });
+      sources.push({ id, title, html: saved?.texts[number], on: { place } });
       for (const piece of pieces) {
         const html = saved?.parts[piece.id]?.html;
-        sources.push({ id: textNames.part(piece.id), html, on: { place } });
+        sources.push({
+          id: textNames.part(piece.id),
+          // The name of a text between the items is only its beginning.
+          title: isBetween(piece) ? title : piece.name,
+          html,
+          on: { place },
+        });
         if (piece.module !== 'page') continue;
         const text = shelf?.texts.get(piece.id);
         if (text?.html !== undefined)
           sources.push({
             id: textNames.page(piece.id),
+            title: piece.name,
             html: text.html,
             on: { piece },
           });

@@ -13,7 +13,7 @@ import type { Site } from '../core/units';
 import { Cleaned } from './Cleaned';
 import { Ink } from './ink';
 import { useLook } from './look';
-import { closeCard, MoodleLink, Panel, WithCard } from './parts';
+import { closeCard, MoodleLink, Panel, type Start, WithCard } from './parts';
 import { fill } from './texts';
 
 export const NAMES: Record<Site, string> = { moodle: 'Moodle', ed: 'Ed' };
@@ -31,6 +31,8 @@ type Props = {
   /** The first read of Ed is under way. */
   edLoading: boolean;
   syncNow: () => void;
+  /** The one that was pressed in the search, until it is shown here. */
+  start?: RefObject<Start | undefined>;
 };
 
 /**
@@ -45,10 +47,20 @@ export function Announcements({
   updating,
   edLoading,
   syncNow,
+  start,
 }: Props) {
   const { t, now } = useLook();
-  const [openId, setOpenId] = useState<string>();
-  const [most, setMost] = useState(SHOWN);
+  const [openId, setOpenId] = useState(() => {
+    const from = start?.current;
+    return from && 'news' in from ? (from.news as string) : undefined;
+  });
+  const [most, setMost] = useState(() => {
+    const at = saved?.rows.findIndex(({ id }) => id === openId) ?? 0;
+    return Math.max(SHOWN, at + 1);
+  });
+  useEffect(() => {
+    if (start?.current && 'news' in start.current) start.current = undefined;
+  }, [start]);
   const title = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
   /** Where the focus goes after the next change: the text, or a line. */

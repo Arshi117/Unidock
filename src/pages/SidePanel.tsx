@@ -17,6 +17,7 @@ export const PAGES = [
   'announcements',
   'units',
   'settings',
+  'search',
 ] as const;
 export type PageName = (typeof PAGES)[number];
 
@@ -26,10 +27,27 @@ type Props = {
   overview: Overview | undefined;
   updating: boolean;
   syncNow: () => void;
+  box: Box;
+  /** Enter: on to the results. */
+  toResults: () => void;
 };
 
+type Box = Readonly<{
+  value: string;
+  /** It may be needed soon. */
+  want: () => void;
+  type: (words: string, isComposing: boolean) => void;
+}>;
+
 /** The sources with their state, and the menu. Only what works is in it. */
-export function SidePanel({ page, overview, updating, syncNow }: Props) {
+export function SidePanel({
+  page,
+  overview,
+  updating,
+  syncNow,
+  box,
+  toResults,
+}: Props) {
   const { t, write, online } = useLook();
   const here = (name: PageName | UnitKey) =>
     name === page ? 'page' : undefined;
@@ -69,6 +87,35 @@ export function SidePanel({ page, overview, updating, syncNow }: Props) {
         </div>
       </div>
       <nav aria-label={t.mainMenu}>
+        <search className="find">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              toResults();
+            }}
+          >
+            <Ink name="search" />
+            <input
+              type="search"
+              aria-label={t.search}
+              value={box.value}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={200}
+              onFocus={box.want}
+              onChange={({ target, nativeEvent }) =>
+                box.type(
+                  target.value,
+                  'isComposing' in nativeEvent &&
+                    nativeEvent.isComposing === true,
+                )
+              }
+              onCompositionEnd={({ currentTarget }) =>
+                box.type(currentTarget.value, false)
+              }
+            />
+          </form>
+        </search>
         <h2>{t.allUnits}</h2>
         <a href="#today" aria-current={here('today')}>
           {t.today}

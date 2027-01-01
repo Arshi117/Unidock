@@ -255,26 +255,28 @@ export function Heading({
 }
 
 /** The state of a row, where it is not the usual one. */
-function useWord(row: Row): string {
+export function useWord() {
   const { t, now, write } = useLook();
-  if (isHandedIn(row)) return t.submitted;
-  if (row.gone) return goneWords(row, t);
-  const [at = now] = row.dates;
-  return [
-    row.lesson?.saved.due?.closes && (at < now ? t.isClosed : t.closes),
-    row.changedFrom
-      ? fill(t.changedFrom, { date: write.date(row.changedFrom) })
-      : row.progress === 'draft' && t.draft,
-  ]
-    .filter(Boolean)
-    .join(t.comma);
+  return (row: Row): string => {
+    if (isHandedIn(row)) return t.submitted;
+    if (row.gone) return goneWords(row, t);
+    const [at = now] = row.dates;
+    return [
+      row.lesson?.saved.due?.closes && (at < now ? t.isClosed : t.closes),
+      row.changedFrom
+        ? fill(t.changedFrom, { date: write.date(row.changedFrom) })
+        : row.progress === 'draft' && t.draft,
+    ]
+      .filter(Boolean)
+      .join(t.comma);
+  };
 }
 
 /** Whether it is a lesson that can be read inside Unidock. */
 const opensHere = ({ lesson }: Row) =>
   lesson !== undefined && !lesson.onlyOnEd && mayReadLesson(lesson.saved);
 const siteOf = ({ lesson }: Row) => (lesson ? 'Ed' : 'Moodle');
-const nameOf = (row: Row, t: Texts) =>
+export const nameOf = (row: Row, t: Texts) =>
   row.name || (row.lesson ? t.noTitle : t.noName);
 const goneWords = (row: Row, t: Texts) =>
   row.lesson ? closedWords(row.lesson.saved, t) : t.noLongerListed;
@@ -415,7 +417,7 @@ function Card({ row }: { row: Row }) {
 /** The soonest one to hand in, with the time that is left. */
 function Next({ row }: { row: Row }) {
   const { t, write } = useLook();
-  const word = useWord(row);
+  const word = useWord()(row);
   const [at] = row.dates;
   if (at === undefined) return null;
   const name = kindName(row.module, t);
@@ -501,7 +503,7 @@ export function Moment({
   state?: 'late' | 'check';
 }) {
   const { t, write } = useLook();
-  const word = useWord(row);
+  const word = useWord()(row);
   const handedIn = isHandedIn(row);
   const [at] = row.dates;
   const late = state === 'late';
@@ -553,7 +555,7 @@ function Rows({
 /** One deadline in a plain list. */
 export function ListRow({ row, late = false }: { row: Row; late?: boolean }) {
   const { t, write } = useLook();
-  const word = useWord(row);
+  const word = useWord()(row);
   const handedIn = isHandedIn(row);
   const [at] = row.dates;
   const date = row.doubtful

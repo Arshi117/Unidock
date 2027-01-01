@@ -39,6 +39,7 @@ import {
   MoodleLink,
   Panel,
   Short,
+  type Start,
   unitAddress,
   useMarks,
   WithCard,
@@ -66,7 +67,7 @@ type Props = {
   /** The material of this semester, once Moodle was read. */
   stocks: Stocks | undefined;
   /** Takes what was pressed along to the page of its unit. */
-  start: RefObject<ToDo | undefined>;
+  start: RefObject<Start | undefined>;
   /** From when the saved ones are, of the units that could not be read. */
   failedSince: PointInTime | undefined;
   updating: boolean;

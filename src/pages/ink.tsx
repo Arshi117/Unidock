@@ -32,6 +32,9 @@ const KINDS: Record<string, readonly [DrawingName, keyof Texts]> = {
 export const kindName = (module: string | undefined, t: Texts) =>
   t[KINDS[module ?? '']?.[1] ?? 'activity'];
 
+export const kindDrawing = (module: string | undefined): DrawingName =>
+  KINDS[module ?? '']?.[0] ?? 'page';
+
 /** The drawing for a kind, as a tick or in red ink when that is its state. */
 export function KindIcon({
   module,
@@ -42,7 +45,7 @@ export function KindIcon({
   state?: 'handedIn' | 'late' | undefined;
   big?: boolean;
 }) {
-  const name = KINDS[module ?? '']?.[0] ?? 'page';
+  const name = kindDrawing(module);
   return (
     <span className={`icon ${state ?? ''}`} aria-hidden="true">
       <Ink name={state === 'handedIn' ? 'tick' : name} big={big} />

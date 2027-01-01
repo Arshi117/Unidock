@@ -6,7 +6,14 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { Announcement } from '../core/announcements';
 import type { Command } from '../core/commands';
+import type {
+  FolderFile,
+  Piece,
+  SavedLesson,
+  SavedPiece,
+} from '../core/material';
 import type { UnitKey } from '../core/units';
 import { MOODLE_ORIGIN } from '../university/monash';
 import { useLook } from './look';
@@ -15,6 +22,17 @@ import { fill, type Texts } from './texts';
 /** The address of a unit's page, and of one part of it, inside Unidock. */
 export const unitAddress = (key: UnitKey, part?: string) =>
   `#unit/${key}${part ? `/${part}` : ''}`;
+
+/** What the student pressed elsewhere. The page it leads to goes on with it. */
+export type Start =
+  | (Readonly<{ id: Piece['id'] | `ed:${number}` }> &
+      (
+        | Readonly<{ piece: SavedPiece; file?: FolderFile }>
+        | Readonly<{ lesson: SavedLesson }>
+      ))
+  /** A place on the left of the materials, and a text in it. */
+  | Readonly<{ week: string; text?: string }>
+  | Readonly<{ news: Announcement['id'] }>;
 
 /** A lesson, and the slide the student chose in it. */
 export type OpenLesson = Readonly<{ id: number; slide?: number }>;

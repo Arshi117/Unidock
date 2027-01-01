@@ -7,21 +7,23 @@ import {
 } from 'react';
 import type { NewsFilter, Announcements as Saved } from '../core/announcements';
 import type { Command } from '../core/commands';
-import type { Piece, ToDo } from '../core/material';
+import type { Piece } from '../core/material';
 import { isRunning } from '../core/schedule';
 import { type Settings as Chosen, isLapsed, zonesOf } from '../core/settings';
 import { edUnit, type SortedUnit, type UnitKey } from '../core/units';
 import { watchAnnouncements } from '../store/announcements';
 import { type Stocks, watchStocks, watchUnit } from '../store/material';
 import type { Overview } from '../store/moodle';
+import { watchSearch } from '../store/search';
 import { MOODLE_START } from '../university/monash';
 import { Announcements, NewsFilters, NewsLoading } from './Announcements';
 import { Banners } from './Banners';
 import { Below, Deadlines, Loading, UnitFilter } from './Deadlines';
 import { dateWriter, zoneName } from './dates';
 import { type Look, LookProvider, useNow, useOnline } from './look';
-import { MoodleLink, type OpenLesson, Panel } from './parts';
+import { MoodleLink, type OpenLesson, Panel, type Start } from './parts';
 import { feelPresses } from './press';
+import { ResultFilter, Search, useSearch } from './Search';
 import { Settings } from './Settings';
 import { isEdLoading, PAGES, type PageName, SidePanel } from './SidePanel';
 import { Today } from './Today';
@@ -47,6 +49,8 @@ type Props = {
   watchOne?: typeof watchUnit;
   /** The same for the material of all units of this semester. */
   watchMaterial?: typeof watchStocks;
+  /** The same for what the search looks in. */
+  watchAll?: typeof watchSearch;
 };
 
 type Place = Readonly<{
@@ -89,6 +93,9 @@ function usePlace(): Place {
   return { page: PAGES.find((name) => hash === `#${name}`) ?? PAGES[0] };
 }
 
+const shownResult = (main: HTMLElement | null) =>
+  main?.querySelector<HTMLElement>('.results [aria-current=true]');
+
 export function App({
   settings,
   computerZone,
@@ -97,13 +104,14 @@ export function App({
   watchNews = watchAnnouncements,
   watchOne = watchUnit,
   watchMaterial = watchStocks,
+  watchAll = watchSearch,
 }: Props) {
   const [overview, setOverview] = useState<Overview | 'failed'>();
   /** Undefined until the store has answered. */
   const [news, setNews] = useState<{ saved: Saved | undefined }>();
   const [stocks, setStocks] = useState<{ found: Stocks | undefined }>();
-  /** What was pressed on Today: the page of its unit goes on with it. */
-  const start = useRef<ToDo>(undefined);
+  /** What was pressed on Today or in the search: its page goes on with it. */
+  const start = useRef<Start>(undefined);
   const [filter, setFilter] = useState<NewsFilter>({});
   const [pressed, setPressed] = useState(false);
   /** Which was the last try when a press failed. A later one makes it old. */
@@ -155,12 +163,14 @@ export function App({
   /** What was asked for: a unit is found only once the units are read. */
   const place = asked ?? page;
   const shownPlace = useRef(place);
+  const search = useSearch(place, watchAll, () => setOverview('failed'));
   const pageName = {
     today: t.today,
     deadlines: t.deadlines,
     announcements: t.announcements,
     units: t.manageUnits,
     settings: t.settings,
+    search: t.searchResults,
   }[page];
   const name = unit ? unit.code : pageName;
   useEffect(() => {
@@ -172,7 +182,10 @@ export function App({
     if (shownPlace.current === place) return;
     shownPlace.current = place;
     main.current?.scrollTo({ top: 0 });
-    title.current?.focus();
+    if (place !== 'search') return title.current?.focus();
+    // Opened by typing: on in the box. Back from a result: on at its line.
+    if (document.activeElement?.matches('input')) return;
+    (shownResult(main.current) ?? title.current)?.focus();
   }, [place]);
 
   const opened = useRef(false);
@@ -256,8 +269,19 @@ export function App({
         overview={saved}
         updating={updating}
         syncNow={syncNow}
+        box={search.box}
+        toResults={() => {
+          if (!search.box.value.trim()) return;
+          if (page !== 'search') location.hash = 'search';
+          else shownResult(main.current)?.focus();
+        }}
       />
       <main ref={main}>
+        {search.isLed && (
+          <a className="button back" href="#search">
+            {fill(t.backTo, { week: t.searchResults })}
+          </a>
+        )}
         <div className="top">
           <h1 ref={title} className={hasDate ? 'date' : ''} tabIndex={-1}>
             {hasDate ? look.write.title(now) : name}
@@ -265,6 +289,9 @@ export function App({
           </h1>
           {page === 'deadlines' && lists && (
             <UnitFilter lists={lists} unit={chosen} choose={setUnitKey} />
+          )}
+          {page === 'search' && search.results.hits.length > 0 && (
+            <ResultFilter {...search.results} />
           )}
           {page === 'announcements' && rows.length > 0 && (
             <NewsFilters rows={rows} filter={newsFilter} choose={setFilter} />
@@ -291,6 +318,15 @@ export function App({
             t={t}
             site={saved.hiddenBy === 'ed' ? 'Ed' : 'Moodle'}
           />
+        ) : page === 'search' ? (
+          saved && (
+            <Search
+              {...search.results}
+              start={start}
+              // What was chosen there earlier must not hide the one found.
+              showAllNews={() => setFilter({})}
+            />
+          )
         ) : page === 'today' ? (
           saved &&
           news &&
@@ -333,6 +369,7 @@ export function App({
                     updating={updating && online}
                     edLoading={edLoading}
                     syncNow={syncNow}
+                    start={start}
                   />
                 )
               )}

@@ -37,7 +37,6 @@ import {
   saidOf,
   shareOf,
   slideProgress,
-  type ToDo,
   type Week,
   weekPath,
   whatIsSaid,
@@ -61,6 +60,7 @@ import {
   MoodleLink,
   type OpenLesson,
   Panel,
+  type Start,
   unitAddress,
   useMarks,
 } from './parts';
@@ -105,7 +105,7 @@ type Props = {
   /** The lecture whose recording is open. */
   lecture: string | undefined;
   /** What the student pressed on Today, until this page has gone on with it. */
-  start: RefObject<ToDo | undefined>;
+  start: RefObject<Start | undefined>;
   watch: typeof watchUnit;
   /** The store cannot be read. */
   fail: () => void;
@@ -284,13 +284,26 @@ export function Unit({
   // It waits for the page: whether a folder lies open in its week stands there.
   useEffect(() => {
     const from = start.current;
-    if (!from) return;
+    if (!from || 'news' in from) return;
+    if ('week' in from) {
+      if (!page) return;
+      if (chosen !== from.week) return setChosen(from.week);
+      start.current = undefined;
+      const text = document.getElementById(textId(from.text ?? ''));
+      text?.scrollIntoView({ block: 'center' });
+      return text?.focus({ preventScroll: true });
+    }
     seen.current = from.id;
     if (!page) return;
     start.current = undefined;
     if ('lesson' in from) readLesson(from.lesson);
-    else if (from.piece.module === 'resource') void openFile(from.piece.id);
-    else if (!isInWeek(from.piece, page.shelf)) void read(from.piece);
+    else if (from.file || from.piece.module === 'resource')
+      void openFile(from.piece.id, from.file);
+    else {
+      // A folder has no page of its own. It lies open in its week.
+      document.getElementById(rowId(from.id))?.focus();
+      if (!isInWeek(from.piece, page.shelf)) void read(from.piece);
+    }
   });
 
   const said = useMemo(
@@ -403,6 +416,7 @@ export function Unit({
               updating={isOver ? pressed : updating && onMoodle}
               edLoading={false}
               syncNow={isOver ? syncOne : syncAll}
+              start={start}
             />
           ) : part === 'grades' ? (
             <Grades
@@ -465,6 +479,8 @@ export function Unit({
 type RowKey = Piece['id'] | `ed:${number}`;
 const lessonKey = ({ id }: Pick<SavedLesson, 'id'>): RowKey => `ed:${id}`;
 const rowId = (item: RowKey) => `item-${item}`;
+/** Where a text of a week stands, to which a search result leads. */
+const textId = (name: string) => `text-${name}`;
 const moodlePath = ({ id }: SortedUnit) =>
   `/course/view.php?id=${id.slice('moodle:'.length)}`;
 const gradesPath = ({ id }: SortedUnit) =>
@@ -856,7 +872,11 @@ function Weeks({
     return (
       <>
         {text ? (
-          <div className="between">
+          <div
+            id={textId(textNames.section(week.number, section.number))}
+            className="between"
+            tabIndex={-1}
+          >
             {written(textNames.section(week.number, section.number), text)}
           </div>
         ) : (
@@ -875,7 +895,12 @@ function Weeks({
             const html = content.part?.html;
             if (html && isBetween(piece))
               return (
-                <li key={piece.id} className="between">
+                <li
+                  key={piece.id}
+                  id={textId(textNames.part(piece.id))}
+                  className="between"
+                  tabIndex={-1}
+                >
                   {written(textNames.part(piece.id), html)}
                 </li>
               );
@@ -892,7 +917,11 @@ function Weeks({
                   mark={mark}
                 />
                 {html && (
-                  <div className="described">
+                  <div
+                    id={textId(textNames.part(piece.id))}
+                    className="described"
+                    tabIndex={-1}
+                  >
                     {written(textNames.part(piece.id), html)}
                   </div>
                 )}

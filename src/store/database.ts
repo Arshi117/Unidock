@@ -24,6 +24,7 @@ import type {
 } from '../core/material';
 import type { SyncOutcome } from '../core/reading';
 import type { Renewal } from '../core/schedule';
+import type { SavedIndex } from '../core/search';
 import type { SavedSetting } from '../core/settings';
 import type { PointInTime } from '../core/time';
 import type { Move } from '../core/units';
@@ -131,6 +132,8 @@ export type Database = Dexie & {
   graded: EntityTable<SavedGraded, 'id'>;
   /** The tools of each unit, with the lectures of those that lead to some. */
   tools: EntityTable<SavedTool, 'id'>;
+  /** What search finds things by. Made from the other tables (D-14). */
+  search: EntityTable<SavedIndex, 'id'>;
 };
 
 /**
@@ -211,6 +214,7 @@ export async function openDatabase(): Promise<Database> {
           delete saved.sign;
       }),
   );
+  database.version(21).stores({ search: 'id' });
   await database.open();
   return database;
 }
