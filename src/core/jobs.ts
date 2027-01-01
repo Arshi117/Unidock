@@ -9,6 +9,7 @@ import {
   suddenlyEmpty,
   type Unit,
 } from './deadlines';
+import type { GradesFound } from './grades';
 import type { Ask, Section } from './material';
 import type { Reason } from './reading';
 import { type Month, type PointInTime, pointInTime } from './time';
@@ -34,6 +35,8 @@ export type UnitWork = Readonly<{
    * grade page could not be read.
    */
   marked?: ReadonlySet<string>;
+  /** The lines of the grade page. Missing when they could not be read. */
+  grades?: GradesFound;
   /**
    * Whether Moodle keeps a completion, by the ID of the item, of any kind.
    * Missing when the unit's contents could not be read.
@@ -253,8 +256,11 @@ export type Gathered = Readonly<{
   dates: FoundDate[];
   /** Of each unit whose sections were read. */
   material: readonly UnitSections[];
+  grades: readonly UnitGrades[];
   read: LastRead;
 }>;
+/** Without `found` the grade page of the unit could not be read. */
+export type UnitGrades = Readonly<{ unitId: number; found?: GradesFound }>;
 export type UnitSections = Readonly<{
   unitId: number;
   sections: readonly Section[];
@@ -339,5 +345,9 @@ export function together(
     material: units.flatMap(({ unit, found }) =>
       found?.material ? { unitId: unit.id, sections: found.material } : [],
     ),
+    grades: units.map(({ unit, found }) => ({
+      unitId: unit.id,
+      ...(found?.grades && { found: found.grades }),
+    })),
   };
 }

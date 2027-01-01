@@ -182,6 +182,7 @@ describe('a completed unit', () => {
 
   test('keeps its material when it was moved just before the end of a sync', async () => {
     const before = await material();
+    const graded = await database.grades.get('moodle:101');
     const at = pointInTime(clock + MINUTE);
     const NEW = {
       id: 'moodle:99',
@@ -200,11 +201,17 @@ describe('a completed unit', () => {
         unitId,
         sections: [{ id: unitId, number: 1, title: 'New', pieces: [NEW] }],
       })),
+      grades: [101, 102].map((unitId) => ({
+        unitId,
+        found: [{ id: 1, name: 'New' }],
+      })),
       read: { at, from: at, until: at },
     });
     expect(outcome).toBe('done');
     expect(await material()).toEqual(before);
     expect((await database.material.get('moodle:102'))?.readAt).toBe(at);
+    expect(await database.grades.get('moodle:101')).toEqual(graded);
+    expect((await database.grades.get('moodle:102'))?.readAt).toBe(at);
   });
 
   test('is shown as it was, whatever was read of others since', async () => {
@@ -224,16 +231,21 @@ describe('a completed unit', () => {
         await database.sites.toArray(),
         await database.moves.toArray(),
         await database.material.get('moodle:102'),
+        await database.grades.get('moodle:102'),
       ]);
     };
     const before = await others();
     const { outcome, requests } = await alone([
-      { ...essayWork, state: 'Submitted for grading' },
+      { ...essayWork, state: 'Submitted for grading', mark: '7.00' },
       item(11, { completion: 1 }),
       item(13),
     ]);
     expect(outcome).toBe('done');
     expect(await material()).toEqual(['1011, 11 done, 12 gone, 13']);
+    expect((await readUnit(database, 'moodle:101'))?.grades).toMatchObject({
+      readAt: clock,
+      items: [{ name: 'Essay', mark: '7.00' }, {}, {}],
+    });
     expect(await deadlines()).toEqual(['done Essay']);
     expect(await others()).toBe(before);
     const of = requests.map((one) =>

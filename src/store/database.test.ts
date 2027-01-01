@@ -38,6 +38,7 @@ test('the empty database of version 0.1.0 gets its tables', async () => {
     'courses',
     'dates',
     'feeds',
+    'grades',
     'items',
     'jobs',
     'lessons',
@@ -331,5 +332,25 @@ test('lessons that were read before their dates stay, and count as not read unti
     { ...list, missed: { times: 1 } },
   ]);
   expect((await readOverview(now)).unread).toMatchObject([{ onEd: 9 }]);
+  now.close();
+});
+
+test('a store from before the grades keeps all it has, and has none yet', async () => {
+  const old = new Dexie('unidock');
+  old.version(15).stores({ units: 'id', items: 'id', ticks: 'id' });
+  await old.open();
+  const records = {
+    units: { id: 1, name: 'Boats', code: 'ABC1234' },
+    items: { id: 'moodle:11', unitId: 1, name: 'Essay', marked: true },
+    ticks: { id: 'moodle:11', at: 3 },
+  };
+  for (const [table, record] of Object.entries(records))
+    await old.table(table).put(record);
+  old.close();
+
+  const now = await openDatabase();
+  for (const [table, record] of Object.entries(records))
+    expect(await now.table(table).toArray()).toEqual([record]);
+  expect(await now.grades.toArray()).toEqual([]);
   now.close();
 });

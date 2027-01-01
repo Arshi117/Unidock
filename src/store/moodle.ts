@@ -66,6 +66,7 @@ import {
   type SiteState,
   siteState,
 } from './database';
+import { saveGrades } from './grades';
 
 /**
  * Compares the account that is signed in with the one the data belongs to, and
@@ -100,7 +101,7 @@ export function saveRead(
   database: Database,
   { accountId, timeZone, read, ...found }: CompleteRead,
 ): Promise<SyncOutcome> {
-  const { sites, jobs, moves, courses, ticks, material } = database;
+  const { sites, jobs, moves, courses, ticks, material, grades } = database;
   return database.transaction(
     'rw',
     [
@@ -113,6 +114,7 @@ export function saveRead(
       courses,
       ticks,
       material,
+      grades,
     ],
     async (): Promise<SyncOutcome> => {
       const state = await siteState(database);
@@ -165,11 +167,10 @@ export function saveRead(
           dates.map((date) => ({ ...date, seenAt: read.at })),
         );
         // One may have been moved since its lists were asked for.
-        await saveSections(
-          database,
-          found.material.filter(({ unitId }) => !isCompleted(sorted, unitId)),
-          read.at,
-        );
+        const isOpen = ({ unitId }: { unitId: number }) =>
+          !isCompleted(sorted, unitId);
+        await saveSections(database, found.material.filter(isOpen), read.at);
+        await saveGrades(database, found.grades.filter(isOpen), read.at);
         const all = await allSaved(database, {
           lastRead: read,
           timeZone: timeZone ?? state.timeZone,
@@ -243,10 +244,10 @@ export function saveAlone(
   }: Omit<Gathered, 'read'> &
     Readonly<{ accountId: number; unitId: number; at: PointInTime }>,
 ): Promise<'done' | 'changed' | 'otherAccount'> {
-  const { units, items, dates, sites, material } = database;
+  const { units, items, dates, sites, material, grades } = database;
   return database.transaction(
     'rw',
-    [units, items, dates, sites, material],
+    [units, items, dates, sites, material, grades],
     async () => {
       const state = await siteState(database);
       if (isSomebodyElse(state, accountId, await edState(database)))
@@ -270,6 +271,7 @@ export function saveAlone(
         .modify({ seenAt: at });
       await dates.bulkPut(found.dates.map((date) => ({ ...date, seenAt: at })));
       await saveSections(database, found.material, at);
+      await saveGrades(database, found.grades, at);
       return checked.every((unit) => unit.lists?.complete) ? 'done' : 'changed';
     },
   );

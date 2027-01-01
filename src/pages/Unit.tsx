@@ -50,6 +50,7 @@ import { Announcements, NAMES } from './Announcements';
 import { Cleaned } from './Cleaned';
 import { Deadlines, Heading, ListRow, Marking, useMarking } from './Deadlines';
 import type { DrawingName } from './drawings';
+import { Grades } from './Grades';
 import { Ink } from './ink';
 import { useLook } from './look';
 import {
@@ -78,7 +79,7 @@ import {
 } from './Viewer';
 
 /** The parts of a unit, by the end of their address (S-06). */
-const PARTS = ['materials', 'announcements', 'deadlines'] as const;
+const PARTS = ['materials', 'announcements', 'deadlines', 'grades'] as const;
 export type Part = (typeof PARTS)[number];
 export const isPart = (value: string | undefined): value is Part =>
   PARTS.some((part) => part === value);
@@ -114,7 +115,7 @@ type Trouble = 'moveFailed' | 'unitFailed';
 export function Unit({
   unit,
   isOver,
-  part,
+  part: asked,
   item,
   lesson,
   start,
@@ -262,6 +263,9 @@ export function Unit({
     [page, now],
   );
   const onMoodle = unit.on.includes('moodle');
+  // Ed has no grade page.
+  const parts = PARTS.filter((one) => one !== 'grades' || onMoodle);
+  const part = parts.includes(asked) ? asked : PARTS[0];
   const { done, all } = shareOf(
     piecesOf(page?.material?.sections ?? []),
     page?.ed?.list.lessons ?? [],
@@ -314,7 +318,7 @@ export function Unit({
         </div>
       </div>
       <nav className="parts" aria-label={t.partsOfUnit}>
-        {PARTS.map((one) => (
+        {parts.map((one) => (
           <a
             key={one}
             href={unitAddress(unit.id, one)}
@@ -358,6 +362,12 @@ export function Unit({
             edLoading={false}
             syncNow={isOver ? syncOne : syncAll}
           />
+        ) : part === 'grades' ? (
+          <Grades
+            grades={page.grades}
+            path={gradesPath(unit)}
+            updating={isOver ? pressed : updating}
+          />
         ) : page.deadlines ? (
           <>
             {onMoodle && unit.updated === undefined && (
@@ -386,6 +396,8 @@ const lessonKey = ({ id }: Pick<SavedLesson, 'id'>): RowKey => `ed:${id}`;
 const rowId = (item: RowKey) => `item-${item}`;
 const moodlePath = ({ id }: SortedUnit) =>
   `/course/view.php?id=${id.slice('moodle:'.length)}`;
+const gradesPath = ({ id }: SortedUnit) =>
+  `/grade/report/user/index.php?id=${id.slice('moodle:'.length)}`;
 const edPath = (course: number) => `${ED_START}courses/${course}`;
 
 /** What a completed unit is, and the two things to do about it. */

@@ -14,6 +14,7 @@ import {
   unreadUnits,
   withLessons as withLessonRows,
 } from '../../src/core/deadlines';
+import type { GradeItem, SavedGrades } from '../../src/core/grades';
 import {
   type EdShelf,
   type LessonList,
@@ -1268,6 +1269,62 @@ const ON_BOTH: Change = {
     course(903, 'ABC10**', 'Peer tutors'),
   ],
 };
+let grades = 0;
+const grade = (
+  name: string,
+  module: string | undefined,
+  score: string | undefined,
+  max?: number,
+  more: Partial<GradeItem> = {},
+): GradeItem => {
+  grades += 1;
+  return {
+    id: grades,
+    name,
+    ...(module ? { module, cmid: 800 + grades } : {}),
+    ...(score ? { mark: score } : {}),
+    ...(Number(score) >= 0 ? { points: Number(score) } : {}),
+    ...(max ? { max } : {}),
+    ...more,
+  };
+};
+const LABS = { id: 20, name: 'Labs in the field' };
+/** Each kind of mark, of part and of feedback. */
+const GRADES: SavedGrades = {
+  id: moodleUnit(1),
+  readAt: READ,
+  items: [
+    grade('Shore survey report (25%)', 'assign', '62.50', 80, {
+      feedback:
+        '<h3>What went well</h3><p>A <b>clear</b> method, and the tables are easy to read.</p><ul><li>Say where the frame lay</li><li><a href="/mod/page/view.php?id=9">See the sample report</a></li></ul>',
+    }),
+    ...[9, 7.5, 0, 10, 8.25].map((mark, n) =>
+      grade(`Weekly quiz ${n + 1}`, 'quiz', mark.toFixed(2), 10),
+    ),
+    grade('Weekly quiz 6', 'quiz', undefined, 10),
+    grade('Mud cores', 'assign', '14.00', 20, {
+      group: LABS,
+      feedback: '<p>Label every core.</p>',
+    }),
+    grade('Salt wedge', 'quiz', undefined, 20, { group: LABS }),
+    grade('Field manners', undefined, 'Satisfactory', undefined, {
+      group: LABS,
+    }),
+    grade('Attendance', 'attendance', '85.00 %', 100, { points: 85 }),
+    grade(
+      'A_package_with_a_name_that_is_so_long_that_it_never_ends_and_has_no_space_in_it_at_all',
+      'scorm',
+      '1250',
+      2000,
+    ),
+    grade('Practice package', 'scorm', '5.00'),
+    grade('Essay on the tides', 'assign', undefined, 100),
+  ],
+};
+const withGrades = (change: Partial<SavedGrades>) => (usual: UnitPage) => ({
+  ...usual,
+  grades: { ...GRADES, ...change },
+});
 /** One unit with all that is saved of it, beside the pages of all units. */
 const one =
   (
@@ -1284,6 +1341,7 @@ const one =
     });
     const usual: UnitPage = {
       material: MATERIAL,
+      grades: GRADES,
       ...(lists ? { deadlines: lists } : {}),
       ticks,
       news: { ...NONE, rows: NEWS.filter(({ unit }) => unit === 'ABC1001') },
@@ -1493,6 +1551,16 @@ export const ONE_SCREENS = {
     const dated = [over, ...page.deadlines.dated];
     return { ...page, deadlines: { ...page.deadlines, dated } };
   }),
+  /** Its grades: none, no page, never read, asked for but not read, old. */
+  unitGradesNone: one({}, withGrades({ items: [] })),
+  unitGradesNoPage: one({}, withGrades({ items: [], noPage: true })),
+  unitGradesNotRead: one({}, ({ grades: _, ...usual }) => usual),
+  unitGradesLoading: one({ running: READ }, ({ grades: _, ...usual }) => usual),
+  unitGradesFailed: one({}, (usual) => ({
+    ...usual,
+    grades: { id: GRADES.id, items: [], unread: true },
+  })),
+  unitGradesOld: one({}, withGrades({ readAt: YESTERDAY, unread: true })),
   /** The same unit with its lessons on Ed. */
   unitLessons: one({}, withLessons()),
   unitLessonsReading: one({}, withLessons()),

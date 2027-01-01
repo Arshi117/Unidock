@@ -59,7 +59,7 @@ export type Item = Readonly<{
   /** Only when a list of the unit named it. */
   list?: ListSays;
   progress?: Progress;
-  /** Its mark on Moodle is above 0. The mark itself is not kept (P-26). */
+  /** Its mark on Moodle is above 0. The mark itself is with the grades (P-26). */
   marked?: true;
   /** Whether Moodle keeps a completion for it. Missing when that is unknown. */
   tracked?: boolean;

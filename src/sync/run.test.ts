@@ -13,6 +13,7 @@ import {
   type MadeUpEvent,
   type MadeUpMoodle,
   madeUpGate,
+  noGradePage,
   outage,
   quiz,
   quizWork,
@@ -22,6 +23,7 @@ import { dueSoon } from '../core/schedule';
 import { pointInTime } from '../core/time';
 import type { Group } from '../core/units';
 import { type Database, openDatabase } from '../store/database';
+import { readUnit } from '../store/material';
 import { readOverview } from '../store/moodle';
 import { changeSetting } from '../store/settings';
 import { markDone } from '../store/ticks';
@@ -631,12 +633,13 @@ describe('work with a mark', () => {
     await sync(withMark('87.65'));
     expect(await box(DUE - MINUTE)).toBe('next');
     expect(await box(DUE + MINUTE)).toBe('marked');
-    // Only that there is a mark is kept, not the mark.
-    let saved = '';
-    for (const table of database.tables)
-      saved += JSON.stringify(await table.toArray());
-    expect(saved).toContain('"marked":true');
-    expect(saved).not.toContain('87.65');
+    // The mark itself is with the grades only, never with the deadlines.
+    for (const table of database.tables) {
+      const saved = JSON.stringify(await table.toArray());
+      if (table.name === 'grades') expect(saved).toContain('87.65');
+      else expect(saved).not.toContain('87.65');
+      if (table.name === 'items') expect(saved).toContain('"marked":true');
+    }
   });
 
   test('stays overdue with 0, a letter or no mark', async () => {
@@ -664,6 +667,88 @@ describe('work with a mark', () => {
     await sync(withMark('87.65'));
     await sync(withMark());
     expect(await box(DUE + MINUTE)).toBe('overdue');
+  });
+});
+
+describe('the grades of a unit', () => {
+  const essayMarked: MadeUpActivity = { ...essayWork, mark: '62.00' };
+  const graded = (activities: MadeUpActivity[] = [essayMarked, quizWork]) => ({
+    ...signedIn,
+    activities,
+  });
+  const instead = (answer: Answer): MadeUpMoodle => ({
+    ...graded(),
+    instead: (request) =>
+      'list' in request && request.list === 'grades' && request.unitId === 101
+        ? answer
+        : undefined,
+  });
+  const page = async () =>
+    (await readUnit(database, 'moodle:101'))?.grades ?? null;
+  const ESSAY = { name: 'Essay', mark: '62.00', points: 62, max: 100 };
+
+  test('are on its page after a sync, each unit with its own', async () => {
+    await sync(graded());
+    expect(await page()).toMatchObject({ readAt: clock, items: [ESSAY] });
+    expect((await readUnit(database, 'moodle:102'))?.grades).toMatchObject({
+      items: [{ name: 'Quiz 1' }],
+    });
+  });
+
+  test.each<[string, Answer]>([
+    ['broken', FAULT],
+    ['changed', { kind: 'text', status: 200, text: '<html></html>' }],
+    ['closed', { kind: 'redirect' }],
+    ['gone', noGradePage()],
+  ])('stay with their time when the page is %s', async (_, answer) => {
+    await sync(graded());
+    const readAt = clock;
+    expect((await sync(instead(answer))).outcome).toBe('done');
+    expect(await page()).toMatchObject({
+      readAt,
+      items: [ESSAY],
+      unread: true,
+    });
+    await sync(graded());
+    expect(await page()).not.toHaveProperty('unread');
+  });
+
+  test('never read and no such page are two things', async () => {
+    await sync(instead(FAULT));
+    expect(await page()).toEqual({
+      id: 'moodle:101',
+      items: [],
+      unread: true,
+    });
+    await sync(instead(noGradePage()));
+    expect(await page()).toEqual({
+      id: 'moodle:101',
+      readAt: clock,
+      items: [],
+      noPage: true,
+    });
+  });
+
+  test('a mark that is taken back is gone with the next sync', async () => {
+    await sync(graded());
+    await sync(graded([essayWork, quizWork]));
+    expect((await page())?.items[0]).not.toHaveProperty('mark');
+  });
+
+  test('those of a completed unit stay as they are', async () => {
+    await sync(graded());
+    await moveUnit(database, 'moodle:101', 'completed', pointInTime(clock));
+    const before = await page();
+    await sync(graded([{ ...essayMarked, mark: '99.00' }, quizWork]));
+    expect(await page()).toEqual(before);
+  });
+
+  test('another account sees none, and none of its own are mixed in', async () => {
+    await sync(graded());
+    const before = await database.grades.toArray();
+    await sync({ ...graded([{ ...essayMarked, mark: '9.00' }]), userId: 8 });
+    expect(await page()).toBeNull();
+    expect(await database.grades.toArray()).toEqual(before);
   });
 });
 

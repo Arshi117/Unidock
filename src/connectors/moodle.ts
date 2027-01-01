@@ -13,7 +13,7 @@ import {
   readForumPage,
   readPost,
 } from './moodle-announcements';
-import { readMarks } from './moodle-grades';
+import { type GradePage, readGrades } from './moodle-grades';
 import { type Line, type ListKind, pageNumber, readList } from './moodle-lists';
 import { readFolderPage, readTextPage, readWeek } from './moodle-material';
 
@@ -87,13 +87,12 @@ export function createMoodle(gate: Gate): Moodle {
       await call('core_courseformat_get_state', sesskey, { courseid: unitId }),
     );
 
-  /** A page about one unit, for the account the sync is for. */
-  const pageText = async (
+  /** What a page about one unit says, for the account the sync is for. */
+  const textOf = async (
+    answer: Answer,
     session: Session,
     unitId: number,
-    request: MoodleRequest,
   ): Promise<Read<string>> => {
-    const answer = await gate(request);
     if (answer.kind === 'redirect') {
       // Signed out meanwhile, or this list is closed to the student. The data
       // call tells the two apart (D-09).
@@ -110,6 +109,28 @@ export function createMoodle(gate: Gate): Moodle {
     )
       return unread('unreachable');
     return read(answer.kind === 'text' ? answer.text : '');
+  };
+  const pageText = async (
+    session: Session,
+    unitId: number,
+    request: MoodleRequest,
+  ) => textOf(await gate(request), session, unitId);
+
+  const grades = async (
+    session: Session,
+    unitId: number,
+  ): Promise<Read<GradePage | 'noPage'>> => {
+    const answer = await gate({ list: 'grades', unitId });
+    // In words of its own, on a page for this account, Moodle says that there
+    // is no such page. Any other 404 says nothing.
+    const isMissing = answer.kind === 'text' && answer.status === 404;
+    const text = await textOf(
+      isMissing ? { ...answer, status: 200 } : answer,
+      session,
+      unitId,
+    );
+    if (!text.ok) return text;
+    return isMissing ? read('noPage') : readGrades(text.value);
   };
 
   const list = async (
@@ -165,13 +186,14 @@ export function createMoodle(gate: Gate): Moodle {
       }
       // Some units have no grade page. Without it the unit is read all the
       // same, and what was known of its marks stays (P-26, D-20).
-      const page = await pageText(session, unitId, { list: 'grades', unitId });
-      const marks = page.ok ? readMarks(page.value) : page;
+      const page = await grades(session, unitId);
       if (
-        !marks.ok &&
-        (marks.reason === 'signedOut' || marks.reason === 'tooMany')
+        !page.ok &&
+        (page.reason === 'signedOut' || page.reason === 'tooMany')
       )
-        return marks;
+        return page;
+      const found = page.ok ? page.value : undefined;
+      const { marked, items } = found === 'noPage' ? {} : { ...found };
       return read({
         ...joinWork(
           unitId,
@@ -182,7 +204,9 @@ export function createMoodle(gate: Gate): Moodle {
         ...(inUnit.ok && inUnit.value.sections
           ? { material: inUnit.value.sections }
           : {}),
-        ...(marks.ok ? { marked: new Set([...marks.value].map(itemId)) } : {}),
+        ...(marked ? { marked: new Set([...marked].map(itemId)) } : {}),
+        ...(items ? { grades: items } : {}),
+        ...(found === 'noPage' ? { grades: found } : {}),
       });
     },
     async announcementForum(session, unitId) {

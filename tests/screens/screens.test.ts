@@ -134,7 +134,7 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
   const at =
     way.at ??
     (screen in ONE_SCREENS
-      ? `unit/${ONLY_ON_ED.has(screen) ? 'ed:903' : 'moodle:1'}`
+      ? `unit/${ONLY_ON_ED.has(screen) ? 'ed:903' : 'moodle:1'}${screen.startsWith('unitGrades') ? '/grades' : ''}`
       : screen in UNIT_SCREENS
         ? 'units'
         : screen in NEWS_SCREENS
@@ -416,6 +416,7 @@ describe.concurrent('every state', () => {
     ['todayFull', { chosen: 'Europe/London' }],
     ['unit', { at: 'unit/moodle:1/announcements' }],
     ['unit', { at: 'unit/moodle:1/deadlines' }],
+    ['unit', { at: 'unit/moodle:1/grades' }],
     ['unitOnlyOnEd', { at: 'unit/ed:903/deadlines' }],
     ['unitEdDates', { at: 'unit/ed:903/deadlines' }],
     ...Object.values(TEXTS_AT).map((at): [ScreenName, Way] => ['unit', { at }]),
@@ -548,6 +549,20 @@ describe.concurrent('every state', () => {
       await list.waitFor({ state: 'hidden' });
       await onSlide(page, 'What to count');
       expect(await focused(page)).toBe('What to count');
+    });
+
+  for (const width of [1440, 900, 640, 320])
+    test(`the grades fit into a window of ${width} px`, async ({ open }) => {
+      const page = await open('unit', {
+        width,
+        height: 720,
+        at: 'unit/moodle:1/grades',
+      });
+      for (const part of await page.locator('button.grade').all())
+        if ((await part.getAttribute('aria-expanded')) === 'false')
+          await part.press('Enter');
+      expect(await wide(page)).toBe(false);
+      expect(await findings(page)).toEqual([]);
     });
 
   for (const width of [900, 320])
@@ -2327,6 +2342,127 @@ describe.concurrent('the page of a unit', () => {
       expect(said).toContain('Showing data from');
       expect(said).toContain('How an estuary fills');
     }
+  });
+
+  /** Each row of the grades, without the words for screen readers only. */
+  const gradeRows = async (page: Page) =>
+    (await page.locator('.grade:visible').allInnerTexts()).map((text) =>
+      text
+        .replace(/Score\s*/, '')
+        .replace(/\s*\/\s*/, ' / ')
+        .split(/\s*\n\s*/)
+        .filter(Boolean)
+        .join(' | '),
+    );
+
+  test('"Grades" shows each part with its mark, its highest mark and its feedback, by keyboard (P-23)', async ({
+    open,
+  }) => {
+    const page = await open('unit');
+    await parts(page).getByRole('link', { name: 'Grades' }).press('Enter');
+    await page.getByRole('heading', { name: 'Grades' }).waitFor();
+    expect(await focused(page)).toBe('Grades');
+    const quizzes = 'Quizzes | 5 of 6 marked | 34.75 / 50';
+    const before = await gradeRows(page);
+    expect(before[0]).toMatch(
+      /^Shore survey report \(25%\) \| 62\.5 \/ 80 \| What went well \| A clear method.*See the sample report/,
+    );
+    expect(before.slice(1)).toEqual([
+      quizzes,
+      'Labs in the field | 2 of 3 marked | 14 / 20',
+      'Mud cores | 14 / 20 | Label every core.',
+      'Salt wedge | Not marked',
+      'Field manners | Satisfactory',
+      'Attendance | 85.00 %',
+      'Other activities | 2 of 2 marked | 1,250 / 2,000',
+      expect.stringMatching(/^A_package.* \| 1,250 \/ 2,000$/),
+      'Practice package | 5',
+      'Essay on the tides | Not marked',
+    ]);
+    // More than three stay folded until they are asked for.
+    await button(page, /^Quizzes/).press('Enter');
+    const after = await gradeRows(page);
+    expect(after.slice(1, 8)).toEqual([
+      quizzes,
+      'Weekly quiz 1 | 9 / 10',
+      'Weekly quiz 2 | 7.5 / 10',
+      'Weekly quiz 3 | 0 / 10',
+      'Weekly quiz 4 | 10 / 10',
+      'Weekly quiz 5 | 8.25 / 10',
+      'Weekly quiz 6 | Not marked',
+    ]);
+    expect(
+      await page
+        .locator('.grades')
+        .getByRole('link', { name: /^Open grades in Moodle/ })
+        .getAttribute('href'),
+    ).toBe('https://learning.monash.edu/grade/report/user/index.php?id=1');
+    expect(
+      await page
+        .getByRole('link', { name: /^See the sample report/ })
+        .getAttribute('href'),
+    ).toBe('https://learning.monash.edu/mod/page/view.php?id=9');
+  });
+
+  test('grades that are not there, not read or old are told apart', async ({
+    open,
+  }) => {
+    const says = async (screen: ScreenName) => {
+      const page = await open(screen);
+      const pane = page.locator('.parts ~ .panel');
+      return {
+        text: (await pane.locator('p').allInnerTexts()).slice(0, 1),
+        rows: (await gradeRows(page)).length > 0,
+        link: (await pane.getByRole('link').count()) > 0,
+        busy: (await pane.getAttribute('aria-busy')) === 'true',
+      };
+    };
+    const nothing = { rows: false, link: false, busy: false };
+    expect(await says('unitGradesNone')).toEqual({
+      ...nothing,
+      text: ['No grades released yet'],
+      link: true,
+    });
+    expect(await says('unitGradesNoPage')).toEqual({
+      ...nothing,
+      text: ['Moodle has no grade page for you in this unit.'],
+    });
+    expect(await says('unitGradesNotRead')).toEqual({
+      ...nothing,
+      text: ['Not read yet'],
+    });
+    expect(await says('unitGradesLoading')).toEqual({
+      ...nothing,
+      text: [],
+      busy: true,
+    });
+    expect(await says('unitGradesFailed')).toEqual({
+      ...nothing,
+      text: ['Grades can’t be shown right now'],
+      link: true,
+    });
+    expect(await says('unitGradesOld')).toEqual({
+      text: [
+        'The grades could not be read in the last update. They are shown as they were yesterday 21:14.',
+      ],
+      rows: true,
+      link: true,
+      busy: false,
+    });
+  });
+
+  test('a unit that is only on Ed has no grades, also by their address', async ({
+    open,
+  }) => {
+    const page = await open('unitOnlyOnEd', { at: 'unit/ed:903/grades' });
+    expect(await parts(page).getByRole('link').allInnerTexts()).toEqual([
+      'Materials',
+      'Announcements',
+      'Deadlines',
+    ]);
+    expect(await parts(page).locator('[aria-current]').innerText()).toBe(
+      'Materials',
+    );
   });
 
   test('a lesson stands in the week with its number, or under its own module', async ({

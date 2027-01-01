@@ -67,6 +67,15 @@ export type MadeUpActivity = {
   state?: string;
   /** What the grade page writes under "Grade"; "-" when missing. */
   mark?: string;
+  /** What it writes under "Range" and "Feedback". */
+  range?: string;
+  feedback?: string;
+  /** The number of the teacher's group it stands in there. */
+  gradeGroup?: number;
+  /** It stands there without a way to a page of its own. */
+  noLink?: true;
+  /** Its line there is empty, because it is hidden. */
+  noCells?: true;
   /** Moodle's completion state; missing when Moodle keeps no track. */
   completion?: 0 | 1 | 2 | 3;
   /** Named to the student, but not open yet: in no list. */
@@ -391,35 +400,113 @@ const GRADE_TITLES = {
   range: 'Range',
   feedback: 'Feedback',
 };
+/** A group that the teacher made on the grade page. */
+export type MadeUpGradeGroup = {
+  id: number;
+  name: string;
+  /** The group it stands in. */
+  inside?: number;
+  /** Some have no line with their total. */
+  total?: false;
+};
+type GradePageLook = {
+  titles?: Record<string, string>;
+  userId?: number;
+  groups?: MadeUpGradeGroup[];
+};
+
+/** Moodle's number of a line; an activity has one on its own page too. */
+export const gradeIdOf = (cmid: number) => 50_000 + cmid;
+/** Moodle's number of the outermost group, which is the unit itself. */
+const WHOLE_UNIT = 1;
 
 /**
- * The student's grade page of a unit: a category, whose first cell spans the
- * rows below it, the activities in it, and the total of the unit.
+ * The student's grade page of a unit, as Moodle 4.5 builds it: the unit as the
+ * outermost group, in it the lines without a group, then the groups, each with
+ * its total. The signs in `headers` say which group a line stands in.
  */
 export function gradesPage(
   activities: MadeUpActivity[],
-  { titles = GRADE_TITLES as Record<string, string>, userId = 7 } = {},
+  { titles = GRADE_TITLES, userId = 7, groups = [] }: GradePageLook = {},
 ): string {
+  const columns = Object.keys(titles);
   const head = Object.entries(titles)
     .map(
       ([column, title], i) =>
         `<th class="header column-${column}" id="${column}${userId}"${i === 0 ? ' colspan="2"' : ''} scope="col">${title}</th>`,
     )
     .join('');
-  const row = (name: string, mark: string) =>
-    `<tr class="cat_1"><th class="level2 item b1b column-itemname" scope="row"><div class="item"><span title="Made up">Made up</span><div class="rowtitle">${name}</div></div></th><td class="level2 item b1b itemcenter column-grade">${mark}</td><td class="level2 column-range">0&ndash;100</td><td class="level2 column-feedback">Well tied: 99</td></tr>`;
-  const rows = activities.map((one) =>
-    row(
-      `<a class="gradeitemheader" href="https://learning.monash.edu/mod/${one.module}/view.php?id=${one.cmid}">${one.name}</a>`,
-      one.mark ?? '-',
-    ),
-  );
-  const category = `<tr class="cat_1"><td class="level1 column-leader" rowspan="${rows.length + 2}"></td><th class="level1 column-itemname" colspan="4">Made-up unit</th></tr>`;
+  const line = (
+    id: number,
+    group: number,
+    level: number,
+    name: string,
+    cells: Record<string, string>,
+    kind: 'item' | 'categoryitem' | 'courseitem' = 'item',
+  ) => {
+    const look = `level${level} ${kind === 'item' ? 'item b1b' : 'd1 baggb'}`;
+    const data = columns
+      .filter((column) => column !== 'itemname')
+      .map(
+        (column) =>
+          `<td class="${look} itemcenter column-${column}" headers="cat_${group}_${userId} row_${id}_${userId} ${column}${userId}">${cells[column] ?? ''}</td>`,
+      );
+    return `<tr class="cat_${group}"><th class="${look} column-itemname" id="row_${id}_${userId}" scope="row"><div class="${kind} d-flex"><div class="me-1"><i class="icon"></i></div><div><span class="d-block text-uppercase small" title="Made up">Made up</span><div class="rowtitle">${name}</div></div></div></th>${data.join('')}</tr>`;
+  };
+  const inGroup = (
+    { id, name, total }: MadeUpGradeGroup,
+    level: number,
+  ): string[] => [
+    `<tr class="cat_${id}"><th class="level${level} d${level} b2t category column-itemname" id="cat_${id}_${userId}" colspan="5" scope="row"><div class="d-flex category-content"><a role="button" href="#"><span title="Collapse"><i class="icon" title="Collapse"></i></span></a><span>${name}</span></div></th></tr>`,
+    `<tr class="cat_${id} spacer"><td class="level${level} d${level}" rowspan="3"></td></tr>`,
+    ...activities
+      .filter(({ gradeGroup = WHOLE_UNIT }) => gradeGroup === id)
+      .map((one) =>
+        one.noCells
+          ? `<tr class="cat_${id}"></tr>`
+          : line(
+              gradeIdOf(one.cmid),
+              id,
+              level + 1,
+              one.noLink
+                ? `<span class="gradeitemheader">${one.name}</span>`
+                : `<a class="gradeitemheader" href="https://learning.monash.edu/mod/${one.module}/view.php?id=${one.cmid}">${one.name}</a>`,
+              {
+                grade: one.mark ?? '-',
+                range: one.range ?? '0&ndash;100',
+                feedback: one.feedback ?? '&nbsp;',
+              },
+            ),
+      ),
+    ...groups
+      .filter(({ inside = WHOLE_UNIT }) => inside === id)
+      .flatMap((group) => inGroup(group, level + 1)),
+    ...(total === false
+      ? []
+      : [
+          line(
+            40_000 + id,
+            id,
+            level,
+            id === WHOLE_UNIT ? 'Course total' : `${name} total`,
+            { grade: '64.00', range: '0&ndash;100' },
+            id === WHOLE_UNIT ? 'courseitem' : 'categoryitem',
+          ),
+        ]),
+  ];
+  const rows = inGroup({ id: WHOLE_UNIT, name: 'Made-up unit' }, 1);
   return page(
     userId,
-    `<div class="user-report-container"><table class="generaltable boxaligncenter user-grade"><thead><tr>${head}</tr></thead><tbody>${category}${rows.join('')}${row('Course total', '64.00')}</tbody></table></div>`,
+    `<div class="user-report-container"><table class="generaltable boxaligncenter user-grade"><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`,
   );
 }
+
+/** What Moodle answers for a unit that has no grade page. */
+export const noGradePage = (userId = 7): Answer => ({
+  kind: 'text',
+  status: 404,
+  text: page(userId, '<div class="errorbox">Made-up words</div>'),
+});
 
 const text = (value: unknown): Answer => ({
   kind: 'text',
@@ -464,6 +551,7 @@ export type MadeUpMoodle = {
   activities?: MadeUpActivity[];
   forums?: MadeUpForum[];
   sections?: MadeUpSection[];
+  gradeGroups?: MadeUpGradeGroup[];
   /** An answer to give instead, for the requests it picks. */
   instead?: (request: MoodleRequest) => Answer | undefined;
 };
@@ -500,7 +588,7 @@ export function madeUpGate(moodle: MadeUpMoodle) {
                 !one.closed &&
                 !one.hidden,
             ),
-            { userId: moodle.userId },
+            { userId: moodle.userId, groups: moodle.gradeGroups ?? [] },
           ),
         );
       const inList = activities.filter(

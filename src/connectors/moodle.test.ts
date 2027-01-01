@@ -21,6 +21,7 @@ import {
   type MadeUpMoodle,
   madeUpGate,
   monthView,
+  noGradePage,
   outage,
   quiz,
   quizWork,
@@ -343,7 +344,8 @@ describe('the assignments and quizzes of a unit', () => {
     });
     const result = await createMoodle(gate).unitWork(who, 101);
     if (!result.ok) return { reason: result.reason, requests };
-    const { complete, items, dates, done, marked, tracked } = result.value;
+    const { complete, items, dates, done, marked, tracked, grades } =
+      result.value;
     return {
       complete,
       says: items.map((item) => [item.name, item.list, item.progress]),
@@ -352,6 +354,7 @@ describe('the assignments and quizzes of a unit', () => {
       done,
       marked,
       tracked,
+      grades,
       requests,
     };
   };
@@ -552,6 +555,12 @@ describe('the assignments and quizzes of a unit', () => {
     expect(JSON.stringify([found.items, ...(found.marked ?? [])])).not.toMatch(
       /63|87/,
     );
+    expect(Array.isArray(found.grades) && found.grades).toMatchObject([
+      { mark: '63.41' },
+      { mark: '0.00' },
+      { mark: '87.65' },
+      { cmid: 6 },
+    ]);
   });
 
   test('whether Moodle keeps a completion is known for every kind', async () => {
@@ -587,13 +596,29 @@ describe('the assignments and quizzes of a unit', () => {
       expect(found.complete).toBe(true);
       expect(found.says).toEqual([['Essay', 'dated', undefined]]);
       expect(found.marked).toBeUndefined();
+      expect(found.grades).toBeUndefined();
     },
   );
+
+  test('a unit without a grade page is told apart, and its marks stay unknown', async () => {
+    const found = await ask([essayWork], listed('grades', noGradePage()));
+    expect(found.complete).toBe(true);
+    expect(found.grades).toBe('noPage');
+    expect(found.marked).toBeUndefined();
+  });
+
+  test('“no grade page” for another account, or for nobody, says nothing', async () => {
+    const other = await ask([essayWork], listed('grades', noGradePage(8)));
+    expect(other.grades).toBeUndefined();
+    const nobody = await ask([essayWork], listed('grades', noGradePage(0)));
+    expect(nobody.reason).toBe('signedOut');
+  });
 
   test('a grade page of another account gives no marks', async () => {
     const other = gradesPage([{ ...essayWork, mark: '9.00' }], { userId: 8 });
     const found = await ask([essayWork], listed('grades', page(other)));
     expect(found.marked).toBeUndefined();
+    expect(found.grades).toBeUndefined();
   });
 
   test('too many requests on the grade page stop the sync', async () => {

@@ -995,6 +995,92 @@ progress::-webkit-progress-value {
   cursor: default;
 }
 
+/* Every mark of a unit, its number at the right. */
+.grades {
+  max-width: 860px;
+  padding: 18px 16px 14px;
+}
+.grades > ul {
+  display: grid;
+  gap: 4px;
+}
+.grades > .actions {
+  margin: 12px 10px 6px;
+}
+.grade {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, max-content);
+  gap: 2px 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 10px;
+  border-radius: 12px;
+}
+button.grade:hover {
+  background: var(--raised);
+}
+.grade b {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.grade small {
+  color: var(--mute);
+  font-weight: 500;
+}
+.grade span > small {
+  line-height: 18px;
+}
+.grade span > b + small {
+  display: block;
+}
+.grade[aria-expanded="true"] .sign {
+  rotate: 180deg;
+}
+.grade .score {
+  max-width: 200px;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.grade .score small {
+  letter-spacing: 0;
+}
+.grade .text {
+  grid-column: 2 / -1;
+  padding-bottom: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.grade .text > :last-child {
+  margin-bottom: 0;
+}
+.grade .text > :first-child {
+  margin-top: 0;
+}
+.grade .text :is(h1, h2, h3, h4, h5, h6) {
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+.grade .text a {
+  border-radius: 6px;
+  font-weight: 700;
+}
+.grades li li .grade {
+  min-height: 38px;
+  padding-left: 24px;
+}
+.grades li li .grade b {
+  font-weight: 500;
+}
+.grades li li .score {
+  font-size: 15px;
+  font-weight: 700;
+}
+
 /* Settings: one sheet, each part with its name on the left. */
 .settings {
   max-width: 940px;
@@ -1975,6 +2061,19 @@ details[open]::details-content {
   }
   .hero .name {
     max-width: none;
+  }
+  .grades {
+    padding: 14px 8px 10px;
+  }
+  .grade {
+    column-gap: 8px;
+    padding-inline: 8px;
+  }
+  .grades li li .grade {
+    padding-left: 14px;
+  }
+  .grade .score {
+    max-width: 96px;
   }
   .message {
     margin-top: 24px;

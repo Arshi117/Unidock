@@ -35,7 +35,7 @@ P-33 was shown to the owner in plan 6 and dropped, so its number is not used aga
 
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
-| .1 | Every mark of a unit | P0 | "Grades" on the page of a unit: all items, marks, groups and feedback | P-34, stored | not started |
+| .1 | Every mark of a unit | P0 | "Grades" on the page of a unit: all items, marks, groups and feedback | P-34, stored | built |
 | .2 | Percentages, and the total so far | P0 | check or add the percentages once, and see "Course total so far" | .1; P-35, stored | not started |
 | .3 | New grades on Today | P1 | an assignment graded in the last day stands on Today with its mark | .1 | not started |
 | .4 | Percentages from Moodle's column | P2 | they stand there locked, and replace yours once, with a notice | a unit that shows the column | left out |
@@ -64,7 +64,7 @@ P-33 was shown to the owner in plan 6 and dropped, so its number is not used aga
 
 ## .1 · Every mark of a unit
 
-1. **Status**: not started.
+1. **Status**: built, 2027-01-01. Checked by the tests named in point 6 and by breaking the code on purpose in 15 places, each noticed by a test. Not checked: three units beside Moodle, which is the owner's look.
 2. **Waits for**: nothing; P-34 is stored.
 3. **Files**: new `src/core/grades.ts`, `src/store/grades.ts`, `src/pages/Grades.tsx`. Changed: `src/connectors/` (`moodle-grades`, `moodle`, `moodle.fixture`), `src/core/` (`jobs`, `deadlines`), `src/store/` (`database`, `moodle`, `material`), `src/pages/` (`Unit`, texts, styles), their tests, `src/sync/run.test.ts`, `tests/screens/`, `docs/agents/validation.md`.
 4. **Change** (P-05, P-21, P-23 rule 1, P-34, S-06, D-05, D-07, D-20):
