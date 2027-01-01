@@ -34,6 +34,7 @@ Status: *canonical* is current and authoritative; *historical* is kept as a reco
 | In which steps Today, the language, the time zone and signing in again by itself are built, and how each is checked | [plans/2026-12-29-today-settings-sign-in.md](plans/2026-12-29-today-settings-sign-in.md) | canonical |
 | In which steps the page of a unit, its material and Ed lessons are built, and how each is checked | [plans/2026-12-30-unit-material.md](plans/2026-12-30-unit-material.md) | canonical |
 | In which steps Ed's dates, quizzes and code tasks and correcting a match are built, and how each is checked | [plans/2026-12-31-ed-dates-quizzes-match.md](plans/2026-12-31-ed-dates-quizzes-match.md) | canonical |
+| In which steps the grades of a unit, the course total and new grades on Today are built, and how each is checked | [plans/2027-01-01-grades-course-total.md](plans/2027-01-01-grades-course-total.md) | canonical |
 | Which tasks exist and their state | [plans/task-index.md](plans/task-index.md) | canonical |
 | What each task did | [progress/](progress/README.md) | historical (one record per task) |
 
