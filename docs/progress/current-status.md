@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2027-01-01 (UD-20 built, waits for the owner's look)
+Updated: 2027-01-01 (UD-20 merged into local `main`, not signed off)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 
@@ -18,7 +18,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Waiting on you
 
-- UD-20.1: load the extension from the worktree of UD-20 and compare Deadlines with before: every Moodle deadline should stand where it stood. UD-20.2: open one finished and one open quiz beside Ed, and say how long a full sync takes. UD-20.3: open a code task you handed in beside Ed, if there is one with tests or feedback. Put off by the owner on 2027-01-01 ("目前没有ed题，我们之后再测吧"): there is nothing on Ed to compare with now. UD-20 is not signed off and stays on its branch until then.
+- UD-20.1: load the extension and compare Deadlines with before: every Moodle deadline should stand where it stood. UD-20.2: open one finished and one open quiz beside Ed, and say how long a full sync takes. UD-20.3: open a code task you handed in beside Ed, if there is one with tests or feedback. Put off by the owner on 2027-01-01 ("目前没有ed题，我们之后再测吧"): there is nothing on Ed to compare with now. UD-20 is merged into the local `main` at the owner's word ("先合并，测验和代码题以后再测"); it is not signed off, and `main` is not pushed.
 - May the extension ask for one more permission, `webRequest`, only to name the site a refused PDF lies on (D-22)? Without it the page says only that Unidock may not read that site.
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed a done mark cannot be undone, on Moodle a read mark cannot. The "Mark read" button waits for it.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.
@@ -26,7 +26,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Next steps
 
-1. The owner's look at plan 6 and, with sign-off, its merge. Then plan the next one: grades with the course total (plan 6, "Later plans").
+1. Plan the next one: grades with the course total (plan 6, "Later plans").
 2. Rerun probe E6 (exam timetable) once exams are published.
 3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 
@@ -34,8 +34,8 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-20 Plan 6: Ed's dates, quizzes and code, and fixing a match](2027-01-01-ud20-ed-dates-quizzes-code.md)
 - [UD-19 Plan 5: the page of a unit, its material and Ed lessons](2026-12-31-ud19-unit-material.md)
 - [UD-18 Plan 4: Today, language and time zone, signing in again by itself](2026-12-30-ud18-today-settings-sign-in.md)
 - [UD-17 Plan 3: work with a mark leaves Overdue](2026-12-29-ud17-marks-and-done.md)
 - [UD-16 Show Moodle's pictures that lie on its file store](2026-12-29-ud16-moodle-pictures.md)
-- [UD-15 Plan 2: announcements and this semester's units](2026-12-27-ud15-announcements.md)
