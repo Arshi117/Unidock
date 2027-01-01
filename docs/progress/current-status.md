@@ -18,7 +18,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Waiting on you
 
-- UD-20.1: load the extension from the worktree of UD-20 and compare Deadlines with before: every Moodle deadline should stand where it stood. UD-20.2: open one finished and one open quiz beside Ed, and say how long a full sync takes. Before UD-20.3: a yes to a read-only look at one finished code task on Ed.
+- UD-20.1: load the extension from the worktree of UD-20 and compare Deadlines with before: every Moodle deadline should stand where it stood. UD-20.2: open one finished and one open quiz beside Ed, and say how long a full sync takes. UD-20.3: build it without the starter code, which cannot be read (plan 6, "Found on the way"), or drop it.
 - May the extension ask for one more permission, `webRequest`, only to name the site a refused PDF lies on (D-22)? Without it the page says only that Unidock may not read that site.
 - May the done and read marks be tried once on your own Moodle and Ed account (P-15, P-06)? On Ed a done mark cannot be undone, on Moodle a read mark cannot. The "Mark read" button waits for it.
 - Turn on private vulnerability reporting on GitHub (repo Settings, the security page): `SECURITY.md` sends people there, and it was off on 2026-12-22.

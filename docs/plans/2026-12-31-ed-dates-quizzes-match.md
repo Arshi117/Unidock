@@ -31,7 +31,7 @@
 |---|---|---|---|---|---|
 | .1 | Dates of Ed lessons are deadlines | P0 | a lesson with a date stands in Deadlines, on Today and in the number on the icon; one without has "Mark done" | P-32, stored | built, waits for the owner's look |
 | .2 | Quizzes of Ed are read in Unidock | P1 | a quiz slide shows its questions, own answers and what was right | a look, done | built, waits for the owner's look |
-| .3 | Code tasks of Ed are read in Unidock | P1 | a code slide shows its starter code and the last result | .2 | not started |
+| .3 | Code tasks of Ed are read in Unidock | P1 | a code slide shows its starter code and the last result | the owner's word on the starter code | stopped before building |
 | .4 | Fix the match with Ed | P1 | "More", "Fix the match with Ed" on the page of a unit, and it stays that way | — | dropped |
 
 **Why this order**: .1 comes first because a missed deadline is the worst mistake Unidock can make (P-20). **.2 is the riskiest**: it asks Ed for something Unidock has never read, in a form known only by a few field names, and many more requests come with it. If it fails, .3 most likely fails too, while .1 stands.
@@ -92,8 +92,8 @@
 
 ## .3 · Code tasks of Ed are read in Unidock
 
-1. **Status**: not started.
-2. **Waits for**: .2, and the owner's yes to a look at one finished code task, for names and kinds of fields only.
+1. **Status**: stopped before building, 2027-01-01. The starter code cannot be read without changing something on Ed ("Found on the way").
+2. **Waits for**: the owner's word on going on without the starter code. The yes to a look at one finished code task came on 2027-01-01 ("同意查看").
 3. **Files**: the same as .2.
 4. **Change** (S-07, P-12, P-14, D-06, D-08):
    - Below its instructions a code slide shows the starter code, by file when there are several, and the last submission: how many tests passed, and the feedback. Without one: "Nothing submitted yet". The button is "Open the code on Ed".
@@ -161,5 +161,9 @@ Dropped by the owner on 2026-12-31. What follows is kept for the day it is neede
   - Whether an answer is right is a field of the answer, and Ed's own page shows right and wrong by it.
   - A limit to the attempts is a property of the lesson (`kind`, `attempts`, `attempts_remaining`). Only when all three clearly say "none" are questions asked for.
   - How each lesson stands on Ed was the same before and after, in all lists.
+- **The look at a code task on Ed (2027-01-01, the same way, one finished task).**
+  - Ed's answer about the task holds its instructions and settings, but **no starter code**. Probe E2d says it does; it had only looked at whether the request was answered. In Ed's own public web program the files come over a live connection to a workspace, which starts with a request that is not a plain read (`POST /challenges/{id}/connect`). Whether that creates something on Ed is unknown, so Unidock does not do it (R-09).
+  - The list of the owner's own submissions can be read: time, state, feedback, and how many tests passed of how many. The task looked at had no tests, so both numbers were empty; E5 saw them filled.
+  - How each lesson stands on Ed was the same before and after.
 - Of a kind of question that Unidock does not know not even the words are kept: some kinds have the solution among them.
 - An answer changed on Ed without a change in how the lesson or the slide stands is seen when the student opens the lesson, or after a week. Asking each time would cost two requests for every quiz in every sync.
