@@ -11,7 +11,7 @@ import type {
   SavedUnit,
   Tick,
 } from '../core/deadlines';
-import type { SavedGrades } from '../core/grades';
+import type { SavedGrades, SavedWorth } from '../core/grades';
 import type { Job, MaterialJob } from '../core/jobs';
 import type {
   LessonList,
@@ -124,6 +124,8 @@ export type Database = Dexie & {
   materialJobs: EntityTable<MaterialJob, 'id'>;
   /** What the grade page of each unit says, by the unit. */
   grades: EntityTable<SavedGrades, 'id'>;
+  /** What its parts are worth, as the student saved it (P-23). */
+  worths: EntityTable<SavedWorth, 'id'>;
 };
 
 /**
@@ -186,6 +188,7 @@ export async function openDatabase(): Promise<Database> {
         }),
     );
   database.version(16).stores({ grades: 'id' });
+  database.version(17).stores({ worths: 'id' });
   await database.open();
   return database;
 }

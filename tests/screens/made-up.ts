@@ -14,7 +14,12 @@ import {
   unreadUnits,
   withLessons as withLessonRows,
 } from '../../src/core/deadlines';
-import type { GradeItem, SavedGrades } from '../../src/core/grades';
+import {
+  type GradeItem,
+  partsOf,
+  type SavedGrades,
+  worthToSave,
+} from '../../src/core/grades';
 import {
   type EdShelf,
   type LessonList,
@@ -1321,6 +1326,21 @@ const GRADES: SavedGrades = {
     grade('Essay on the tides', 'assign', undefined, 100),
   ],
 };
+/** With percentages that the student saved, in the order of the parts. */
+const withWorth =
+  (percents: readonly number[], items = GRADES.items) =>
+  (usual: UnitPage): UnitPage => ({
+    ...usual,
+    grades: { ...GRADES, items },
+    worth: worthToSave(
+      GRADES.id,
+      items,
+      partsOf(items).flatMap(({ id }, n) => {
+        const percent = percents[n];
+        return percent === undefined ? [] : { part: id, percent };
+      }),
+    ),
+  });
 const withGrades = (change: Partial<SavedGrades>) => (usual: UnitPage) => ({
   ...usual,
   grades: { ...GRADES, ...change },
@@ -1561,6 +1581,30 @@ export const ONE_SCREENS = {
     grades: { id: GRADES.id, items: [], unread: true },
   })),
   unitGradesOld: one({}, withGrades({ readAt: YESTERDAY, unread: true })),
+  /** What the parts are worth: in no name, all saved, 40% in all, one new. */
+  unitGradesPlain: one(
+    {},
+    withGrades({
+      items: [
+        ...GRADES.items.filter(({ name }) => !/%|^Weekly/.test(name)),
+        grade('Only quiz', 'quiz', '4.00', 5),
+      ],
+    }),
+  ),
+  unitGradesWorth: one({}, withWorth([25, 15, 15, 5, 0, 40])),
+  unitGradesShort: one({}, withWorth([15, 25, 0, 0, 0, 0])),
+  unitGradesNew: one({}, withWorth([25, 15, 15, 5, 0])),
+  unitGradesOpen: one(
+    {},
+    withWorth(
+      [40, 60],
+      [
+        grade('Essay', 'assign', undefined, 100),
+        grade('Exam', undefined, undefined, 50),
+      ],
+    ),
+  ),
+  unitGradesFault: one(),
   /** The same unit with its lessons on Ed. */
   unitLessons: one({}, withLessons()),
   unitLessonsReading: one({}, withLessons()),

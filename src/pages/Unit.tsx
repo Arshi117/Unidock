@@ -365,6 +365,8 @@ export function Unit({
         ) : part === 'grades' ? (
           <Grades
             grades={page.grades}
+            worth={page.worth}
+            save={(parts) => send({ type: 'saveWorth', unit: unit.id, parts })}
             path={gradesPath(unit)}
             updating={isOver ? pressed : updating}
           />

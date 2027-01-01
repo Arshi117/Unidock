@@ -1,3 +1,4 @@
+import { mayBeSaved, type PartWorth } from './grades';
 import {
   type EdShelf,
   mayReadLesson,
@@ -151,6 +152,15 @@ export type Command =
       readonly item: string;
       readonly done: boolean;
     }
+  /**
+   * The student saved what the parts of a unit are worth (A-20). It is kept in
+   * Unidock only.
+   */
+  | {
+      readonly type: 'saveWorth';
+      readonly unit: UnitKey;
+      readonly parts: readonly PartWorth[];
+    }
   /** The student chose something in Settings (S-09). */
   | (Readonly<{ type: 'changeSetting' }> & SettingChange);
 
@@ -165,6 +175,25 @@ const isMarkable = (value: unknown): value is string =>
   isItem(value) || (typeof value === 'string' && /^ed:[1-9]\d*$/.test(value));
 const isNumber = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) > 0;
+/** Percentages of different parts that may stand together, or undefined. */
+function readWorth(value: unknown): PartWorth[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const found = value.flatMap((one: unknown): PartWorth | [] => {
+    if (typeof one !== 'object' || one === null) return [];
+    if (!('part' in one) || !('percent' in one)) return [];
+    const { part, percent } = one;
+    return typeof part === 'string' &&
+      /^((item|group):[1-9]\d*|quizzes|attendance|other)$/.test(part) &&
+      typeof percent === 'number'
+      ? { part, percent }
+      : [];
+  });
+  const isWhole =
+    found.length === value.length &&
+    new Set(found.map(({ part }) => part)).size === found.length &&
+    mayBeSaved(found.map(({ percent }) => percent));
+  return isWhole ? found : undefined;
+}
 /** A name that nobody else listens to. */
 const isChannel = (value: unknown): value is string =>
   typeof value === 'string' &&
@@ -185,6 +214,13 @@ export function readCommand(message: unknown): Command | undefined {
     const { item, done } = message;
     return isMarkable(item) && typeof done === 'boolean'
       ? { type: 'markDone', item, done }
+      : undefined;
+  }
+  if (message.type === 'saveWorth') {
+    if (!('unit' in message) || !('parts' in message)) return undefined;
+    const parts = readWorth(message.parts);
+    return isUnitKey(message.unit) && parts
+      ? { type: 'saveWorth', unit: message.unit, parts }
       : undefined;
   }
   if (message.type === 'changeSetting') {

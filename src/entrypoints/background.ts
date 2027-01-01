@@ -25,6 +25,7 @@ import { badgeTitle, texts } from '../pages/texts';
 import { readAnnouncements } from '../store/announcements';
 import { openDatabase } from '../store/database';
 import { moveAnyUnit, readEdState, readEdSyncState } from '../store/ed';
+import { saveWorth } from '../store/grades';
 import { findSites, readEdShelf, readShelf } from '../store/material';
 import {
   checkAccount,
@@ -429,6 +430,8 @@ export default defineBackground(() => {
     else if (command.type === 'markDone') {
       await markDone(await database, command.item, command.done, now());
       await showBadge();
+    } else if (command.type === 'saveWorth') {
+      await saveWorth(await database, command.unit, command.parts);
     } else if (command.type === 'changeSetting') {
       await changeSetting(await database, command);
       // Its words follow the language.

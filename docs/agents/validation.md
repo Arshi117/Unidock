@@ -85,6 +85,7 @@ Each check is listed as: name, command, what it proves, when to run it.
   - what each state says and what it must not say; the page keeps to the extension's own content rules and reaches no address outside;
   - Today shows of the next 7 days what Deadlines shows, and no state of it says a word on grades, which it does not show yet;
   - the grades of a unit show each part with its mark, highest mark and feedback, and no grades, no grade page and a page that was not read are three different sentences;
+  - percentages are typed and saved by keyboard, count only after "Save", and the page says when the total is missing or not complete;
   - the page of a unit says what was not read, what is not open and what is gone, and leads to Moodle or Ed for what Unidock does not show.
 - The page is shown by a test page (`tests/screens/main.tsx`), not by the loaded extension, because the state, the clock and the language cannot be set there. So loading, the icon, updating and real syncs are still tried by hand, and likeness to the mock is judged by the owner.
 

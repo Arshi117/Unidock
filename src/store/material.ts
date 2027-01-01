@@ -6,7 +6,7 @@ import {
   type Tick,
   withLessons,
 } from '../core/deadlines';
-import type { SavedGrades } from '../core/grades';
+import type { SavedGrades, SavedWorth } from '../core/grades';
 import { planMaterial } from '../core/jobs';
 import {
   type Ask,
@@ -69,6 +69,8 @@ export type UnitPage = Readonly<{
   ed?: EdShelf;
   /** Its marks, once its grade page was asked for. */
   grades?: SavedGrades;
+  /** What its parts are worth, once the student saved that. */
+  worth?: SavedWorth;
   /** All that the student marked done, of whatever unit. */
   ticks: readonly Tick[];
   /** Its deadlines on both sites, once one of them was read. */
@@ -128,17 +130,27 @@ export async function readUnit(
       .toArray(),
   };
   const ids = own.items.map(({ id }) => id);
-  const [dates, ticks, material, announcements, feeds, shelf, lessons, grades] =
-    await Promise.all([
-      database.dates.filter(({ itemId }) => ids.includes(itemId)).toArray(),
-      database.ticks.toArray(),
-      unit && database.material.get(moodleUnit(unit.id)),
-      database.announcements.where('unit').anyOf(keys).toArray(),
-      database.feeds.bulkGet(keys),
-      unit && readShelf(database, unit.id),
-      course && readEdShelf(database, course.id),
-      unit && database.grades.get(moodleUnit(unit.id)),
-    ]);
+  const [
+    dates,
+    ticks,
+    material,
+    announcements,
+    feeds,
+    shelf,
+    lessons,
+    grades,
+    worth,
+  ] = await Promise.all([
+    database.dates.filter(({ itemId }) => ids.includes(itemId)).toArray(),
+    database.ticks.toArray(),
+    unit && database.material.get(moodleUnit(unit.id)),
+    database.announcements.where('unit').anyOf(keys).toArray(),
+    database.feeds.bulkGet(keys),
+    unit && readShelf(database, unit.id),
+    course && readEdShelf(database, course.id),
+    unit && database.grades.get(moodleUnit(unit.id)),
+    unit && database.worths.get(moodleUnit(unit.id)),
+  ]);
   const onMoodle =
     last && unit?.lists
       ? deadlineLists(
@@ -165,6 +177,7 @@ export async function readUnit(
     ...(shelf ? { shelf } : {}),
     ...(lessons ? { ed: lessons } : {}),
     ...(grades ? { grades } : {}),
+    ...(worth ? { worth } : {}),
     ticks,
     ...(deadlines ? { deadlines } : {}),
     news: listAnnouncements({
@@ -197,6 +210,7 @@ const tablesOf = (database: Database) => [
   database.quizzes,
   database.tasks,
   database.grades,
+  database.worths,
 ];
 
 /** Calls `show` now and after every change. Gives back how to stop. */

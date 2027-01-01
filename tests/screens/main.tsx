@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import type { Announcements } from '../../src/core/announcements';
 import type { Tick } from '../../src/core/deadlines';
+import { type SavedWorth, worthToSave } from '../../src/core/grades';
 import { readSettings } from '../../src/core/settings';
 import { pointInTime } from '../../src/core/time';
 import type { Move, UnitKey } from '../../src/core/units';
@@ -51,6 +52,8 @@ let showStocks = () => {};
 /** The texts the student has opened, and how the page learns of it. */
 const opened = new Set<string>();
 let showOne = () => {};
+/** What the student saved of the unit's parts. */
+let worth: SavedWorth | undefined;
 
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
@@ -103,7 +106,12 @@ const show = () =>
           const one: Partial<Record<UnitKey, UnitPage>> =
             saved && 'one' in saved ? (saved.one as object) : {};
           const page = one[key];
-          show(page && afterReading(page, opened));
+          show(
+            page && {
+              ...afterReading(page, opened),
+              ...(worth ? { worth } : {}),
+            },
+          );
         };
         showOne();
         return () => {};
@@ -112,6 +120,15 @@ const show = () =>
         sent.push(command.type);
         if (/fault/i.test(screen) && command.type !== 'opened')
           throw new Error('made up');
+        if (command.type === 'saveWorth') {
+          const { unit, parts } = command;
+          const saved = overview();
+          const { [unit]: page } = (
+            saved && 'one' in saved ? saved.one : {}
+          ) as Partial<Record<UnitKey, UnitPage>>;
+          worth = worthToSave(unit, page?.grades?.items ?? [], parts);
+          return showOne();
+        }
         if (command.type === 'readItem') {
           if (screen === 'unitReading') return new Promise(() => {});
           opened.add(command.item);

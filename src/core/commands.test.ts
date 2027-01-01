@@ -272,3 +272,37 @@ test('one unit is read alone only by its key', () => {
   for (const unit of [undefined, 101, '101', 'moodle:0', 'moodle:1 or 2'])
     expect(readCommand({ ...alone, unit })).toBeUndefined();
 });
+
+test('percentages are saved only for parts of a unit, each once, 100 at most', () => {
+  const save = {
+    type: 'saveWorth',
+    unit: 'moodle:101',
+    parts: [
+      { part: 'item:7', percent: 12.5 },
+      { part: 'group:20', percent: 0 },
+      { part: 'quizzes', percent: 87.5 },
+    ],
+  };
+  expect(readCommand({ ...save, more: 1 })).toEqual(save);
+  expect(
+    readCommand({
+      ...save,
+      parts: [{ part: 'other', percent: 5, more: 1 }],
+    }),
+  ).toEqual({ ...save, parts: [{ part: 'other', percent: 5 }] });
+  for (const wrong of [
+    { unit: 101 },
+    { parts: undefined },
+    { parts: 'quizzes' },
+    { parts: [null] },
+    { parts: [{ part: 'quizzes' }] },
+    { parts: [{ part: 'exams', percent: 5 }] },
+    { parts: [{ part: 'quizzes', percent: '5' }] },
+    { parts: [{ part: 'quizzes', percent: -5 }] },
+    { parts: [{ part: 'quizzes', percent: Number.NaN }] },
+    { parts: [{ part: 'quizzes', percent: 101 }] },
+    { parts: [...save.parts, { part: 'other', percent: 1 }] },
+    { parts: ['quizzes', 'quizzes'].map((part) => ({ part, percent: 5 })) },
+  ])
+    expect(readCommand({ ...save, ...wrong })).toBeUndefined();
+});

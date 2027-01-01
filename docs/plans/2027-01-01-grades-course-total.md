@@ -36,7 +36,7 @@ P-33 was shown to the owner in plan 6 and dropped, so its number is not used aga
 | | Task | Priority | What can be seen when it is done | Waits for | Status |
 |---|---|---|---|---|---|
 | .1 | Every mark of a unit | P0 | "Grades" on the page of a unit: all items, marks, groups and feedback | P-34, stored | built |
-| .2 | Percentages, and the total so far | P0 | check or add the percentages once, and see "Course total so far" | .1; P-35, stored | not started |
+| .2 | Percentages, and the total so far | P0 | check or add the percentages once, and see "Course total so far" | .1; P-35, stored | built |
 | .3 | New grades on Today | P1 | an assignment graded in the last day stands on Today with its mark | .1 | not started |
 | .4 | Percentages from Moodle's column | P2 | they stand there locked, and replace yours once, with a notice | a unit that shows the column | left out |
 
@@ -80,7 +80,7 @@ P-33 was shown to the owner in plan 6 and dropped, so its number is not used aga
 
 ## .2 · Percentages, and the total so far
 
-1. **Status**: not started.
+1. **Status**: built, 2027-01-01. Checked by the tests named in point 6 and by breaking the code on purpose in 17 places; 13 were noticed at once, three after a test was added, and one showed a line that did nothing, which was taken out. Also changed, beyond point 3: `src/pages/Unit.tsx`, two lines that hand the percentages to "Grades". Not checked: two units worked out on paper, which is the owner's.
 2. **Waits for**: .1; P-35 is stored.
 3. **Files**: `src/core/` (`grades`, `commands`), `src/store/` (`database`, `grades`, `material`), `src/entrypoints/background.ts`, `src/pages/` (`Grades`, texts, styles), their tests, `tests/screens/`.
 4. **Change** (P-17, P-23 rules 2, 3 and 5, P-35, A-20, D-12):

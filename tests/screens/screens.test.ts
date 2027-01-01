@@ -565,6 +565,18 @@ describe.concurrent('every state', () => {
       expect(await findings(page)).toEqual([]);
     });
 
+  for (const width of [1440, 900, 640, 320])
+    test(`the total and the form for percentages fit into a window of ${width} px`, async ({
+      open,
+    }) => {
+      const page = await open('unitGradesWorth', { width, height: 720 });
+      expect(await wide(page)).toBe(false);
+      await button(page, 'Change percentages').press('Enter');
+      await page.locator('.percent input').first().fill('101');
+      expect(await wide(page)).toBe(false);
+      expect(await findings(page)).toEqual([]);
+    });
+
   for (const width of [900, 320])
     test(`a quiz fits into a window of ${width} px`, async ({ open }) => {
       const page = await open('unitQuiz', {
@@ -2348,7 +2360,7 @@ describe.concurrent('the page of a unit', () => {
   const gradeRows = async (page: Page) =>
     (await page.locator('.grade:visible').allInnerTexts()).map((text) =>
       text
-        .replace(/Score\s*/, '')
+        .replace(/(Worth|Score|Points)\s*/g, '')
         .replace(/\s*\/\s*/, ' / ')
         .split(/\s*\n\s*/)
         .filter(Boolean)
@@ -2449,6 +2461,146 @@ describe.concurrent('the page of a unit', () => {
       link: true,
       busy: false,
     });
+  });
+
+  const note = (page: Page) => page.locator('.grades .note').allInnerTexts();
+  const total = async (page: Page) =>
+    (await page.locator('.total').innerText()).split(/\s*\n\s*/);
+
+  test('percentages are checked, typed and saved by keyboard, and only then there is a total (P-23, P-35)', async ({
+    open,
+  }) => {
+    const page = await open('unit', { at: 'unit/moodle:1/grades' });
+    expect(await note(page)).toEqual([
+      expect.stringMatching(
+        /^Some names say what a part is worth\. Check the numbers and save them to see your total\./,
+      ),
+    ]);
+    await button(page, 'Add percentages').press('Enter');
+    const fields = page.locator('.percent input');
+    const first = page.getByLabel(
+      'Shore survey report (25%), percent of the unit',
+    );
+    await first.and(page.locator(':focus')).waitFor();
+    expect(
+      await fields.evaluateAll((all) =>
+        all.map((one) => (one as HTMLInputElement).value),
+      ),
+    ).toEqual(['25', '', '', '', '', '']);
+    const said = page.locator('.grades [role=status]');
+    // A part with one item is called as its row is.
+    await page.getByLabel('Essay on the tides, percent of the unit').waitFor();
+    expect(await said.innerText()).toBe('Adds up to 25% so far');
+    expect(await page.getByText('From the name').count()).toBe(1);
+    // Filled in is not saved.
+    await page.getByRole('button', { name: 'Cancel' }).press('Enter');
+    await button(page, 'Add percentages').and(page.locator(':focus')).waitFor();
+    expect(await page.locator('.total').count()).toBe(0);
+
+    await page.keyboard.press('Enter');
+    await first.and(page.locator(':focus')).waitFor();
+    for (const percent of ['25', '15', '15,5', '4.5', '', '40']) {
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.press('Delete');
+      await page.keyboard.type(percent);
+      // Past the group's own button to the next field.
+      for (let i = 0; i < 4; i += 1) {
+        await page.keyboard.press('Tab');
+        if (await page.locator('.percent input:focus').count()) break;
+      }
+    }
+    expect(await said.innerText()).toBe('Adds up to 100% so far');
+    expect(await page.getByText('From the name').count()).toBe(0);
+    await fields.last().press('Enter');
+    await page.locator('.total').waitFor();
+    expect(await focused(page)).toBe('Grades');
+    expect((await total(page)).slice(0, 2)).toEqual([
+      'Course total so far',
+      expect.stringMatching(/^37\.\d ?\/ 100$/),
+    ]);
+    expect(await note(page)).toEqual([]);
+    await button(page, 'Change percentages').press('Enter');
+    expect(await fields.nth(2).inputValue()).toBe('15.5');
+    expect(await page.getByText('From the name').count()).toBe(0);
+  });
+
+  test('the total adds what each mark brings, and says how much is marked', async ({
+    open,
+  }) => {
+    const page = await open('unitGradesWorth');
+    expect(await total(page)).toEqual([
+      'Course total so far',
+      '37.7 / 100',
+      '50% of the unit is marked',
+      '1 mark is not in points or has no highest mark, so it is not in the total.',
+    ]);
+    expect(await note(page)).toEqual([]);
+    const rows = await gradeRows(page);
+    expect(rows[1]).toMatch(
+      /^Shore survey report \(25%\) \| 25% \| 62\.5 \/ 80 \| 19\.5/,
+    );
+    expect(rows.slice(2, 6)).toEqual([
+      'Quizzes | 5 of 6 marked | 15% | 34.75 / 50 | 8.7',
+      'Labs in the field | 2 of 3 marked | 15% | 14 / 20 | 5.3',
+      'Mud cores | 7.5% | 14 / 20 | 5.3 | Label every core.',
+      'Salt wedge | 7.5% | Not marked',
+    ]);
+    expect(rows.at(-1)).toBe('Essay on the tides | 40% | Not marked');
+  });
+
+  test('a total that is not complete, not there yet or not possible says so', async ({
+    open,
+  }) => {
+    const short = await open('unitGradesShort');
+    expect((await total(short))[1]).toBe('26.2 / 100');
+    expect(await note(short)).toEqual([
+      'The percentages add up to 40%, so the total is not complete.',
+    ]);
+    const unmarked = await open('unitGradesOpen');
+    expect(await total(unmarked)).toEqual([
+      'Course total so far',
+      'Nothing marked yet',
+    ]);
+    const added = await open('unitGradesNew');
+    expect(await added.locator('.total').count()).toBe(0);
+    expect(await note(added)).toEqual([
+      expect.stringMatching(/^A part has no percentage yet\./),
+    ]);
+    const plain = await open('unitGradesPlain');
+    expect(await note(plain)).toEqual([
+      expect.stringMatching(
+        /^Moodle doesn’t show what each part is worth in this unit\./,
+      ),
+    ]);
+    await button(plain, 'Add percentages').press('Enter');
+    await plain.getByLabel('Only quiz, percent of the unit').waitFor();
+  });
+
+  test('percentages that cannot be right are not saved, and a failed save keeps them', async ({
+    open,
+  }) => {
+    const page = await open('unitGradesFault');
+    await button(page, 'Add percentages').press('Enter');
+    const fields = page.locator('.percent input');
+    const said = page.locator('.grades [role=status]');
+    for (const [typed, says] of [
+      ['-5', 'A percentage is a number from 0 to 100.'],
+      ['120', 'A percentage is a number from 0 to 100.'],
+      [
+        '80.5',
+        'The percentages add up to 105.5%. No more than 100% can be saved.',
+      ],
+    ] as const) {
+      await fields.nth(1).fill(typed);
+      await button(page, 'Save').press('Enter');
+      expect(await said.innerText()).toBe(says);
+    }
+    await fields.nth(1).fill('75');
+    await button(page, 'Save').press('Enter');
+    await page
+      .getByText('The percentages could not be saved. Please try again.')
+      .waitFor();
+    expect(await fields.nth(1).inputValue()).toBe('75');
   });
 
   test('a unit that is only on Ed has no grades, also by their address', async ({

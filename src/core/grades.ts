@@ -10,6 +10,9 @@ import type { UnitKey } from './units';
  *   sum.
  * - Every item belongs to exactly one part, and a part has one percentage
  *   (P-34).
+ * - Only percentages that the student saved count, and only when every part has
+ *   one. What a name says is at most filled in (P-35).
+ * - A mark that is in no sum never makes the others count more.
  * - Moodle's own totals, a rank, an average and whoever graded are not kept.
  */
 
@@ -103,11 +106,33 @@ function placeOf(item: GradeItem): Pick<GradePart, 'id' | 'name'> {
   return { id: kind, name: { kind } };
 }
 
-/** The parts of a unit, each where its first item stands on Moodle's page. */
-export function partsOf(items: readonly GradeItem[]): GradePart[] {
+/** What the student saved of one part, and which items stood in it then. */
+export type SavedPart = Readonly<{
+  id: string;
+  name?: GradePart['name'];
+  items: readonly number[];
+  percent: number;
+}>;
+/** The percentages that the student saved for one unit. No sync writes them. */
+export type SavedWorth = Readonly<{ id: UnitKey; parts: readonly SavedPart[] }>;
+
+/**
+ * The parts of a unit, each where its first item stands on Moodle's page. Once
+ * percentages are saved, an item stays in its part whatever its name becomes,
+ * and only a new one is sorted (P-34).
+ */
+export function partsOf(
+  items: readonly GradeItem[],
+  worth?: SavedWorth,
+): GradePart[] {
+  const stays = new Map(
+    (worth?.parts ?? []).flatMap((part) =>
+      part.items.map((item) => [item, part] as const),
+    ),
+  );
   const parts = new Map<string, GradePart>();
   for (const item of items) {
-    const { id, name } = placeOf(item);
+    const { id, name } = stays.get(item.id) ?? placeOf(item);
     const part = parts.get(id);
     parts.set(id, { id, name, items: part ? [...part.items, item] : [item] });
   }
@@ -130,4 +155,120 @@ export function sumOf(
   const add = (key: 'points' | 'max') =>
     counted.reduce((sum, item) => sum + item[key], 0);
   return { marked, points: add('points'), max: add('max') };
+}
+
+/** What the name of a part says it is worth, for the student to check (P-35). */
+export function percentInName({ items }: GradePart): number | undefined {
+  const [found, ...more] = percentagesIn(items[0].name);
+  return found !== undefined && more.length === 0 && found > 0 && found <= 100
+    ? found
+    : undefined;
+}
+
+/** What the student typed for one part. */
+export type PartWorth = Readonly<{ part: string; percent: number }>;
+/** Without the small errors that come from adding numbers like 33.3. */
+export const sumOfPercents = (percents: readonly number[]) =>
+  Math.round(percents.reduce((sum, one) => sum + one, 0) * 1e6) / 1e6;
+const isPercent = (value: number) => value >= 0 && value <= 100;
+/** Each is from 0 to 100, and together they are no more than 100. */
+export const mayBeSaved = (percents: readonly number[]) =>
+  percents.every(isPercent) && isPercent(sumOfPercents(percents));
+
+/** A percentage as the student typed it. Empty is 0, and else no guess. */
+export function readPercent(typed: string): number | undefined {
+  const text = typed.trim().replace(/ ?%$/, '').replace(',', '.');
+  if (text === '') return 0;
+  const value = /^\d{1,3}(\.\d{1,4})?$/.test(text) ? Number(text) : Number.NaN;
+  return isPercent(value) ? value : undefined;
+}
+
+/**
+ * What to save when the student pressed "Save". The parts are made anew from
+ * the names as they are now. One that the student did not see has no
+ * percentage, so that the total waits for it.
+ */
+export function worthToSave(
+  id: UnitKey,
+  items: readonly GradeItem[],
+  given: readonly PartWorth[],
+): SavedWorth {
+  const percents = new Map(given.map(({ part, percent }) => [part, percent]));
+  return {
+    id,
+    parts: partsOf(items).flatMap((part) => {
+      const percent = percents.get(part.id);
+      return percent === undefined
+        ? []
+        : {
+            id: part.id,
+            ...(part.name ? { name: part.name } : {}),
+            items: part.items.map((item) => item.id),
+            percent,
+          };
+    }),
+  };
+}
+
+/** What an item or a part is worth in the unit, and the points it brings. */
+export type Worth = Readonly<{ worth?: number; brings?: number }>;
+export type Total = Readonly<{
+  /** By the part; missing where the student gave no percentage. */
+  parts: ReadonlyMap<string, Worth>;
+  /** By the item. Inside a part each counts by its highest mark. */
+  items: ReadonlyMap<number, Worth>;
+  /** What all percentages add up to. */
+  sum: number;
+  /** Some part has no percentage, so there is no total yet. */
+  isPartly: boolean;
+  /** The total so far, and how much of the unit is marked. */
+  points: number;
+  marked: number;
+  /** How many marks are in no sum, though their part is worth something. */
+  leftOut: number;
+}>;
+
+/** The course total so far (P-23 rule 2). */
+export function totalOf(
+  parts: readonly GradePart[],
+  { parts: saved }: SavedWorth,
+): Total {
+  const percents = new Map(saved.map(({ id, percent }) => [id, percent]));
+  const ofParts = new Map<string, Worth>();
+  const ofItems = new Map<number, Worth>();
+  let points = 0;
+  let marked = 0;
+  let leftOut = 0;
+  for (const part of parts) {
+    const percent = percents.get(part.id);
+    if (percent === undefined) continue;
+    const whole = part.items.reduce((sum, { max = 0 }) => sum + max, 0);
+    let brings: number | undefined;
+    for (const item of part.items) {
+      const worth = whole > 0 ? (percent * (item.max ?? 0)) / whole : undefined;
+      if (item.mark !== undefined && isInPoints(item) && worth !== undefined) {
+        const own = (worth * item.points) / item.max;
+        brings = (brings ?? 0) + own;
+        marked += worth;
+        ofItems.set(item.id, { worth, brings: own });
+        continue;
+      }
+      if (item.mark !== undefined && percent > 0) leftOut += 1;
+      if (worth !== undefined && item.max) ofItems.set(item.id, { worth });
+    }
+    points += brings ?? 0;
+    ofParts.set(part.id, {
+      worth: percent,
+      ...(brings === undefined ? {} : { brings }),
+    });
+  }
+  return {
+    parts: ofParts,
+    items: ofItems,
+    sum: sumOfPercents([...ofParts.values()].map(({ worth = 0 }) => worth)),
+    isPartly: ofParts.size < parts.length,
+    points,
+    marked,
+    leftOut,
+  };
 }
