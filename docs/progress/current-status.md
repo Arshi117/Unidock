@@ -34,8 +34,8 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 At most 5, newest first; the full list is in the task index.
 
+- [UD-21 Plan 7: grades and the course total](2027-01-01-ud21-grades-course-total.md)
 - [UD-20 Plan 6: Ed's dates, quizzes and code, and fixing a match](2027-01-01-ud20-ed-dates-quizzes-code.md)
 - [UD-19 Plan 5: the page of a unit, its material and Ed lessons](2026-12-31-ud19-unit-material.md)
 - [UD-18 Plan 4: Today, language and time zone, signing in again by itself](2026-12-30-ud18-today-settings-sign-in.md)
 - [UD-17 Plan 3: work with a mark leaves Overdue](2026-12-29-ud17-marks-and-done.md)
-- [UD-16 Show Moodle's pictures that lie on its file store](2026-12-29-ud16-moodle-pictures.md)
