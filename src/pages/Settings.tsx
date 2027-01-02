@@ -40,8 +40,20 @@ export function Settings({ settings, send }: Props) {
       <Panel className="settings">
         <TimeZone zone={settings.zone} change={change} />
         <Appearance language={settings.language} change={change} />
+        <Pictures />
       </Panel>
     </>
+  );
+}
+
+/** Who is asked for the pictures of videos, before any press (P-37). */
+function Pictures() {
+  const { t } = useLook();
+  return (
+    <div className="part">
+      <h2>{t.videoPictures}</h2>
+      <p>{t.videoPicturesFrom}</p>
+    </div>
   );
 }
 

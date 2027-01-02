@@ -1,4 +1,11 @@
-import { ECHO_ORIGIN, PANOPTO_ORIGIN, YOUTUBE_ORIGIN } from './monash';
+import {
+  ECHO_ORIGIN,
+  ECHO_PICTURES,
+  PANOPTO_ORIGIN,
+  PANOPTO_PICTURES,
+  YOUTUBE_ORIGIN,
+  YOUTUBE_PICTURES,
+} from './monash';
 
 /**
  * A video as Unidock knows it: on which of the three sites, and its number
@@ -6,7 +13,8 @@ import { ECHO_ORIGIN, PANOPTO_ORIGIN, YOUTUBE_ORIGIN } from './monash';
  */
 export type Video = Readonly<
   | { on: 'youtube' | 'panopto'; id: string; start?: number }
-  | { on: 'echo360'; id: string }
+  /** `picture`: where its picture lies there, which only the list tells. */
+  | { on: 'echo360'; id: string; picture?: string }
 >;
 
 export const PLAYERS = {
@@ -32,6 +40,13 @@ const isUuid = (id: string | null): id is string =>
 /** Echo360 knows a lecture by letters, digits and a few signs. */
 export const isLectureId = (value: unknown): value is string =>
   typeof value === 'string' && /^\w[\w.:-]{0,199}$/.test(value);
+
+/**
+ * The path of a picture at Echo360. Its list names it with a host that refuses
+ * everybody, so only this part is taken over (D-23).
+ */
+export const isPicturePath = (path: string) =>
+  path.length <= 300 && /^(?:\/\w[\w.-]*){2,8}\.(?:jpe?g|png)$/i.test(path);
 
 /** "90", "90s", "1m30s" and "1h2m3s". Undefined for anything else, and for 0. */
 function seconds(written: string | null): { start?: number } {
@@ -134,6 +149,15 @@ export function originalOf(video: Video): string {
         t: start && `${start}s`,
       })
     : withQuery(`${PANOPTO_ORIGIN}/Panopto/Pages/Viewer.aspx`, { id, start });
+}
+
+/** The picture that the site has of a video (P-37), where one is known. */
+export function pictureOf(video: Video): string | undefined {
+  if (video.on === 'echo360')
+    return video.picture && ECHO_PICTURES + video.picture;
+  return video.on === 'youtube'
+    ? `${YOUTUBE_PICTURES}/vi/${video.id}/hqdefault.jpg`
+    : withQuery(`${PANOPTO_PICTURES}SessionPreviewImage`, { id: video.id });
 }
 
 /** YouTube's player tells the page around it about faults once it is asked to. */

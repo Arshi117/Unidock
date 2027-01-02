@@ -7,14 +7,17 @@ import {
   useState,
 } from 'react';
 import { itemPath, placesOf } from '../core/material';
+import type { PointInTime } from '../core/time';
 import {
+  type Lecture,
   type Recordings,
   recordingsOf,
   type Source,
   sourcesOf,
 } from '../core/videos';
 import type { UnitPage } from '../store/material';
-import { PLAYERS } from '../university/players';
+import { PLAYERS, type Video } from '../university/players';
+import { Cover } from './Cover';
 import { Heading } from './Deadlines';
 import { Ink } from './ink';
 import { useListed } from './listed';
@@ -26,6 +29,11 @@ import { fill, type Texts } from './texts';
 import { isHere } from './Viewer';
 
 const SITE = PLAYERS.echo360;
+const videoOf = ({ id, picture }: Lecture): Video => ({
+  on: 'echo360',
+  id,
+  ...(picture && { picture }),
+});
 /** Where a link to recordings stands on Moodle. */
 const linkPath = ({ id }: Recordings['links'][number]) =>
   itemPath({ id, module: 'lti' });
@@ -175,8 +183,11 @@ export function Videos({
           <p>{t.noRecordingYet}</p>
         ) : (
           <Player
-            video={{ on: 'echo360', id: lecture.id }}
+            video={videoOf(lecture)}
             name={name}
+            about={
+              lecture.at === undefined ? undefined : write.full(lecture.at)
+            }
             starts={playing === lecture.id}
             {...(online && (state === 'reading' || isOut)
               ? { instead: signIn(found?.links ?? []) }
@@ -257,22 +268,29 @@ export function Videos({
         )}
         {lectures.length > 0 && (
           <ul className="videos" aria-label={t.lectures}>
-            {lectures.map(({ id, name, at, isWaiting }) => (
-              <Row
-                key={id}
-                id={id}
-                name={name || t.lecture}
-                about={[
-                  at === undefined ? t.noDate : write.full(at),
-                  SITE,
-                  isWaiting && t.noRecordingYet,
-                ]}
-                {...(!isWaiting && {
-                  href: addressOf(id),
-                  press: () => setPlaying(id),
-                })}
-              />
-            ))}
+            {lectures.map((lecture) => {
+              const { id, name, at, isWaiting } = lecture;
+              const when = at === undefined ? undefined : write.full(at);
+              return (
+                <Row
+                  key={id}
+                  id={id}
+                  name={name || t.lecture}
+                  video={isWaiting ? undefined : videoOf(lecture)}
+                  cover={when ?? SITE}
+                  readAt={readAt}
+                  about={[
+                    when ?? t.noDate,
+                    SITE,
+                    isWaiting && t.noRecordingYet,
+                  ]}
+                  {...(!isWaiting && {
+                    href: addressOf(id),
+                    press: () => setPlaying(id),
+                  })}
+                />
+              );
+            })}
           </ul>
         )}
         {isCut && (
@@ -290,6 +308,8 @@ export function Videos({
                   key={id}
                   id={id}
                   name={name}
+                  video={video}
+                  cover={PLAYERS[video.on]}
                   about={[placeOf(source, t), PLAYERS[video.on]]}
                   href={addressIn(source)}
                   press={() => {
@@ -327,12 +347,20 @@ function placeOf({ on }: Source, t: Texts): string {
 function Row({
   id,
   name,
+  video,
+  cover,
+  readAt,
   about,
   href,
   press,
 }: {
   id: string;
   name: string;
+  video: Video | undefined;
+  /** What stands in its place without a picture. */
+  cover: string;
+  /** When its list was read, which needs a sign-in, as its picture does. */
+  readAt?: PointInTime | undefined;
   about: readonly (string | false | undefined)[];
   href?: string;
   press?: () => void;
@@ -341,7 +369,12 @@ function Row({
   const words = (
     <>
       <span className="screen" aria-hidden="true">
-        {href && <Ink name="play" />}
+        <Cover video={video} about={cover} readAt={readAt} />
+        {href && (
+          <span className="go">
+            <Ink name="play" />
+          </span>
+        )}
       </span>
       <b>{name}</b>
       <small>{about.filter(Boolean).join(t.comma)}</small>

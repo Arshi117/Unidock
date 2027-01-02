@@ -60,7 +60,7 @@ beforeAll(async () => {
       port: 0,
       headers: {
         'content-security-policy':
-          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://d25zr1xy094zys.cloudfront.net https://static.au.edusercontent.com; font-src 'self'; frame-src blob: https://echo360.net.au https://monash.au.panopto.com https://www.youtube-nocookie.com",
+          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://learning.monash.edu/pluginfile.php/ https://d25zr1xy094zys.cloudfront.net https://static.au.edusercontent.com https://i.ytimg.com https://monash.au.panopto.com/Panopto/PublicAPI/ https://s-cloudfront.cdn.au.panopto.com https://content.echo360.net.au; font-src 'self'; frame-src blob: https://echo360.net.au https://monash.au.panopto.com https://www.youtube-nocookie.com",
       },
     },
   });
@@ -100,6 +100,10 @@ type Way = Readonly<{
   lesson?: readonly [place: string, lesson: string, slide?: string];
   /** What is typed into the search box. */
   typed?: string;
+  /** What the sites of videos answer when asked for a picture. */
+  picture?: () => keyof typeof COVERS | undefined;
+  /** Takes down each picture that was asked for, and the page it names. */
+  asked?: string[];
 }>;
 
 const ONLY_ON_ED = new Set<ScreenName>([
@@ -154,6 +158,12 @@ async function openPage(screen: ScreenName, way: Way = {}): Promise<Page> {
     if (url.startsWith(address)) return route.continue();
     if (url.startsWith(ED_FILES) && !url.endsWith('/missing'))
       return route.fulfill(PICTURE);
+    if (PICTURES.some((place) => url.startsWith(place))) {
+      const { referer = '' } = route.request().headers();
+      way.asked?.push(`${url} ${referer}`.trim());
+      const picture = way.picture?.();
+      if (picture) return route.fulfill(drawn(COVERS[picture]));
+    }
     if (PLAYERS.some((player) => url.startsWith(player)))
       return route.fulfill(MADE_UP_PLAYER);
     return route.abort();
@@ -228,6 +238,23 @@ addEventListener('message', ({ data, source }) => {
 const FILMS_AT = 'unit/moodle:1/lesson/571';
 const LECTURE_AT = `unit/moodle:1/video/${LECTURE}` as const;
 
+/** Where the sites keep the pictures of videos (D-23). */
+const PICTURES = [
+  'https://i.ytimg.com/vi/',
+  'https://monash.au.panopto.com/Panopto/PublicAPI/SessionPreviewImage?id=',
+  'https://content.echo360.net.au/',
+];
+const COVERS = {
+  white:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#fff"/></svg>',
+  black:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180"/></svg>',
+  busy: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><pattern id="p" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fff"/><path d="M0 0h3v3H0zM3 3h3v3H3z"/><path d="M3 0h3v3H3z" fill="#d22"/></pattern><rect width="320" height="180" fill="url(#p)"/></svg>',
+  /** What YouTube gives for a video that is gone. */
+  none: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"><rect width="120" height="90" fill="#999"/></svg>',
+};
+const drawn = (body: string) => ({ contentType: 'image/svg+xml', body });
+
 const PICTURE = {
   contentType: 'image/svg+xml',
   body: '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20"/>',
@@ -297,6 +324,13 @@ const becomes = (page: Page, kind: keyof typeof FILES) =>
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name });
 const card = (page: Page) => page.locator('[popover]:popover-open');
+/** Leaves the words that stand for everybody, as a cover only repeats some. */
+const hideCovers = (page: Page) =>
+  page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('.cover { display: none !important; }');
+    document.adoptedStyleSheets = [sheet];
+  });
 // Waited for by the page: `expect.poll` fails at random in concurrent tests.
 const updated = (page: Page) =>
   page.getByRole('status').filter({ hasText: /^\s*Updated 09:38\s*$/ });
@@ -396,6 +430,8 @@ async function faintOnGlass(page: Page) {
       const box = range.getBoundingClientRect();
       if (!element || !node.textContent?.trim() || box.width < 2) continue;
       if (element.closest('.unseen, .skip:not(:focus)')) continue;
+      // Behind the picture of a video, where nobody sees it.
+      if (element.closest('.cover:has(+ img)')) continue;
       // Cut off by the lower edge of the page, where a bar can stand.
       const edge = element.closest('main')?.getBoundingClientRect().bottom;
       if (edge !== undefined && box.bottom > edge) continue;
@@ -4038,6 +4074,7 @@ describe.concurrent('the videos of a unit', () => {
     open,
   }) => {
     const page = await open('videos');
+    await hideCovers(page);
     expect(await list(page).allInnerTexts()).toEqual([
       expect.stringMatching(/^Lecture 10.*\s+Mon 12 Oct, 09:00, Echo360$/),
       expect.stringMatching(/^Lecture 9/),
@@ -4228,6 +4265,7 @@ describe.concurrent('videos between texts', () => {
   }) => {
     const page = await open('videosInTexts', { at: `${FILMS_AT}/71` });
     await boxes(page).nth(1).waitFor();
+    await hideCovers(page);
     const more = '(opens in a new tab)';
     expect((await page.locator('.text').innerText()).replace(/\s+/g, ' ')).toBe(
       [
@@ -4340,6 +4378,201 @@ describe.concurrent('videos between texts', () => {
     });
 });
 
+describe.concurrent('the picture of a video before "Play" (P-37)', () => {
+  const LIST = { at: 'unit/moodle:1/videos' } as const;
+  const SLIDE = { at: `${FILMS_AT}/71` } as const;
+  const pictures = (page: Page) => page.locator('.screen img');
+  const covers = (page: Page) => page.locator('.screen .cover');
+  /** Until so many of them are drawn, not only asked for. */
+  const areDrawn = (page: Page, n: number) =>
+    page.waitForFunction(
+      (n) =>
+        [...document.querySelectorAll<HTMLImageElement>('.screen img')].filter(
+          ({ complete, naturalWidth }) => complete && naturalWidth === 320,
+        ).length === n,
+      n,
+      { timeout: 5000 },
+    );
+  const noneLeft = (page: Page) =>
+    page.waitForFunction(
+      () => !document.querySelector('.screen img'),
+      undefined,
+      { timeout: 5000 },
+    );
+  const ECHO = 'https://content.echo360.net.au/0000.0a1b/0c2d-3e/1/poster1.jpg';
+  const ON_YOUTUBE = `https://i.ytimg.com/vi/${FILM}/hqdefault.jpg`;
+  const ON_PANOPTO = `https://monash.au.panopto.com/Panopto/PublicAPI/SessionPreviewImage?id=${PANOPTO}`;
+
+  for (const [name, at, expected] of [
+    ['videos', 'unit/moodle:1/videos', [ECHO, ON_YOUTUBE]],
+    ['videos', LECTURE_AT, [ECHO]],
+    ['videosInTexts', SLIDE.at, [ON_YOUTUBE, ON_PANOPTO]],
+  ] as const)
+    test(`${name} at ${at}: each shows its own, without a player, a word or the page's address`, async ({
+      open,
+    }) => {
+      const asked: string[] = [];
+      const page = await open(name, { at, asked, picture: () => 'busy' });
+      await areDrawn(page, expected.length);
+      // With a page's address after it, one would not be equal.
+      expect(asked.toSorted()).toEqual([...expected].toSorted());
+      expect(await page.locator('iframe').count()).toBe(0);
+      for (const picture of await pictures(page).all()) {
+        expect(await picture.getAttribute('alt')).toBe('');
+        expect(await picture.getAttribute('referrerpolicy')).toBe(
+          'no-referrer',
+        );
+      }
+      expect(await findings(page)).toEqual([]);
+    });
+
+  for (const now of [DAY, NIGHT])
+    for (const picture of ['white', 'black', 'busy'] as const)
+      test(`"Play" can be read on a ${picture} picture by ${now === DAY ? 'day' : 'night'}`, async ({
+        open,
+      }) => {
+        const page = await open('videosInTexts', {
+          ...SLIDE,
+          now,
+          picture: () => picture,
+        });
+        await areDrawn(page, 2);
+        expect(await faintOnGlass(page)).toEqual({ checked: true, faint: [] });
+      });
+
+  for (const [what, picture] of [
+    ['does not come', undefined],
+    ['is only the site’s grey one', 'none'],
+  ] as const)
+    test(`when a picture ${what}, the cover names the unit and the date or site`, async ({
+      open,
+    }) => {
+      const way = { ...LIST, picture: () => picture };
+      const page = await open('videos', way);
+      await noneLeft(page);
+      const words = (await covers(page).allInnerTexts()).map((text) =>
+        text.replace(/\s+/g, ' ').trim(),
+      );
+      const unit = words[0]?.split(' ')[0] ?? '';
+      expect(unit).toMatch(/^[A-Z]{3}\d{4}$/);
+      expect(words).toEqual([
+        `${unit} Mon 12 Oct, 09:00`,
+        `${unit} Mon 5 Oct, 09:00`,
+        `${unit} Mon 6 Oct 2025, 09:00`,
+        `${unit} Echo360`,
+        // Nothing to watch yet, so nobody is asked for a picture.
+        `${unit} Mon 19 Oct, 09:00`,
+        `${unit} YouTube`,
+      ]);
+      const text = await open('videosInTexts', {
+        ...SLIDE,
+        picture: () => picture,
+      });
+      await noneLeft(text);
+      expect(
+        (await covers(text).allInnerTexts()).map((one) =>
+          one.replace(/\s+/g, ' ').trim(),
+        ),
+      ).toEqual([`${unit} YouTube`, `${unit} Panopto`]);
+    });
+
+  test('offline the cover stands there, and the picture comes with the network', async ({
+    open,
+  }) => {
+    let isThere = false;
+    const page = await open('videosInTexts', {
+      ...SLIDE,
+      picture: () => (isThere ? 'busy' : undefined),
+    });
+    await page.context().setOffline(true);
+    await button(page, /^Needs a connection The tide/).waitFor();
+    await noneLeft(page);
+    isThere = true;
+    await page.context().setOffline(false);
+    await areDrawn(page, 2);
+    // And one that is there stays when the network goes again.
+    await page.context().setOffline(true);
+    await button(page, /^Needs a connection The tide/).waitFor();
+    await areDrawn(page, 2);
+  });
+
+  test('signed out of Echo360 the covers stand there, and the pictures come after the sign-in', async ({
+    open,
+  }) => {
+    let isIn = false;
+    const page = await open('videosEndedFault', {
+      ...LIST,
+      picture: () => (isIn ? 'busy' : undefined),
+    });
+    await covers(page).first().waitFor();
+    await noneLeft(page);
+    isIn = true;
+    await page.evaluate('window.readAgain()');
+    await areDrawn(page, 1);
+  });
+
+  test('nothing moves when a picture comes', async ({ open }) => {
+    const size = async (picture: 'busy' | undefined) => {
+      const page = await open('videosInTexts', {
+        ...SLIDE,
+        picture: () => picture,
+      });
+      await (picture ? areDrawn(page, 2) : noneLeft(page));
+      return page
+        .locator('.text .video')
+        .evaluateAll((all) =>
+          all.map((one) => JSON.stringify(one.getBoundingClientRect())),
+        );
+    };
+    expect(await size('busy')).toEqual(await size(undefined));
+  });
+
+  test('a video far down asks for its picture only once it comes near', async ({
+    open,
+  }) => {
+    const asked: string[] = [];
+    const page = await open('videosInTexts', {
+      at: `${FILMS_AT}/74`,
+      // The browser itself asks for what is less than 1,250 px away.
+      width: 700,
+      height: 700,
+      asked,
+      picture: () => 'busy',
+    });
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLImageElement>('.screen img')
+          ?.naturalWidth === 320,
+      undefined,
+      { timeout: 5000 },
+    );
+    const last = 'https://i.ytimg.com/vi/made-up-005/hqdefault.jpg';
+    await page.waitForTimeout(300);
+    expect(asked).toContain('https://i.ytimg.com/vi/made-up-001/hqdefault.jpg');
+    expect(asked).not.toContain(last);
+    await button(page, 'Play Short 5').scrollIntoViewIfNeeded();
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll<HTMLImageElement>('.screen img')].at(-1)
+          ?.naturalWidth === 320,
+      undefined,
+      { timeout: 5000 },
+    );
+    expect(asked).toContain(last);
+  });
+
+  test('Settings names the three sites that the pictures come from', async ({
+    open,
+  }) => {
+    for (const language of ['en', 'zh-CN'] as const) {
+      const page = await open('settings', { language });
+      const words = await page.locator('.settings').innerText();
+      for (const site of ['YouTube', 'Panopto', 'Echo360'])
+        expect(words).toContain(site);
+    }
+  });
+});
+
 describe.concurrent('every video of a unit in one list (A-13)', () => {
   const rows = (page: Page) => page.locator('.videos li');
   const frames = (page: Page) => page.locator('.video iframe');
@@ -4356,6 +4589,7 @@ describe.concurrent('every video of a unit in one list (A-13)', () => {
   }) => {
     const page = await open('videosInTexts', LIST);
     await rows(page).first().waitFor();
+    await hideCovers(page);
     expect(
       (await rows(page).allInnerTexts()).map((row) =>
         row.trim().replace(/\s*\n\s*/, ' | '),

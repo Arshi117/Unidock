@@ -24,7 +24,11 @@
   "pictures": {
     "https://learning.monash.edu/pluginfile.php/": "pictures in Moodle's texts (D-13)",
     "https://d25zr1xy094zys.cloudfront.net": "where Moodle sends the browser on to for such a picture; only this one address of that storage service (D-13)",
-    "https://static.au.edusercontent.com": "pictures in Ed's texts (D-13)"
+    "https://static.au.edusercontent.com": "pictures in Ed's texts (D-13)",
+    "https://i.ytimg.com": "the picture of a YouTube video, before the student presses Play (D-23, P-37)",
+    "https://monash.au.panopto.com/Panopto/PublicAPI/": "the same of a Panopto video (D-23, P-37)",
+    "https://s-cloudfront.cdn.au.panopto.com": "where Panopto sends the browser on to for such a picture (D-23)",
+    "https://content.echo360.net.au": "the same of a lecture recording, for a browser that is signed in to Echo360 (D-23, P-37)"
   },
   "frames": {
     "blob:": "a PDF that the gate fetched, in the browser's own viewer (D-13, D-22)",

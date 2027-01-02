@@ -86,6 +86,7 @@ an extension is installed this way.
   | `d25zr1xy094zys.cloudfront.net` | pictures in Moodle's texts, and PDFs you open that Moodle keeps there; only loaded |
   | `echo360.net.au` | lecture recordings |
   | `monash.au.panopto.com`, `www.youtube-nocookie.com` | playing videos |
+  | `i.ytimg.com`, `s-cloudfront.cdn.au.panopto.com`, `content.echo360.net.au` | only the pictures of YouTube, Panopto and Echo360 videos. They show before you press Play, so these sites then see your computer's address and which video it is |
 
 - **Use your own computer,** not a University one. If you share it, use your own browser
   profile: anyone who can use your profile can see what Unidock saved.

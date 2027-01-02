@@ -21,3 +21,6 @@ export const PlayingContext = createContext<Playing>({
   ends: nothing,
 });
 export const usePlaying = () => useContext(PlayingContext);
+
+/** The code of the unit that a video belongs to, for its cover. */
+export const UnitCode = createContext<string | undefined>(undefined);

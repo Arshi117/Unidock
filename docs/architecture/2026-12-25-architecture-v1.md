@@ -456,6 +456,7 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Guarantee: a picture can only ever be a picture, from a place that is named here.
 - Decision: pictures may also come from `i.ytimg.com`, from Panopto's preview address and the store it sends the browser on to (`s-cloudfront.cdn.au.panopto.com`), and from `content.echo360.net.au`. The address is made by Unidock from the number of the video. For Echo360 it is made from the path that its list names for each lecture; its host is never taken over.
 - Why: YouTube and Panopto give theirs without a sign-in. Echo360 gives it to a signed-in browser, and the list that holds the path is read already.
+- Experiment: [E12](prototype/2027-01-02-video-pictures.md). YouTube and Panopto: supports. Echo360: inconclusive, not tried inside an extension's page while signed in.
 - Rejected: saving the pictures (storage, P-19, and a copy of course content); the address that Echo360's list gives as it is (refused by its store).
 - Consequences: one more saved field for each lecture. Lectures saved before have none until their list is read again. Whether Echo360 needs its picture host among the sites in the manifest is the first thing the building tries.
 - Revisit when: pictures of one site stop coming.

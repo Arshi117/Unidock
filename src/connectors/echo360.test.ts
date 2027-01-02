@@ -5,6 +5,7 @@ import {
   lectureEntry,
   lectureId,
   listOf,
+  PICTURE_PATH,
   SECTION,
 } from './echo360.fixture';
 import { toolPage } from './moodle.fixture';
@@ -12,7 +13,7 @@ import { toolPage } from './moodle.fixture';
 const text = (status: number, text = '') =>
   ({ kind: 'text', status, text }) as const;
 
-test('of a lecture only its number, name and time are kept', () => {
+test('of a lecture only its number, name, time and the path of its picture are kept', () => {
   expect(
     readLectures(listOf(lectureEntry('2026-10-12', ' Tides and time '))),
   ).toEqual({
@@ -23,6 +24,7 @@ test('of a lecture only its number, name and time are kept', () => {
           id: lectureId('2026-10-12'),
           name: 'Tides and time',
           at: Date.UTC(2026, 9, 12),
+          picture: PICTURE_PATH,
         },
       ],
       isWhole: true,
@@ -40,18 +42,49 @@ test('a lecture without a name, a time or a video is still listed', () => {
     ok: true,
     value: {
       lectures: [
-        { id: lectureId('2026-10-12'), name: '' },
+        { id: lectureId('2026-10-12'), name: '', picture: PICTURE_PATH },
         {
           id: lectureId('2026-10-19'),
           name: 'To come',
           at: Date.UTC(2026, 9, 19),
           isWaiting: true,
         },
-        { id: lectureId('2026-10-26'), name: 'Odd time' },
+        {
+          id: lectureId('2026-10-26'),
+          name: 'Odd time',
+          picture: PICTURE_PATH,
+        },
       ],
       isWhole: true,
     },
   });
+});
+
+test('the first picture that is one is taken, and nothing odd there costs the lecture', () => {
+  const pictureOf = (medias: unknown) => {
+    const found = readLectures(
+      listOf(lectureEntry('2026-10-12', 'Tides', { medias })),
+    );
+    expect(found).toMatchObject({
+      value: { lectures: [{ name: 'Tides' }], isWhole: true },
+    });
+    return found.ok && found.value.lectures[0]?.picture;
+  };
+  const media = (thumbnailUri: unknown) => ({ thumbnailUri });
+  const good = media(`https://store.example.com${PICTURE_PATH}?key=made-up`);
+  expect(pictureOf([media(null), {}, good])).toBe(PICTURE_PATH);
+  for (const odd of [
+    undefined,
+    null,
+    'text',
+    [],
+    [null],
+    [media('')],
+    [media('soon')],
+    [media('https://store.example.com/')],
+    [media(`https://store.example.com${PICTURE_PATH}/login`)],
+  ])
+    expect(pictureOf(odd)).toBeUndefined();
 });
 
 test('an entry that Unidock does not know is not left out in silence', () => {

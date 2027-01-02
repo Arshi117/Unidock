@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import {
   isLectureId,
+  isPicturePath,
   originalOf,
+  pictureOf,
   playerOf,
   saysItFailed,
   videoAt,
@@ -94,6 +96,36 @@ test('the player and the original are made from the number and the start alone',
   expect(originalOf(other)).toBe(
     `https://monash.au.panopto.com/Panopto/Pages/Viewer.aspx?id=${UUID}`,
   );
+});
+
+test('the address of a picture is made from the number, or from a path at Echo360', () => {
+  expect(pictureOf({ on: 'youtube', id: ID, start: 90 })).toBe(
+    `https://i.ytimg.com/vi/${ID}/hqdefault.jpg`,
+  );
+  expect(pictureOf({ on: 'panopto', id: UUID })).toBe(
+    `https://monash.au.panopto.com/Panopto/PublicAPI/SessionPreviewImage?id=${UUID}`,
+  );
+  const lecture = { on: 'echo360', id: 'G_1' } as const;
+  expect(pictureOf({ ...lecture, picture: '/a.b/c-1/1/poster1.jpg' })).toBe(
+    'https://content.echo360.net.au/a.b/c-1/1/poster1.jpg',
+  );
+  expect(pictureOf(lecture)).toBeUndefined();
+});
+
+test.each([
+  ['/0000.0a1b/0c2d-3e/1/poster1.jpg', true],
+  ['/a/b.PNG', true],
+  ['/poster1.jpg', false],
+  ['//example.com/a.jpg', false],
+  ['@example.com/a/b.jpg', false],
+  ['/a/../b.jpg', false],
+  ['/a/b.jpg?to=1', false],
+  ['/a/%2e%2e/b.jpg', false],
+  ['/a/b.svg', false],
+  ['/a/b', false],
+  [`/a/${'b'.repeat(300)}.jpg`, false],
+])('%s as the path of a picture: %s', (path, isOne) => {
+  expect(isPicturePath(path)).toBe(isOne);
 });
 
 test('only the player’s own word for a fault counts as one', () => {

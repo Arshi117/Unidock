@@ -64,7 +64,7 @@ import {
   unitAddress,
   useMarks,
 } from './parts';
-import { type Playing, PlayingContext } from './playing';
+import { type Playing, PlayingContext, UnitCode } from './playing';
 import { fill, type Texts } from './texts';
 import { Videos } from './Videos';
 import {
@@ -383,93 +383,95 @@ export function Unit({
         ))}
       </nav>
       <PlayingContext value={videos}>
-        {page &&
-          (part === 'materials' ? (
-            <Materials
-              unit={unit}
-              page={page}
-              said={said}
-              isOver={isOver}
-              updating={updating && !isOver}
-              timeZone={timeZone}
-              send={send}
-              title={title}
-              item={item}
-              seen={seen.current}
-              reads={reads}
-              read={read}
-              file={file}
-              openFile={openFile}
-              lesson={lesson}
-              readLesson={readLesson}
-              chosen={chosen}
-              choose={setChosen}
-              syncNow={isOver ? syncOne : syncAll}
-            />
-          ) : part === 'announcements' ? (
-            <Announcements
-              saved={page.news}
-              failedSince={failedSince}
-              filter={{}}
-              timeZone={timeZone}
-              // Of a unit that is only on Ed, nothing comes from Moodle.
-              updating={isOver ? pressed : updating && onMoodle}
-              edLoading={false}
-              syncNow={isOver ? syncOne : syncAll}
-              start={start}
-            />
-          ) : part === 'grades' ? (
-            <Grades
-              grades={page.grades}
-              worth={page.worth}
-              save={(parts) =>
-                send({ type: 'saveWorth', unit: unit.id, parts })
-              }
-              path={gradesPath(unit)}
-              updating={isOver ? pressed : updating}
-            />
-          ) : part === 'videos' ? (
-            <Videos
-              page={page}
-              isOnMoodle={onMoodle}
-              isOnEd={unit.onEd !== undefined}
-              last={lastVideo}
-              addressIn={({ on }) => {
-                if ('lesson' in on)
-                  return lessonAddress(unit.id, {
-                    id: on.lesson.id,
-                    slide: on.slide.id,
-                  });
-                return 'piece' in on
-                  ? addressOf(unit.id, on.piece)
-                  : unitAddress(unit.id, 'materials');
-              }}
-              openIn={({ on }) => 'place' in on && setChosen(on.place.id)}
-              open={lecture}
-              addressOf={(id) => unitAddress(unit.id, `video/${id}`)}
-              back={unitAddress(unit.id, 'videos')}
-              isOver={isOver}
-              state={reads.get('recordings')}
-              read={readRecordings}
-            />
-          ) : page.deadlines ? (
-            <>
-              {onMoodle && unit.updated === undefined && (
-                <p className="banner quiet">{t.onlyFromEd}</p>
-              )}
-              <Deadlines
-                lists={page.deadlines}
+        <UnitCode value={unit.code}>
+          {page &&
+            (part === 'materials' ? (
+              <Materials
+                unit={unit}
+                page={page}
+                said={said}
+                isOver={isOver}
+                updating={updating && !isOver}
                 timeZone={timeZone}
-                unit={undefined}
                 send={send}
                 title={title}
+                item={item}
+                seen={seen.current}
+                reads={reads}
+                read={read}
+                file={file}
+                openFile={openFile}
+                lesson={lesson}
+                readLesson={readLesson}
+                chosen={chosen}
+                choose={setChosen}
+                syncNow={isOver ? syncOne : syncAll}
               />
-            </>
-          ) : (
-            <Panel className="notices empty">
-              <p>{t.notReadYet}</p>
-            </Panel>
-          ))}
+            ) : part === 'announcements' ? (
+              <Announcements
+                saved={page.news}
+                failedSince={failedSince}
+                filter={{}}
+                timeZone={timeZone}
+                // Of a unit that is only on Ed, nothing comes from Moodle.
+                updating={isOver ? pressed : updating && onMoodle}
+                edLoading={false}
+                syncNow={isOver ? syncOne : syncAll}
+                start={start}
+              />
+            ) : part === 'grades' ? (
+              <Grades
+                grades={page.grades}
+                worth={page.worth}
+                save={(parts) =>
+                  send({ type: 'saveWorth', unit: unit.id, parts })
+                }
+                path={gradesPath(unit)}
+                updating={isOver ? pressed : updating}
+              />
+            ) : part === 'videos' ? (
+              <Videos
+                page={page}
+                isOnMoodle={onMoodle}
+                isOnEd={unit.onEd !== undefined}
+                last={lastVideo}
+                addressIn={({ on }) => {
+                  if ('lesson' in on)
+                    return lessonAddress(unit.id, {
+                      id: on.lesson.id,
+                      slide: on.slide.id,
+                    });
+                  return 'piece' in on
+                    ? addressOf(unit.id, on.piece)
+                    : unitAddress(unit.id, 'materials');
+                }}
+                openIn={({ on }) => 'place' in on && setChosen(on.place.id)}
+                open={lecture}
+                addressOf={(id) => unitAddress(unit.id, `video/${id}`)}
+                back={unitAddress(unit.id, 'videos')}
+                isOver={isOver}
+                state={reads.get('recordings')}
+                read={readRecordings}
+              />
+            ) : page.deadlines ? (
+              <>
+                {onMoodle && unit.updated === undefined && (
+                  <p className="banner quiet">{t.onlyFromEd}</p>
+                )}
+                <Deadlines
+                  lists={page.deadlines}
+                  timeZone={timeZone}
+                  unit={undefined}
+                  send={send}
+                  title={title}
+                />
+              </>
+            ) : (
+              <Panel className="notices empty">
+                <p>{t.notReadYet}</p>
+              </Panel>
+            ))}
+        </UnitCode>
       </PlayingContext>
     </>
   );

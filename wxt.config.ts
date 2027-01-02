@@ -2,12 +2,16 @@ import { defineConfig } from 'wxt';
 import { ED_FILES } from './src/core/announcements';
 import {
   ECHO_ORIGIN,
+  ECHO_PICTURES,
   ED_ORIGIN,
   MOODLE_FILE_STORE,
   MOODLE_FILES,
   MOODLE_ORIGIN,
   PANOPTO_ORIGIN,
+  PANOPTO_PICTURE_STORE,
+  PANOPTO_PICTURES,
   YOUTUBE_ORIGIN,
+  YOUTUBE_PICTURES,
 } from './src/university/monash';
 
 // The public half of Unidock's own key. It fixes the extension's ID, and with
@@ -75,13 +79,13 @@ export default defineConfig({
     action: { default_title: 'Unidock' },
     content_security_policy: {
       // Nothing from outside the package but pictures, from where Moodle and
-      // Ed keep files. A frame shows a PDF that the gate fetched, which the
+      // Ed keep files and the three sites the pictures of videos (D-23). A frame shows a PDF that the gate fetched, which the
       // page itself holds (D-22), or the player of a listed site (D-13).
       extension_pages:
         // This holds for the background program too, whose gate reads them. It
         // also stops a request that a site sends on to any other address.
         // That no page makes requests is held by scripts/check_layers.py.
-        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN} ${MOODLE_FILE_STORE} ${ED_FILES} ${ECHO_ORIGIN}; frame-src blob: ${ECHO_ORIGIN} ${PANOPTO_ORIGIN} ${YOUTUBE_ORIGIN}; base-uri 'none'; form-action 'none'`,
+        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' ${MOODLE_FILES} ${MOODLE_FILE_STORE} ${ED_FILES} ${YOUTUBE_PICTURES} ${PANOPTO_PICTURES} ${PANOPTO_PICTURE_STORE} ${ECHO_PICTURES}; font-src 'self'; connect-src ${MOODLE_ORIGIN} ${ED_ORIGIN} ${MOODLE_FILE_STORE} ${ED_FILES} ${ECHO_ORIGIN}; frame-src blob: ${ECHO_ORIGIN} ${PANOPTO_ORIGIN} ${YOUTUBE_ORIGIN}; base-uri 'none'; form-action 'none'`,
     },
   },
 });

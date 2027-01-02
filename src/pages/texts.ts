@@ -379,6 +379,9 @@ const en = {
   keepZone: 'Keep {zone}',
   timesNowIn: 'Times are now in {zone}',
   timeZone: 'Time zone',
+  videoPictures: 'Pictures of videos',
+  videoPicturesFrom:
+    'They come from YouTube, Panopto and Echo360. So each of them sees your computer’s address and which video it is as soon as the picture shows, before you press Play. Unidock does not say on which page, and keeps no picture.',
   sameAsMoodle: 'Same as Moodle',
   recommended: 'Recommended',
   zoneOfMoodle: '{zone}, read from your Moodle account',
@@ -754,6 +757,9 @@ const zh: Texts = {
   keepZone: '保持{zone}',
   timesNowIn: '现在显示的是{zone}',
   timeZone: '时区',
+  videoPictures: '视频截图',
+  videoPicturesFrom:
+    '截图来自 YouTube、Panopto 和 Echo360。所以截图一显示，不用等你按播放，对应的网站就会知道你电脑的网络地址，以及这是哪个视频。Unidock 不会告诉它们你在看哪个页面，也不保存截图。',
   sameAsMoodle: '和 Moodle 一致',
   recommended: '推荐',
   zoneOfMoodle: '{zone}，读取自你的 Moodle 账号',

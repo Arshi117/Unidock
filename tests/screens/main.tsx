@@ -61,6 +61,14 @@ let showStocks = () => {};
 /** The texts the student has opened, and how the page learns of it. */
 const opened = new Set<string>();
 let showOne = () => {};
+/** As if the list of lectures had just been read again. */
+let readAgain = false;
+Object.assign(window, {
+  readAgain: () => {
+    readAgain = true;
+    showOne();
+  },
+});
 /** What the student saved of the unit's parts. */
 let worth: SavedWorth | undefined;
 
@@ -130,6 +138,10 @@ const show = () =>
             page && {
               ...afterReading(page, opened),
               ...(worth ? { worth } : {}),
+              ...(readAgain &&
+                page.tools && {
+                  tools: page.tools.map((tool) => ({ ...tool, readAt: NOW })),
+                }),
             },
           );
         };

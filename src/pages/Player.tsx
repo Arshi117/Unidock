@@ -8,6 +8,7 @@ import {
   saysItFailed,
   type Video,
 } from '../university/players';
+import { Cover } from './Cover';
 import { Ink } from './ink';
 import { useLook } from './look';
 import { MoodleLink } from './parts';
@@ -15,19 +16,22 @@ import { usePlaying } from './playing';
 import { fill } from './texts';
 
 /**
- * One video at its place (P-36): a box with "Play", and after that press the
- * site's own player. Nothing of that site is loaded before. Unidock cannot look
+ * One video at its place (P-36): its picture with "Play" (P-37), and after that
+ * press the site's own player, which is never loaded before. Unidock cannot look
  * into the player, so the way to the original always stands under it.
  */
 export function Player({
   video,
   name: given,
+  about,
   starts = false,
   instead,
   id,
 }: {
   video: Video;
   name: string;
+  /** What its cover says instead of the site's name. */
+  about?: string | undefined;
   /** What the lists of videos know it by. */
   id?: string;
   /** The student pressed on it already, in a list of videos. */
@@ -86,8 +90,11 @@ export function Player({
               disabled={!online}
               onClick={() => setIsPressed(true)}
             >
-              <Ink name="play" />
-              <b>{online ? t.play : t.needsConnection}</b>
+              <Cover video={video} about={about} />
+              <span className="go">
+                <Ink name="play" />
+                <b>{online ? t.play : t.needsConnection}</b>
+              </span>
               <span className="unseen"> {name}</span>
             </button>
           ))

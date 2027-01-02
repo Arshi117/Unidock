@@ -66,6 +66,7 @@
   | `d25zr1xy094zys.cloudfront.net` | 只加载 Moodle 文字里的图片，以及你打开的、Moodle 存在那里的 PDF |
   | `echo360.net.au` | 看课程录播 |
   | `monash.au.panopto.com`、`www.youtube-nocookie.com` | 播放视频 |
+  | `i.ytimg.com`、`s-cloudfront.cdn.au.panopto.com`、`content.echo360.net.au` | 只加载 YouTube、Panopto 和 Echo360 视频的截图。你还没按播放时截图就会显示，所以这些网站会知道你电脑的网络地址，以及这是哪个视频 |
 
 - **请用你自己的电脑，** 不要用学校的电脑。如果和别人共用，请在浏览器里建一个你自己的个人资料（profile）：能打开这个个人资料的人，就能看到 Unidock 存下的内容。
 - **它不是 Monash 或 Ed 做的，也没有得到它们的批准。** 它们的规定没有明确允许，所以要先拿到双方的书面答复才会发布。见[条款与隐私核查](docs/research/2026-12-19-terms-and-privacy.md)。

@@ -4,7 +4,7 @@ import { type Read, type Reason, read, unread } from '../core/reading';
 import { pointInTime } from '../core/time';
 import type { Lecture, LecturesFound } from '../core/videos';
 import { ECHO_ORIGIN } from '../university/monash';
-import { isLectureId } from '../university/players';
+import { isLectureId, isPicturePath } from '../university/players';
 import { type Answer, type EchoRequest, type Gate, isSection } from './gate';
 
 /**
@@ -68,19 +68,35 @@ const Entry = v.object({
     }),
     hasVideo: v.boolean(),
     startTimeUTC: v.nullish(v.string()),
+    // Only for the picture, so nothing odd in it costs the lecture.
+    medias: v.optional(v.unknown()),
   }),
 });
+const Media = v.object({ thumbnailUri: v.string() });
+
+/** Where the picture of a lecture lies. The host it is named with is not kept. */
+function pictureIn(medias: unknown): string | undefined {
+  for (const media of Array.isArray(medias) ? medias : []) {
+    const parsed = v.safeParse(Media, media);
+    if (!parsed.success || !URL.canParse(parsed.output.thumbnailUri)) continue;
+    const { pathname } = new URL(parsed.output.thumbnailUri);
+    if (isPicturePath(pathname)) return pathname;
+  }
+  return undefined;
+}
 
 function toLecture(entry: unknown): Lecture | undefined {
   const parsed = v.safeParse(Entry, entry);
   if (!parsed.success) return undefined;
-  const { lesson, hasVideo, startTimeUTC } = parsed.output.lesson;
+  const { lesson, hasVideo, startTimeUTC, medias } = parsed.output.lesson;
+  const picture = hasVideo && pictureIn(medias);
   const at = Date.parse(startTimeUTC ?? '');
   return {
     id: lesson.id,
     name: lesson.name?.trim() ?? '',
     ...(at > 0 ? { at: pointInTime(at) } : {}),
     ...(hasVideo ? {} : { isWaiting: true }),
+    ...(picture ? { picture } : {}),
   };
 }
 

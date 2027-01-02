@@ -89,6 +89,7 @@ Each check is listed as: name, command, what it proves, when to run it.
   - percentages are typed and saved by keyboard, count only after "Save", and the page says when the total is missing or not complete;
   - no player is loaded before the student's press, by an address alone or while Unidock signs in; the way to the original and "Skip this video" stand with each video; the made-up player shows nothing of the real ones;
   - a video in a text stands at its place, one that plays goes on when the network goes and comes, and an address that only looks like one of the three sites never becomes a player;
+  - before "Play" each video shows its site's own picture, asked for without the page's address and only once its place comes near; where none comes, a cover stands there with the unit and the date or site; "Play" can be read on a white, a black and a busy picture;
   - a press in a list of videos opens the page of that video and plays it there once; a later visit, and a press offline, play nothing;
   - results of the search open while typing, and the keyboard stays in the box; each leads to its place and back to its line; what was typed stands in no address; another account finds nothing;
   - the 38 links of Student support stand there in every state, open in a new tab, and nothing is asked of their pages;

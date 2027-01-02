@@ -23,12 +23,16 @@ import type { UnitKey } from './units';
  *    from a text or an answer (university/players.test.ts; only pages/Player.tsx
  *    may make a frame for it, which scripts/check_layers.py holds).
  * 3. No player is loaded before the student's press (tests/screens).
- * 4. Of a lecture only its name, date and number are kept, no recording and
- *    nothing of how much was watched (connectors/echo360.test.ts).
+ * 4. Of a lecture only its name, date and number are kept, and where its picture
+ *    lies, no recording, no picture and nothing of how much was watched
+ *    (connectors/echo360.test.ts).
  * 5. "No videos" is said only when every tool, list, page and lesson was read
  *    (videos.test.ts).
  * 6. After a sign-in to Echo360 that failed, no tab comes by itself again in
  *    the same browser session (sync/recordings.test.ts).
+ * 7. The address of a picture is made here too, and names one of three places
+ *    (university/players.test.ts; the content policy in wxt.config.ts). The
+ *    site is not told on which page it stands (tests/screens).
  */
 
 /** One lecture as Echo360 lists it. */
@@ -39,6 +43,8 @@ export type Lecture = Readonly<{
   at?: PointInTime;
   /** Listed, but there is nothing to watch yet. */
   isWaiting?: true;
+  /** Where its picture lies on Echo360. */
+  picture?: string;
 }>;
 
 export type LecturesFound = Readonly<{

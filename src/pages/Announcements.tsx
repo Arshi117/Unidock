@@ -14,6 +14,7 @@ import { Cleaned } from './Cleaned';
 import { Ink } from './ink';
 import { useLook } from './look';
 import { closeCard, MoodleLink, Panel, type Start, WithCard } from './parts';
+import { UnitCode } from './playing';
 import { fill } from './texts';
 
 export const NAMES: Record<Site, string> = { moodle: 'Moodle', ed: 'Ed' };
@@ -437,7 +438,9 @@ function Reader({
             </>
           )}
         </p>
-        <Cleaned html={row.html} link={row.link} site={site} />
+        <UnitCode value={row.unit}>
+          <Cleaned html={row.html} link={row.link} site={site} />
+        </UnitCode>
         <div className="actions">
           <MoodleLink path={row.link} className="button">
             {fill(t.openOn, { site })}

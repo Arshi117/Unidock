@@ -34,6 +34,14 @@ export const PANOPTO_ORIGIN = 'https://monash.au.panopto.com';
 /** YouTube's address for players on other pages. */
 export const YOUTUBE_ORIGIN = 'https://www.youtube-nocookie.com';
 
+/** Where the three sites keep the picture of each video (D-23). */
+export const YOUTUBE_PICTURES = 'https://i.ytimg.com';
+export const PANOPTO_PICTURES = `${PANOPTO_ORIGIN}/Panopto/PublicAPI/`;
+/** Panopto sends the browser on to it for the picture itself. */
+export const PANOPTO_PICTURE_STORE = 'https://s-cloudfront.cdn.au.panopto.com';
+/** Gives a picture only to a browser that is signed in to Echo360. */
+export const ECHO_PICTURES = 'https://content.echo360.net.au';
+
 const UNIT_CODE = /(?<![A-Za-z0-9])[A-Z]{3}\d{4}(?!\d)/g;
 
 /**

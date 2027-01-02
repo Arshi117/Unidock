@@ -1520,7 +1520,9 @@ const lecture = (
 export const LECTURE =
   'G_0a1b-2c_2026-10-12T09:00:00.000_2026-10-12T10:00:00.000';
 const LECTURES = [
-  lecture(LECTURE, 'Lecture 10: How an estuary fills', '2026-10-12T09:00'),
+  lecture(LECTURE, 'Lecture 10: How an estuary fills', '2026-10-12T09:00', {
+    picture: '/0000.0a1b/0c2d-3e/1/poster1.jpg',
+  }),
   lecture(
     'b',
     'Lecture 9: Counting what lives on a shore, with everything that may go wrong',

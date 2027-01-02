@@ -44,6 +44,7 @@ import {
   useMarks,
   WithCard,
 } from './parts';
+import { UnitCode } from './playing';
 import { fill } from './texts';
 import { addressOf, kindOf, titleOf } from './Unit';
 import { isHere } from './Viewer';
@@ -286,7 +287,9 @@ function Letter({ row }: { row: AnnouncementRow }) {
       </p>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a long text is scrolled by keyboard */}
       <section className="words" aria-label={name} tabIndex={0}>
-        <Cleaned html={row.html} link={row.link} site={site} />
+        <UnitCode value={row.unit}>
+          <Cleaned html={row.html} link={row.link} site={site} />
+        </UnitCode>
       </section>
       <div className="actions">
         <MoodleLink path={row.link} className="button">
