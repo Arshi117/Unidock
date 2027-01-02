@@ -115,6 +115,7 @@ test('the address of a picture is made from the number, or from a path at Echo36
 test.each([
   ['/0000.0a1b/0c2d-3e/1/poster1.jpg', true],
   ['/a/b.PNG', true],
+  ['/a:b=1/c+d%20e~f/1/poster1.jpg', true],
   ['/poster1.jpg', false],
   ['//example.com/a.jpg', false],
   ['@example.com/a/b.jpg', false],

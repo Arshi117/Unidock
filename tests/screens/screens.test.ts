@@ -4511,6 +4511,27 @@ describe.concurrent('the picture of a video before "Play" (P-37)', () => {
     await areDrawn(page, 1);
   });
 
+  for (const width of [1440, 1000, 600, 320])
+    test(`the words of a cover keep clear of "Play" in a window of ${width} px`, async ({
+      open,
+    }) => {
+      for (const at of [LIST.at, LECTURE_AT]) {
+        const page = await open('videos', { at, width, language: 'zh-CN' });
+        await covers(page).first().waitFor();
+        const gaps = await page.locator('.screen:has(.go)').evaluateAll((all) =>
+          all.map((one) => {
+            const words = one.querySelector('.cover')?.lastElementChild;
+            const go = one.querySelector('.go');
+            return (
+              (go?.getBoundingClientRect().top ?? 0) -
+              (words?.getBoundingClientRect().bottom ?? 0)
+            );
+          }),
+        );
+        expect(gaps.length).toBeGreaterThan(0);
+        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(2);
+      }
+    });
   test('nothing moves when a picture comes', async ({ open }) => {
     const size = async (picture: 'busy' | undefined) => {
       const page = await open('videosInTexts', {

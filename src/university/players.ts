@@ -46,7 +46,8 @@ export const isLectureId = (value: unknown): value is string =>
  * everybody, so only this part is taken over (D-23).
  */
 export const isPicturePath = (path: string) =>
-  path.length <= 300 && /^(?:\/\w[\w.-]*){2,8}\.(?:jpe?g|png)$/i.test(path);
+  path.length <= 300 &&
+  /^(?:\/\w[\w.~:=+,@%-]*){2,8}\.(?:jpe?g|png)$/i.test(path);
 
 /** "90", "90s", "1m30s" and "1h2m3s". Undefined for anything else, and for 0. */
 function seconds(written: string | null): { start?: number } {

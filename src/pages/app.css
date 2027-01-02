@@ -950,6 +950,7 @@ progress::-webkit-progress-value {
 }
 .cover {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   align-content: start;
   width: 100%;
@@ -961,6 +962,12 @@ progress::-webkit-progress-value {
     radial-gradient(70% 90% at 92% 8%, var(--cover), transparent 72%),
     radial-gradient(70% 90% at 100% 100%, var(--cover-low), transparent 70%),
     var(--clay);
+}
+/* One line each, so that none reaches the sign to play. */
+.cover > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cover strong {
   font-size: 21px;
