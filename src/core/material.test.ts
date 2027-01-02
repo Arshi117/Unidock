@@ -184,16 +184,16 @@ describe('what is kept of a unit’s material', () => {
 });
 
 /** The weeks alone, as the page lists them, and the one it opens on. */
-const latestFirst = (sections: readonly SavedSection[]) =>
+const listed = (sections: readonly SavedSection[]) =>
   placesOf(sections, undefined).flatMap(({ week }) => week ?? []);
 const opensOn = (sections: readonly SavedSection[]) =>
   placeToOpen(placesOf(sections, undefined))?.week;
 
 describe('the weeks on the page', () => {
   const order = (...sections: Section[]) =>
-    latestFirst(sections).map(({ title }) => title);
+    listed(sections).map(({ title }) => title);
 
-  test('the latest first, the opening section last, empty ones left out', () => {
+  test('without a current week in the order of Moodle, empty ones left out', () => {
     expect(
       order(
         week(0, [piece(1)], { title: 'Start here' }),
@@ -202,7 +202,34 @@ describe('the weeks on the page', () => {
         week(3, [], { hasText: true }),
         week(10, [piece(101)]),
       ),
-    ).toEqual(['Week 10', 'Week 3', 'Week 1', 'Start here']);
+    ).toEqual(['Start here', 'Week 1', 'Week 3', 'Week 10']);
+  });
+
+  test('the current week first, the others around it in the order of Moodle', () => {
+    const weeks = (now: number) =>
+      [10, 0, 8, 9, 1].map((number) =>
+        week(
+          number,
+          [piece(number + 1)],
+          number === now ? { current: true } : {},
+        ),
+      );
+    expect(order(...weeks(8))).toEqual([
+      'Week 8',
+      'Week 0',
+      'Week 1',
+      'Week 9',
+      'Week 10',
+    ]);
+    expect(order(...weeks(0))[0]).toBe('Week 0');
+    // Marked, but with nothing in it to show: nothing is put first.
+    expect(
+      order(
+        week(1, [piece(11)]),
+        week(2, [piece(21)]),
+        week(3, [], { current: true }),
+      ),
+    ).toEqual(['Week 1', 'Week 2']);
   });
 
   test('it opens on the current one, otherwise on the latest that is open', () => {
@@ -254,14 +281,14 @@ describe('the weeks of a unit whose sections lie in one another', () => {
 
   test('what stands on one page is one week, under the name of its section', () => {
     expect(
-      latestFirst(sections).map((one) => [
+      listed(sections).map((one) => [
         one.title,
         one.sections.map(({ number }) => number),
       ]),
     ).toEqual([
-      [week(8, []).title, [8]],
       [week(5, []).title, [5, 6, 7]],
       [week(0, []).title, [0]],
+      [week(8, []).title, [8]],
     ]);
     expect(opensOn(sections)?.number).toBe(5);
   });
@@ -427,6 +454,34 @@ describe('what a sync still has to read', () => {
     expect(next.missed).toEqual({ times: 1, ids: ['moodle:1', 'moodle:3'] });
     // How it is completed is not known any more.
     expect(next.parts['moodle:1']).toEqual({ way: 'unknown' });
+  });
+
+  test('a text between the items that is empty on Moodle too is not missing', () => {
+    const [full] = weeksOf([week(1, [piece(3, { module: 'cms' })])]);
+    if (!full) throw new Error('no week');
+    const read = (html: string, saved: SavedWeek | undefined, hours: number) =>
+      weekToKeep(
+        101,
+        full,
+        { parts: { 'moodle:3': { way: 'none', html } }, texts: {} },
+        saved,
+        at(hours),
+      );
+    const late = missOnce(missOnce(missOnce(read('', undefined, 0))));
+    const empty = read('', late, 1);
+    expect(empty.missed).toBeUndefined();
+    expect(empty.parts['moodle:3']).toEqual({ way: 'none', html: '' });
+    // One that had words keeps them for a day.
+    const words = read('Words', undefined, 0);
+    const doubted = read('', words, 1);
+    expect(doubted.missed).toBeUndefined();
+    expect(doubted.parts['moodle:3']).toMatchObject({ html: 'Words' });
+    expect(read('', doubted, 24).parts['moodle:3']?.html).toBe('Words');
+    expect(read('', doubted, 25).parts['moodle:3']?.html).toBe('');
+    expect(read('New', doubted, 2).parts['moodle:3']).toEqual({
+      way: 'none',
+      html: 'New',
+    });
   });
 
   test('a text that is suddenly empty is believed only after a day', () => {
@@ -782,8 +837,8 @@ describe('where a lesson stands (P-31)', () => {
         [{ id: 5, name: 'Week 1' }],
       ),
     ).toEqual([
-      [1, 'Week 2: Tides'],
       [2, 'Week 1: Boats'],
+      [1, 'Week 2: Tides'],
     ]);
   });
 
@@ -833,7 +888,7 @@ describe('where a lesson stands (P-31)', () => {
     ]);
   });
 
-  test('the latest week comes first and the modules after the weeks; a week with a lesson only is shown', () => {
+  test('the modules come after the weeks; a week with a lesson only is shown', () => {
     const weeks = [WEEKS[0], { ...moodleWeek(2, 'Week 2'), pieces: [] }].filter(
       (one) => one !== undefined,
     );
@@ -847,8 +902,8 @@ describe('where a lesson stands (P-31)', () => {
       'Extras',
     ]);
     expect(titles([lesson(1, { name: 'Week 2' })])).toEqual([
-      'Week 2',
       'Week 1: Boats',
+      'Week 2',
     ]);
     expect(placesOf([], undefined)).toEqual([]);
   });

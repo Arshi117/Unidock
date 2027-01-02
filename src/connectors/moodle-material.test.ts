@@ -49,6 +49,32 @@ describe('the page of a week', () => {
     );
   });
 
+  test('one that Moodle shows with nothing in it has an empty text, any other without a text has none', () => {
+    const html = weekPage(1, [
+      item(11, 'cms', { isBlank: true }),
+      item(12, 'cms'),
+    ]);
+    const parts = (text: string) => {
+      const found = readWeek(text, 1);
+      return found.ok && found.value.parts;
+    };
+    expect(parts(html)).toEqual({
+      'moodle:11': { way: 'none', html: '' },
+      'moodle:12': { way: 'none' },
+    });
+    // Anything in it that is not known, or no such place at all: not read.
+    const grid = '<div class="activity-grid noname-grid">';
+    for (const other of [
+      html.replace(grid, `${grid}<div class="new"></div>`),
+      html.replace(grid, `${grid}Words`),
+      html.replace(grid, '<div class="other">'),
+    ])
+      expect(parts(other)).toEqual({
+        'moodle:11': { way: 'none' },
+        'moodle:12': { way: 'none' },
+      });
+  });
+
   test('says how each item is completed, and “unknown” when that is not sure', () => {
     expect(
       partsOf(

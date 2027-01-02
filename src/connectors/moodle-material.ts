@@ -40,6 +40,12 @@ function textIn($: Page, place: ReturnType<Page>): string {
   return isSeen ? ($(place).html()?.trim() ?? '') : '';
 }
 
+/** Whether Moodle shows the item with nothing at all in it, not even a name. */
+function isBlank($: Page, item: ReturnType<Page>): boolean {
+  const grid = item.find('.activity-grid');
+  return grid.length === 1 && grid.children().length === 0 && !textIn($, grid);
+}
+
 /** The files of a folder, by the addresses that Moodle gives them. */
 function filesIn($: Page, tree: ReturnType<Page>): FolderFile[] {
   const files = new Map<string, FolderFile>();
@@ -101,7 +107,12 @@ export const readWeek = (html: string, week: number): Read<WeekFound> =>
       const place = item.find('.activity-altcontent').first();
       const tree = place.find(TREE).first();
       const isFolder = item.hasClass('modtype_folder') && tree.length > 0;
-      const text = place.length > 0 && !isFolder ? textIn($, place) : undefined;
+      const text =
+        place.length > 0 && !isFolder
+          ? textIn($, place)
+          : isBlank($, item)
+            ? ''
+            : undefined;
       parts[`moodle:${id}`] = {
         way: wayOf($, item),
         ...(text === undefined ? {} : { html: text }),

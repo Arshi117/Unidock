@@ -87,6 +87,8 @@ export type MadeUpActivity = {
   section?: number;
   /** What the page of its week shows of it, and how it says it is completed. */
   inWeek?: string;
+  /** It stands there with nothing in it, as Monash's support texts can. */
+  isBlank?: boolean;
   way?: 'manual' | 'viewing' | 'strange';
   /** Named in the unit, but missing on the page of its week. */
   notInWeek?: boolean;
@@ -343,6 +345,8 @@ export function weekPage(
   ].filter((number) => pageOf(number) === week);
   const item = (one: MadeUpActivity) => {
     const place = one.isOpenThere ? folderTree(one) : one.inWeek;
+    if (one.isBlank)
+      return `<li class="activity activity-wrapper ${one.module} modtype_${one.module} hasinfo" id="module-${one.cmid}" data-for="cmitem" data-id="${one.cmid}"><div class="activity-item focus-control activityinline" data-activityname="${one.name}" data-region="activity-card"><div class="bulkselect d-none" data-for="cmBulkSelect"><input type="checkbox"><label class="sr-only">Select activity ${one.name}</label></div><div class="activity-grid noname-grid">\n</div></div></li>`;
     return `<li class="activity activity-wrapper ${one.module} modtype_${one.module} hasinfo" id="module-${one.cmid}" data-for="cmitem" data-id="${one.cmid}"><div class="activity-item" data-activityname="${one.name}"><div class="activity-grid"><div class="activityname">${one.name}</div>${one.way ? `<div data-region="activity-information"><div data-region="completion-info">${COMPLETION[one.way](one.cmid)}</div></div>` : ''}${place === undefined ? '' : `<div class="activity-altcontent text-break"><div class="no-overflow">${place}</div></div>`}</div></div></li>`;
   };
   const section = (number: number) => {

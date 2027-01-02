@@ -2025,15 +2025,16 @@ describe.concurrent('the page of a unit', () => {
     expect(await focused(page)).toBe('Deadlines');
   });
 
-  test('it opens on the week that Moodle marks, the latest on top', async ({
+  test('it opens on the week that Moodle marks, which stands first, the others in their order', async ({
     open,
   }) => {
     const page = await open('unit');
     const names = await weeks(page).locator('> span').allTextContents();
-    expect([names[0], names[1], names.at(-1)]).toEqual([
-      'Week 11',
+    expect(names).toEqual([
       'Week 10: Estuaries',
       'Start here',
+      ...Array.from({ length: 9 }, (_, n) => `Week ${n + 1}`),
+      'Week 11',
     ]);
     // Nothing stands in it, and this one stands on the page of its week.
     expect(names).not.toContain('Week 12');
@@ -2073,6 +2074,8 @@ describe.concurrent('the page of a unit', () => {
       ['Boat list', 'Page'],
       ['Lab questions', 'Quiz'],
     ]);
+    // It is empty on Moodle too.
+    expect(await page.getByText('Technology help').count()).toBe(0);
     const link = rows(page).and(page.locator('a'));
     expect(await link.nth(1).getAttribute('href')).toBe(`#${SLIDES_AT}`);
     expect(await link.nth(2).getAttribute('href')).toMatch(
@@ -2776,7 +2779,7 @@ describe.concurrent('the page of a unit', () => {
     const places = page.locator('.week-list button');
     const names = await places.locator('> span').allTextContents();
     expect([names.slice(0, 3), names.slice(-2)]).toEqual([
-      ['Week 12', 'Week 11', IN_WEEK],
+      [IN_WEEK, 'Start here', 'Week 1'],
       ['Extras', 'Lessons on Ed'],
     ]);
     const rows = async (place: string | RegExp) => {
@@ -4577,8 +4580,8 @@ describe.concurrent('search', () => {
     const list = page.getByRole('list', { name: /^Materials/ });
     const lines = list.getByRole('button');
     expect(await lines.count()).toBe(5);
-    expect(await lines.nth(0).innerText()).toContain('Week 11');
-    expect(await lines.nth(1).innerText()).toContain('Week 9');
+    expect(await lines.nth(0).innerText()).toContain('Week 1');
+    expect(await lines.nth(1).innerText()).toContain('Week 2');
     await button(page, 'Show 25 more Materials').press('Enter');
     expect(await lines.count()).toBe(30);
     expect(await focused(page)).toBe(
@@ -4804,8 +4807,8 @@ describe.concurrent('search', () => {
       const shown = await preview(page).boundingBox();
       if (!list || !shown) throw new Error('Nothing is shown');
       expect(shown.y > list.y).toBe(width < 1000);
-      await line(page, /^Week 9/).press('Enter');
-      if (width < 1000) expect(await focused(page)).toBe('Week 9');
+      await line(page, /^Week 2/).press('Enter');
+      if (width < 1000) expect(await focused(page)).toBe('Week 2');
       else expect(await focused(page)).toContain('Section');
     });
 });

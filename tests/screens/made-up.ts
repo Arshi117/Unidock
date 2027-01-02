@@ -776,6 +776,7 @@ const MATERIAL: Material = {
         piece('page', 'Old lab plan', { ...DONE_THERE, gone: true }),
         piece('page', 'Safety on the mudflats', OPEN_THERE),
         piece('page', 'Boat list'),
+        piece('cms', 'Technology help'),
       ],
     },
     {
@@ -852,6 +853,7 @@ const SHELF: Pick<Shelf, 'weeks' | 'texts'> = {
               ['Field photos', { way: 'none' }],
               ['Safety on the mudflats', { way: 'viewing' }],
               ['Boat list', { way: 'none' }],
+              ['Technology help', { way: 'none', html: '' }],
               [
                 'Lab intro',
                 {

@@ -428,6 +428,7 @@ describe('the texts of a unit', () => {
     page(17, { completion: 1, way: 'viewing' }),
     page(18, { module: 'folder', files: ['a.pdf'] }),
     page(19, { module: 'label', inWeek: '<p>Between</p>' }),
+    page(22, { module: 'cms', isBlank: true }),
     item(20, { module: 'quiz' }),
   ];
   const opened = (requests: MoodleRequest[]) =>

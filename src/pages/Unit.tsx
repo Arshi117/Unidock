@@ -893,6 +893,14 @@ function Weeks({
           {section.pieces.map((piece) => {
             const content = contentOf(piece, week, shelf, reading);
             const html = content.part?.html;
+            // Moodle shows nothing of it either, so there is nothing to open.
+            if (
+              html === '' &&
+              isBetween(piece) &&
+              !piece.tracked &&
+              !piece.gone
+            )
+              return null;
             if (html && isBetween(piece))
               return (
                 <li

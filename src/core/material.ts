@@ -192,8 +192,10 @@ export type FolderFile = Readonly<{ name: string; link: string }>;
 /** What the page of a week says of one item. */
 export type Part = Readonly<{
   way: Way;
-  /** The text that stands there, not cleaned yet. */
+  /** The text that stands there, not cleaned yet. Empty: Moodle shows none. */
   html?: string;
+  /** Since when a text that had words comes back empty (P-21). */
+  emptySince?: PointInTime;
   /** Of a folder that lies open on that page. */
   files?: readonly FolderFile[];
 }>;
@@ -336,7 +338,10 @@ const missedAgain = (before: Missed | undefined, ids?: Piece['id'][]) => ({
   ...(ids ? { ids } : {}),
 });
 
-/** The items whose content must stand on the page of the week, and does not. */
+/**
+ * The items whose content must stand on the page of the week, and does not. One
+ * that stands there with nothing in it was read.
+ */
 export const missingOn = (week: Week, { parts }: WeekFound): Piece['id'][] =>
   here(week)
     .filter((piece) => {
@@ -347,6 +352,19 @@ export const missingOn = (week: Week, { parts }: WeekFound): Piece['id'][] =>
         : isText(piece) && !part;
     })
     .map(({ id }) => id);
+
+/** A text that is suddenly empty stays for a day, and its way is the new one. */
+function partToKeep(
+  found: Part,
+  saved: Part | undefined,
+  at: PointInTime,
+): Part {
+  if (found.html !== '' || !saved?.html) return found;
+  const { html, emptySince = at } = saved;
+  return at - emptySince < BELIEVE_EMPTY
+    ? { ...found, html, emptySince }
+    : found;
+}
 
 /** What to save of the page of a week. What is missing on it stays as it was. */
 export function weekToKeep(
@@ -373,7 +391,15 @@ export function weekToKeep(
     number: week.number,
     sign: signOf(week),
     readAt: at,
-    parts: { ...Object.fromEntries(kept), ...found.parts },
+    parts: {
+      ...Object.fromEntries(kept),
+      ...Object.fromEntries(
+        Object.entries(found.parts).map(([id, part]) => [
+          id,
+          partToKeep(part, saved?.parts[id as Piece['id']], at),
+        ]),
+      ),
+    },
     texts: found.texts,
     ...(ids.length > 0 ? { missed: missedAgain(saved?.missed, ids) } : {}),
   };
@@ -957,7 +983,8 @@ function weekOfLesson(lesson: Lesson, module: EdModule | undefined) {
 
 /**
  * The weeks of Moodle with the lessons of Ed that carry the same number, and
- * after them the modules of Ed without a clear match (P-31).
+ * after them the modules of Ed without a clear match (P-31). The week that
+ * Moodle marks as current stands first, all others in the order of the site.
  */
 export function placesOf(
   sections: readonly SavedSection[],
@@ -993,7 +1020,11 @@ export function placesOf(
         ({ week, lessons }) =>
           lessons.length > 0 || week.sections.some(hasAnything),
       )
-      .sort((a, b) => b.week.number - a.week.number),
+      .sort(
+        (a, b) =>
+          Number(b.week.current) - Number(a.week.current) ||
+          a.week.number - b.week.number,
+      ),
     // In the order of the modules on Ed, and what stands in none last.
     ...[...modules.values(), undefined].flatMap((module) => {
       const lessons = alone.get(module)?.map(({ lesson }) => lesson);
@@ -1019,7 +1050,7 @@ export function placeToOpen(places: readonly Place[]): Place | undefined {
     piecesOf(week?.sections ?? []).some((piece) => piece.open && !piece.gone);
   return (
     places.find(({ week }) => week?.current) ??
-    places.find((place) => place.week && hasOpen(place)) ??
+    places.findLast((place) => place.week && hasOpen(place)) ??
     places.find(({ lessons }) =>
       lessons.some((one) => isOpen(one) && one.status !== 'done'),
     ) ??
