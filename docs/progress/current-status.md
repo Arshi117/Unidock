@@ -26,7 +26,7 @@ This records only the present, not history: at the end of a task, rewrite the af
 
 ## Next steps
 
-1. After the sign-off of UD-22, choose the next plan. Plan 8 names what is left under "Later plans". Four improvements to how we work are noted under "Still open" in the record of UD-21; the owner put them off.
+1. After the sign-off of UD-22, choose the next plan. Plan 8 names what is left under "Later plans", now with joining a unit on Moodle and Ed by hand. Four improvements to how we work are noted under "Still open" in the record of UD-21; the owner put them off.
 2. Rerun probe E6 (exam timetable) once exams are published.
 3. Before any public release: open every Student support link (P-24), ask Monash and Ed in writing, read the terms listed as not read in the terms and privacy check, and do the trademark search for the name Unidock (AU and MY; Assumptions and risks in the [intent doc](../intent/2026-12-25-intent-v4.md)).
 

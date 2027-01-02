@@ -179,8 +179,32 @@ describe('a Moodle course and an Ed course', () => {
     expect(on({ session: 'Semester 2', year: '2026' })).toEqual([[2, 9]]);
     expect(on({ written: 'ABC1234 S1' })).toEqual([]);
     expect(on({ year: '2026' })).toEqual([]);
-    expect(on({ name: 'ABC1234 Boats' })).toEqual([]);
-    expect(on({ name: 'ABC1234 Boats, summer or winter' })).toEqual([]);
+  });
+
+  test('match by code and year where a site names no known semester and nothing else fits', () => {
+    const silent = (id: number, more: Partial<EdCourse> = {}) =>
+      course(id, 'ABC1234/XYZ', { session: 'MUM', ...more });
+    expect(pairs([S2], silent(9))).toEqual([[2, 9]]);
+    const block = unit(4, 'ABC1234 Boats - Block C 2026', 'ABC1234');
+    expect(pairs([block], course(9, 'ABC1234'))).toEqual([[4, 9]]);
+    // What both name is matched first, and leaves one on each site.
+    expect(pairs([S1, S2], silent(9), course(8, 'ABC1234'))).toEqual([
+      [2, 8],
+      [1, 9],
+    ]);
+    // Two that fit, on either site: nobody guesses.
+    expect(pairs([S1, S2], silent(9))).toEqual([]);
+    expect(pairs([S2], silent(8), silent(9))).toEqual([]);
+    // Another unit, another year, or no year at all.
+    expect(pairs([S2], silent(9, { code: 'XYZ1000' }))).toEqual([]);
+    expect(pairs([S2], silent(9, { year: '2025' }))).toEqual([]);
+    expect(pairs([S2], silent(9, { year: '' }))).toEqual([]);
+    const undated = unit(4, 'ABC1234 Boats', 'ABC1234');
+    expect(pairs([undated], silent(9, { year: '' }))).toEqual([]);
+    // One that names several fits only where one of them is the same.
+    const late = (name: string) => silent(9, { name });
+    expect(pairs([S2], late('Boats, S1 and S2'))).toEqual([[2, 9]]);
+    expect(pairs([S2], late('Boats, S1 or winter'))).toEqual([]);
   });
 
   test('the same code in two semesters: each finds its own', () => {

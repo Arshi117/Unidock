@@ -141,59 +141,72 @@ const terms = (text: string) =>
     (number ?? season ?? month?.slice(0, 3) ?? '').toLowerCase(),
   );
 
+// The digits of a unit code can look like a year.
+const yearIn = (text: string) =>
+  only(text.replace(CODE, ' ').match(YEAR) ?? []);
+
 /** "2 2026" for "ABC1234 Boats - S2 2026". Undefined when it is not clear. */
 export function semester(text: string): string | undefined {
-  // The digits of a unit code can look like a year.
-  const year = only(text.replace(CODE, ' ').match(YEAR) ?? []);
+  const year = yearIn(text);
   const term = only(terms(text));
   return year && term ? `${term} ${year}` : undefined;
 }
 
 /**
- * Teachers write the semester into the code, and that is right where Ed's own
- * field for it says something else (looked at 2026-12-27). Where neither names
- * one, as with "SSB" and the campus, the name of the course does (2027-01-02).
+ * The semesters Ed names for a course. Teachers write them into the code, and
+ * that is right where Ed's own field for it says something else (looked at
+ * 2026-12-27). Where neither names one, as with "SSB" and the campus, the name
+ * of the course does (2027-01-02).
  */
-function edSemester({ written, session, year, name }: EdCourse) {
-  const named = [written, session, name].map(terms);
-  const term = only(named.find((found) => found.length > 0) ?? []);
-  return term && year.match(YEAR) ? `${term} ${year}` : undefined;
-}
+const edTerms = ({ written, session, name }: EdCourse): string[] =>
+  [written, session, name].map(terms).find((found) => found.length > 0) ?? [];
 
 const shareCode = (a: string, b: string) =>
   a.split('/').some((code) => b.split('/').includes(code));
 
+type Pair<C extends EdCourse> = Readonly<{ unit: SavedUnit; course: C }>;
+
+/** Those in which both the unit and the course stand in no other pair. */
+const alone = <C extends EdCourse>(pairs: readonly Pair<C>[]) =>
+  pairs.filter(
+    ({ unit, course }) =>
+      pairs.filter((one) => one.unit === unit || one.course === course)
+        .length === 1,
+  );
+
 /**
- * Which Ed course belongs to which Moodle course: the same unit code and the
- * same semester (P-03). Only where each has exactly one that fits: a wrong
- * match would mix two units, a missing one only lists a unit twice.
+ * Which Ed course belongs to which Moodle course (P-03): the same unit code and
+ * year, and semesters that do not speak against each other. First those where
+ * both name the same one. Of what is left, a site may name none that is known,
+ * because teachers find ever new ways to write it. Only where each has exactly
+ * one that fits: a wrong match would mix two units, a missing one only lists a
+ * unit twice.
  */
 export function matches<C extends EdCourse>(
   units: readonly SavedUnit[],
   courses: readonly C[],
 ): ReadonlyMap<number, C> {
-  const pairs = courses.flatMap((course) =>
-    units
-      .filter(({ code, name }) => {
-        const when = semester(name);
-        return (
-          code !== undefined &&
-          course.code !== undefined &&
-          shareCode(code, course.code) &&
-          when !== undefined &&
-          when === edSemester(course)
-        );
-      })
-      .map((unit) => ({ unit, course })),
+  const pairs = courses.flatMap((course) => {
+    const year = yearIn(course.year);
+    const onEd = edTerms(course);
+    return units.flatMap((unit) => {
+      if (!unit.code || !course.code || !shareCode(unit.code, course.code))
+        return [];
+      if (!year || yearIn(unit.name) !== year) return [];
+      const onMoodle = terms(unit.name);
+      const isNamed = onMoodle.length > 0 && onEd.length > 0;
+      if (isNamed && !onMoodle.some((term) => onEd.includes(term))) return [];
+      const term = only(onMoodle);
+      return { unit, course, isSure: !!term && term === only(onEd) };
+    });
+  });
+  const sure = alone(pairs.filter(({ isSure }) => isSure));
+  const left = pairs.filter(
+    ({ unit, course }) =>
+      !sure.some((one) => one.unit === unit || one.course === course),
   );
   return new Map(
-    pairs
-      .filter(
-        ({ unit, course }) =>
-          pairs.filter((one) => one.unit === unit || one.course === course)
-            .length === 1,
-      )
-      .map(({ unit, course }) => [unit.id, course]),
+    [...sure, ...alone(left)].map(({ unit, course }) => [unit.id, course]),
   );
 }
 

@@ -252,7 +252,14 @@ test('data from before the lessons is kept whole, and no lesson is claimed', asy
   });
   await old.open();
   const records = {
-    courses: { id: 9, written: 'ABC1234', code: 'ABC1234', name: 'Boats' },
+    courses: {
+      id: 9,
+      written: 'ABC1234',
+      code: 'ABC1234',
+      name: 'Boats',
+      session: 'Semester 2',
+      year: '2026',
+    },
     texts: { id: 'moodle:11', unit: 'moodle:1', html: '<p>Tides</p>' },
   };
   for (const [table, record] of Object.entries(records))
@@ -351,7 +358,14 @@ test('lessons that were read before their dates stay, and count as not read unti
     lessons: [{ id: 1, name: 'Tides', open: true, status: 'new' }],
   };
   const records = {
-    courses: { id: 9, written: 'ABC1234', code: 'ABC1234', name: 'Boats' },
+    courses: {
+      id: 9,
+      written: 'ABC1234',
+      code: 'ABC1234',
+      name: 'Boats',
+      session: 'Semester 2',
+      year: '2026',
+    },
     slides: { id: 1, unit: 'ed:9', slides: [] },
     ticks: { id: 'moodle:11', at: 3 },
     sites: { site: 'ed', accountId: 70, otherAccount: false, lastRead: 5 },

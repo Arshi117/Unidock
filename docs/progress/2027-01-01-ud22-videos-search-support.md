@@ -43,12 +43,12 @@ topics: [extension, videos, search, student-support]
 
 - Problem: a unit of the summer semester stood in the menu twice, once from Moodle and once from Ed.
   - Status: solved in the code, waiting for the owner's look.
-  - How it was solved: where Ed's code and its own field name no semester, the name of the course does.
+  - How it was solved: where Ed's code and its own field name no semester, the name of the course does. What is then still unmatched is matched by unit code and year, if only one on each site fits.
 
 ## Evidence / checks
 
-- All eleven checks of `python3 scripts/check.py`, run as its separate parts after each task. After the last one, and again after the three repairs of 2027-01-02: 1045 rule tests and 1093 screen tests passed, the screen tests in two halves side by side.
-- Code broken on purpose in 64 places (12, 10, 7, 16 and 6 in the five parts, 13 in the repairs), each of which made a test fail.
+- All eleven checks of `python3 scripts/check.py`, run as its separate parts after each task. After the last one, and again after the repairs of 2027-01-02: 1046 rule tests and 1093 screen tests passed, the screen tests in two halves side by side.
+- Code broken on purpose in 70 places (12, 10, 7, 16 and 6 in the five parts, 19 in the repairs), each of which made a test fail.
 - The built extension in Chrome and Edge with made-up sites on this computer: the first sync, the list of lectures through a tab behind, all three players, the search, its index after a reload, and that other pages keep the rules of YouTube and Panopto. A real public YouTube video played in both. Student support stands there with its 38 links and a made-up page on Moodle that is no unit.
 - Search measured with 3,000 made-up entries: at most 54 ms for a search (limit of D-14: 100) and 9 MB of memory (limit 100).
 - The 38 addresses of Student support were opened twice; each page answers, and its title fits the name of the link.
@@ -58,6 +58,7 @@ topics: [extension, videos, search, student-support]
 
 - The owner's look: play one lecture and one Panopto video, open "Videos" of one unit beside Moodle and Ed, search for five words, and open Student support.
 - `npm audit` names known weaknesses in `css-what` and `domutils`, which came with cheerio (D-07) before this task. A page nested very deeply could make a sync slow or fail. A newer version inside the same cheerio has to be tried, as a small task of its own.
+- Joining or parting a unit on Moodle and Ed by hand (A-10) is a later task, by the owner's word; the plan has it under "Later plans".
 - Merging: nothing is merged or pushed yet.
 
 ## Next step
