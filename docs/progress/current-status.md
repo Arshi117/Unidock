@@ -1,6 +1,6 @@
 # Current status
 
-Updated: 2027-01-02 (UD-22 built, two things repaired after the owner's first try, waiting for the owner)
+Updated: 2027-01-02 (UD-22 built, three things repaired after the owner's first try, waiting for the owner)
 
 This records only the present, not history: at the end of a task, rewrite the affected lines instead of appending. Finished tasks are in the [task index](../plans/task-index.md) and their progress records.
 

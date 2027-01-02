@@ -19,7 +19,7 @@ topics: [extension, videos, search, student-support]
 - UD-22.4: a search box at the top of the side panel, over units, deadlines, materials, the text of pages and lessons, and announcements.
 - UD-22.5: "Student support" with the student's Moodle pages that are no units and 38 links to Monash.
 - New, as approved: the permission `declarativeNetRequestWithHostAccess`, the sites `echo360.net.au`, `monash.au.panopto.com` and `www.youtube-nocookie.com`, and the package MiniSearch 7.3.0.
-- After the owner's first try (2027-01-02): the current week stands first and all others in order, and a text that is empty on Moodle is no longer named as not read. Both are in the plan under "Found on the way".
+- After the owner's first try (2027-01-02): the current week stands first and all others in order, and a text that is empty on Moodle is no longer named as not read, and a summer unit that stood in the menu twice is one. All three are in the plan under "Found on the way".
 - One commit for each part on `claude/ud-22-videos-search-support`. `main` has not moved since the branch began, so there was nothing to take in.
 
 ## Problems met
@@ -41,10 +41,14 @@ topics: [extension, videos, search, student-support]
   - Status: solved in the code, waiting for the owner's next sync.
   - How it was solved: a look at the owner's Moodle, with their yes, showed that both are empty there. Empty and not read are now told apart by the place on the page that Moodle leaves for the text.
 
+- Problem: a unit of the summer semester stood in the menu twice, once from Moodle and once from Ed.
+  - Status: solved in the code, waiting for the owner's look.
+  - How it was solved: where Ed's code and its own field name no semester, the name of the course does.
+
 ## Evidence / checks
 
-- All eleven checks of `python3 scripts/check.py`, run as its separate parts after each task. After the last one, and again after the two repairs of 2027-01-02: 1044 rule tests and 1093 screen tests passed, the screen tests in two halves side by side.
-- Code broken on purpose in 61 places (12, 10, 7, 16 and 6 in the five parts, 10 in the repairs), each of which made a test fail.
+- All eleven checks of `python3 scripts/check.py`, run as its separate parts after each task. After the last one, and again after the three repairs of 2027-01-02: 1045 rule tests and 1093 screen tests passed, the screen tests in two halves side by side.
+- Code broken on purpose in 64 places (12, 10, 7, 16 and 6 in the five parts, 13 in the repairs), each of which made a test fail.
 - The built extension in Chrome and Edge with made-up sites on this computer: the first sync, the list of lectures through a tab behind, all three players, the search, its index after a reload, and that other pages keep the rules of YouTube and Panopto. A real public YouTube video played in both. Student support stands there with its 38 links and a made-up page on Moodle that is no unit.
 - Search measured with 3,000 made-up entries: at most 54 ms for a search (limit of D-14: 100) and 9 MB of memory (limit 100).
 - The 38 addresses of Student support were opened twice; each page answers, and its title fits the name of the link.

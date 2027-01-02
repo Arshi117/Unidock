@@ -151,12 +151,12 @@ export function semester(text: string): string | undefined {
 
 /**
  * Teachers write the semester into the code, and that is right where Ed's own
- * field for it says something else (looked at 2026-12-27).
+ * field for it says something else (looked at 2026-12-27). Where neither names
+ * one, as with "SSB" and the campus, the name of the course does (2027-01-02).
  */
-function edSemester({ written, session, year }: EdCourse) {
-  const term = only(
-    terms(written).length > 0 ? terms(written) : terms(session),
-  );
+function edSemester({ written, session, year, name }: EdCourse) {
+  const named = [written, session, name].map(terms);
+  const term = only(named.find((found) => found.length > 0) ?? []);
   return term && year.match(YEAR) ? `${term} ${year}` : undefined;
 }
 

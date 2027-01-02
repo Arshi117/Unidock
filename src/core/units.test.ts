@@ -161,6 +161,28 @@ describe('a Moodle course and an Ed course', () => {
     expect(pairs([S2, october], written)).toEqual([[3, 9]]);
   });
 
+  test('match by the semester in the name where neither the code nor Ed’s own field names one', () => {
+    const name = 'ABC1234 Boats - Summer B 2027 (MUM)';
+    const summer = unit(3, name, 'ABC1234');
+    const on = (more: Partial<EdCourse>) =>
+      pairs(
+        [S2, summer],
+        course(9, 'ABC1234/SSB', {
+          name,
+          session: 'MUM',
+          year: '2027',
+          ...more,
+        }),
+      );
+    expect(on({})).toEqual([[3, 9]]);
+    // The other two come first, and another year is another course.
+    expect(on({ session: 'Semester 2', year: '2026' })).toEqual([[2, 9]]);
+    expect(on({ written: 'ABC1234 S1' })).toEqual([]);
+    expect(on({ year: '2026' })).toEqual([]);
+    expect(on({ name: 'ABC1234 Boats' })).toEqual([]);
+    expect(on({ name: 'ABC1234 Boats, summer or winter' })).toEqual([]);
+  });
+
   test('the same code in two semesters: each finds its own', () => {
     const first = course(8, 'ABC1234', { session: 'Semester 1' });
     expect(pairs([S1, S2], course(9, 'ABC1234'), first)).toEqual([
