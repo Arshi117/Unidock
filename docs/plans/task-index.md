@@ -25,4 +25,4 @@ New task IDs are claimed with `python3 scripts/task_id.py claim --title … --sl
 | UD-19 | Plan 5: the page of a unit, its material and Ed lessons | `claude/ud-19-unit-material` | 2026-12-30 | done |
 | UD-20 | Plan 6: Ed's dates, quizzes and code, and fixing a match | `claude/ud-20-ed-dates-quizzes-match` | 2026-12-31 | done |
 | UD-21 | Plan 7: grades and the course total | `claude/ud-21-grades-course-total` | 2027-01-01 | done |
-| UD-22 | Plan 8: videos, search and Student support | `claude/ud-22-videos-search-support` | 2027-01-01 | in progress |
+| UD-22 | Plan 8: videos, search and Student support | `claude/ud-22-videos-search-support` | 2027-01-01 | done |

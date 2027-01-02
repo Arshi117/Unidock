@@ -1,7 +1,7 @@
 ---
 type: progress
-status: in progress
-date: 2027-01-01
+status: done
+date: 2027-01-02
 task: UD-22
 scope: Videos play inside Unidock, search across all units, and the links of Student support; decision P-36, plan 8 and its building
 topics: [extension, videos, search, student-support]
@@ -21,6 +21,7 @@ topics: [extension, videos, search, student-support]
 - New, as approved: the permission `declarativeNetRequestWithHostAccess`, the sites `echo360.net.au`, `monash.au.panopto.com` and `www.youtube-nocookie.com`, and the package MiniSearch 7.3.0.
 - After the owner's first try (2027-01-02): the current week stands first and all others in order, and a text that is empty on Moodle is no longer named as not read, and a summer unit that stood in the menu twice is one. All three are in the plan under "Found on the way".
 - One commit for each part on `claude/ud-22-videos-search-support`. `main` has not moved since the branch began, so there was nothing to take in.
+- Owner sign-off: "完成" (2027-01-02), after trying the extension and the repairs that followed. Which of the points under "Still open" were tried was not said.
 
 ## Problems met
 
@@ -38,11 +39,11 @@ topics: [extension, videos, search, student-support]
   - How it was solved: the keyboard goes to the folder, and a test holds it.
 
 - Problem: two texts stayed "could not be read" after every sync.
-  - Status: solved in the code, waiting for the owner's next sync.
+  - Status: solved in the code, not confirmed on the owner's data.
   - How it was solved: a look at the owner's Moodle, with their yes, showed that both are empty there. Empty and not read are now told apart by the place on the page that Moodle leaves for the text.
 
 - Problem: a unit of the summer semester stood in the menu twice, once from Moodle and once from Ed.
-  - Status: solved in the code, waiting for the owner's look.
+  - Status: solved in the code, not confirmed on the owner's data.
   - How it was solved: where Ed's code and its own field name no semester, the name of the course does. What is then still unmatched is matched by unit code and year, if only one on each site fits.
 
 ## Evidence / checks
@@ -56,11 +57,10 @@ topics: [extension, videos, search, student-support]
 
 ## Still open
 
-- The owner's look: play one lecture and one Panopto video, open "Videos" of one unit beside Moodle and Ed, search for five words, and open Student support.
+- The owner's look, no hurry: play one lecture and one Panopto video, open "Videos" of one unit beside Moodle and Ed, search for five words, and open Student support.
 - `npm audit` names known weaknesses in `css-what` and `domutils`, which came with cheerio (D-07) before this task. A page nested very deeply could make a sync slow or fail. A newer version inside the same cheerio has to be tried, as a small task of its own.
 - Joining or parting a unit on Moodle and Ed by hand (A-10) is a later task, by the owner's word; the plan has it under "Later plans".
-- Merging: nothing is merged or pushed yet.
 
 ## Next step
 
-The owner tries the five points above and says "keep changing" or "done".
+The owner chooses the next plan from "Later plans" in plan 8. What a later look finds is repaired as a task of its own.

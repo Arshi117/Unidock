@@ -1,6 +1,6 @@
 # Development plan 8: videos, search and Student support
 
-- State: approved by the owner 2027-01-01 ("按推荐全部批准", UD-22), with all three questions below answered as recommended, and P-36 with it. What is built stands in the table below.
+- State: approved by the owner 2027-01-01 ("按推荐全部批准", UD-22), with all three questions below answered as recommended, and P-36 with it. All five parts are built, repaired after the owner's first try, and signed off 2027-01-02 ("完成").
 - Goal: videos and lecture recordings play inside Unidock, one search finds everything that is saved, and Student support leads to Monash's own services.
 - Builds on: [product v4](../product/2026-12-25-product-v4.md) (P-03, P-05, P-09, P-14, P-18, P-24, PN-05, PN-06; H-02 to H-08), [experience spec v4](../product/exp-spec/2026-12-25-v4-screens.md) (S-06, S-07, S-08, S-10, A-08, A-13, A-19), [architecture v1](../architecture/2026-12-25-architecture-v1.md) (D-05 to D-09, D-13, D-14, D-17), probes [E3b](../architecture/prototype/2026-12-17-lms-access.md), [E9](../architecture/prototype/2026-12-24-video-in-extension-page.md) and [E10](../architecture/prototype/2026-12-25-extension-background.md), the [mock of all screens](../product/design-explorations/2026-12-30-all-screens-mock.html).
 - Follows [plan 7](2027-01-01-grades-course-total.md) and takes over the third row of its "Later plans". It overturns nothing that was built.
