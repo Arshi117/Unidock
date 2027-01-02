@@ -1,6 +1,6 @@
 ---
 type: progress
-status: in progress
+status: done
 date: 2027-01-02
 task: UD-23
 scope: Videos show their real picture before Play, or a cover of Unidock's own; decisions P-37 and D-23, experiment E12 and the building
@@ -27,7 +27,6 @@ topics: [videos, pictures, echo360, panopto, youtube]
 - Problem: when the sign-in to Echo360 has ended, the pictures are asked for before Unidock has signed in again, and would have stayed away.
   - Status: solved on made-up sites.
   - How it was solved: they are asked for once more as soon as the list was read.
-
 - Problem: a long date in Chinese took two lines on a cover and touched the sign to play.
   - Status: solved.
   - How it was solved: each line of a cover stays one line, and a test measures the gap at four widths.
@@ -38,13 +37,14 @@ topics: [videos, pictures, echo360, panopto, youtube]
 - Code broken on purpose in 17 places, each of which made a test fail.
 - The built extension in Edge with a new profile: a public YouTube picture is drawn; the picture addresses of Panopto and Echo360 pass the content rules, and two other addresses are blocked.
 - Loaded from another folder, the extension keeps what it has saved (Edge, made-up data).
-- Not checked: a picture of Echo360 inside Unidock while signed in; a real Panopto picture in the built extension (three were drawn in the test extension of E12, under the same rules); Chrome.
+- The owner's own look at the build on 2027-01-02: "截图都有了" (the pictures are all there). That answers what E12 left open for Echo360: its pictures show inside Unidock while signed in. Which units and videos were opened was not said.
+- Not checked: what happens to the pictures of Echo360 when the sign-in ends on the real site (tried on made-up sites only).
+- Owner sign-off: "完成，合并并推送" (2027-01-02).
 
 ## Still open
 
-- The pictures of Echo360 on the owner's own units, in Chrome. If they do not come, lectures keep the cover, and whether `content.echo360.net.au` has to stand among the sites in the manifest is tried next (D-23).
 - Panopto videos that only some may see.
 
 ## Next step
 
-The owner loads the new build in Chrome, opens "Videos" of one unit and looks at the lectures, then says what to change or that it is done.
+The owner chooses the next plan; what is left stands in [current status](current-status.md).
