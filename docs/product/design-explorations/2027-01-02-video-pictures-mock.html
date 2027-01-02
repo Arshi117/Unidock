@@ -1,0 +1,2506 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Unidock: pictures on videos (mock, made-up data)</title><style>/*
+ * Soft clay and frosted glass (P-11), taken over from the approved mock of all
+ * screens. Only what the pages so far show; later pages add theirs.
+ */
+
+
+
+:root, .day {
+  color-scheme: light;
+  --base: #e8ebf1;
+  --ink: #2b3244;
+  --mute: #535b6f;
+  --red: #a3243a;
+  --edge: #646b7f;
+  --accent: #4f3fb8;
+  --good: #1f6b45;
+  --clay: #eceff4;
+  --raised: rgb(255 255 255 / 90%);
+  --spine: #c3c9d6;
+  --low: #c5cad5;
+  --high: #fff;
+  --warn: #fbeccb;
+  --warn-ink: #5b3d00;
+  --warn-edge: #a87716;
+  /* Behind a drawing, so that the line of the timeline does not cross it. */
+  --plate: #f8faff;
+  --paint: #f8d568;
+  --paint-quiz: #b0cdf5;
+  --paint-late: #fbd0d2;
+  --found: #ffe48f;
+  --glass: rgb(248 249 252 / 72%);
+  --float: 0 14px 34px rgb(30 40 80 / 18%), 0 2px 6px rgb(30 40 80 / 10%);
+  --card-float: 0 14px 30px rgb(20 28 60 / 14%), 0 3px 10px rgb(20 28 60 / 8%);
+  --pressed-in:
+    inset 0 0 0 1px var(--edge), inset 3px 3px 6px var(--low),
+    inset -3px -3px 6px var(--high);
+}
+.dark {
+  color-scheme: dark;
+  --base: #0f1222;
+  --ink: #e6e9f2;
+  --mute: #adb6cb;
+  --red: #ff8a9a;
+  --edge: #7d87a9;
+  --accent: #b79cf5;
+  --good: #7fd6a6;
+  --clay: #21263c;
+  --raised: rgb(255 255 255 / 7%);
+  --spine: #3a4163;
+  --low: #0a0c18;
+  --high: #2a3050;
+  --warn: #3a2f14;
+  --warn-ink: #ffe0a1;
+  --warn-edge: #c5963a;
+  --plate: #161b31;
+  --paint: #80600f;
+  --paint-quiz: #2f5597;
+  --paint-late: #5c2433;
+  --found: #56410d;
+  --glass: rgb(23 27 47 / 90%);
+  --float: 0 16px 38px rgb(0 0 0 / 50%), 0 2px 6px rgb(0 0 0 / 30%);
+  --card-float: 0 22px 54px rgb(0 0 0 / 65%);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html {
+  background: var(--base);
+}
+body {
+  color: var(--ink);
+  font:
+    500 15px / 1.35 Inter,
+    "Segoe UI Variable Text",
+    "Segoe UI",
+    "Microsoft YaHei",
+    system-ui,
+    sans-serif;
+}
+ul {
+  list-style: none;
+}
+button,
+a,
+summary {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+small {
+  font-size: 13px;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.late {
+  color: var(--red);
+}
+
+/* The clay with its glow of colour and faint marks. */
+.ground {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.ground::before {
+  content: "";
+  position: absolute;
+  inset: -40px;
+  filter: blur(40px);
+  background:
+    radial-gradient(28% 34% at 12% 18%, rgb(147 197 253 / 75%), transparent 70%),
+    radial-gradient(26% 30% at 88% 14%, rgb(216 180 254 / 65%), transparent 70%),
+    radial-gradient(30% 34% at 78% 92%, rgb(253 186 165 / 55%), transparent 70%),
+    radial-gradient(26% 30% at 30% 96%, rgb(167 243 208 / 55%), transparent 70%);
+}
+.dark .ground::before {
+  opacity: 0.42;
+  background:
+    radial-gradient(28% 34% at 14% 16%, rgb(99 102 241 / 40%), transparent 70%),
+    radial-gradient(26% 30% at 86% 12%, rgb(165 133 240 / 34%), transparent 70%),
+    radial-gradient(30% 34% at 76% 94%, rgb(236 72 153 / 16%), transparent 70%);
+}
+.ground::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    url("./ground-day.svg?no-inline"),
+    radial-gradient(rgba(43, 50, 68, 0.08) 1px, transparent 1.5px);
+  background-size:
+    88px 88px,
+    22px 22px;
+}
+.dark .ground::after {
+  opacity: 0.55;
+  background-image:
+    url("./ground-night.svg?no-inline"),
+    radial-gradient(rgba(201, 208, 230, 0.07) 1px, transparent 1.5px);
+}
+
+/* Frosted glass that holds text: a bright rim by day, one faint pixel by night. */
+.glass {
+  position: relative;
+  isolation: isolate;
+  border-radius: 22px;
+  box-shadow: var(--float);
+}
+.fx {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--glass);
+  backdrop-filter: blur(16px) saturate(185%) brightness(1.06);
+}
+.fx::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 95%) 0%,
+    rgb(255 255 255 / 25%) 28%,
+    rgb(255 255 255 / 0%) 52%,
+    rgb(255 255 255 / 18%) 75%,
+    rgb(255 255 255 / 75%) 100%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.fx::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 34%),
+    rgb(255 255 255 / 0%) 220px
+  );
+  box-shadow:
+    inset 2px 2px 2px -1px rgb(255 255 255 / 85%),
+    inset -2px -2px 3px -1px rgb(255 255 255 / 35%);
+}
+.dark .fx {
+  backdrop-filter: blur(16px) saturate(120%);
+}
+.dark .fx::before {
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 17%),
+    rgb(255 255 255 / 7%) 45%,
+    rgb(255 255 255 / 7%)
+  );
+}
+.dark .fx::after {
+  display: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--clay);
+  }
+  .fx {
+    display: none;
+  }
+}
+
+/* Drawings */
+.ink {
+  fill: currentcolor;
+  overflow: visible;
+}
+.ink .paint {
+  fill: var(--paint);
+}
+.ink .paint.quiz {
+  fill: var(--paint-quiz);
+}
+.sign {
+  width: 0.95em;
+  height: 0.95em;
+  vertical-align: -0.12em;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--plate);
+}
+.icon svg {
+  width: 27px;
+  height: 27px;
+}
+.icon.late .paint {
+  fill: var(--paint-late);
+}
+.icon.handedIn {
+  color: var(--mute);
+}
+.icon.handedIn svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Buttons */
+.button {
+  padding: 4px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--clay);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.button:hover {
+  border-color: var(--ink);
+}
+.button:disabled {
+  color: var(--mute);
+  border-style: dashed;
+  cursor: default;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+.need {
+  color: var(--mute);
+}
+
+/* Side panel */
+.side {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  display: flex;
+  width: 248px;
+  border-radius: 0 24px 24px 0;
+}
+.rail {
+  display: flex;
+  flex: 0 0 68px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 0;
+  font-size: 13px;
+  line-height: 15px;
+  letter-spacing: -0.02em;
+}
+.rail button {
+  display: block;
+  width: 100%;
+  font-weight: 600;
+  text-align: center;
+}
+.rail i {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 4px;
+  border-radius: 50%;
+}
+.source > button i {
+  position: relative;
+  color: #fff;
+  background: #b4530b;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 800;
+  box-shadow:
+    0 4px 10px rgb(40 52 90 / 20%),
+    inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+/* The colours of the mock's sources. */
+.source.ed > button i {
+  background: #6b4fd0;
+}
+.source.echo360 > button i {
+  background: #0b7682;
+}
+.source + .source {
+  margin-top: 16px;
+}
+/* The sign-in state, by shape as well as colour. */
+.source > button i:is(.good, .bad)::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #15803d;
+  box-shadow: 0 0 0 2.5px var(--base);
+}
+.source > button i.bad::after {
+  border-radius: 3px;
+  background: #b45309;
+}
+.source > button small {
+  display: block;
+  color: var(--mute);
+  font-weight: 600;
+}
+.source > button b {
+  display: block;
+}
+.sync {
+  color: var(--mute);
+  text-align: center;
+}
+.sync button {
+  margin-bottom: 3px;
+  color: var(--ink);
+}
+.sync i {
+  background: var(--clay);
+  box-shadow:
+    inset 1px 1px 2px var(--high),
+    0 0 0 1px var(--edge),
+    0 3px 8px rgb(30 40 80 / 16%);
+}
+.sync svg {
+  width: 20px;
+  height: 20px;
+}
+.sync button[aria-disabled="true"] {
+  color: var(--mute);
+  cursor: default;
+}
+.sync button[aria-disabled="true"] i {
+  box-shadow: 0 0 0 1px var(--spine);
+}
+.sync span {
+  display: block;
+  min-height: 30px;
+  padding: 0 3px;
+}
+.side nav {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 10px 14px 8px;
+  overflow: auto;
+}
+/* The search box: a magnifier, and no words (S-08). */
+.find {
+  position: relative;
+}
+.find .ink {
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  width: 20px;
+  height: 20px;
+  color: var(--mute);
+  pointer-events: none;
+}
+.find input {
+  width: 100%;
+  height: 36px;
+  padding: 0 8px 0 36px;
+  color: var(--ink);
+  background: var(--clay);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font: inherit;
+}
+.side nav a:focus-visible {
+  outline-offset: -3px;
+}
+.side h2 {
+  padding: 0 10px 8px;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+}
+.side nav a {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 12px;
+}
+.side nav a:hover {
+  background: var(--raised);
+}
+.side nav a[aria-current] {
+  font-weight: 700;
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+
+.side nav h2:not(:first-child) {
+  padding-top: 16px;
+}
+.side nav b {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+}
+.side nav li span {
+  display: block;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side nav li a {
+  padding: 4px 10px;
+}
+.side nav ul {
+  margin-bottom: 8px;
+}
+
+/* Under the pages of the units, a little apart. */
+.side nav a.apart {
+  margin-top: 12px;
+}
+
+/* Page */
+main {
+  position: fixed;
+  inset: 0 0 0 248px;
+  padding: 10px 24px 24px;
+  overflow: auto;
+  scroll-padding: 40px 0 16px;
+}
+main:has(+ .below) {
+  bottom: 44px;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  margin-bottom: 8px;
+}
+h1 {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 30px;
+  letter-spacing: -0.035em;
+}
+h1.date {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 14px;
+  padding: 9px 14px;
+  color: var(--warn-ink);
+  background: var(--warn);
+  border: 1px solid var(--warn-edge);
+  border-radius: 14px;
+}
+.banner > span {
+  flex: 1 1 340px;
+}
+/* Nothing is underlined, so links in a sentence are bold. */
+:is(.banner, .text, .note) a[href]:not(.button) {
+  border-radius: 6px;
+  font-weight: 700;
+}
+:is(.banner, .text, .note) a[href]:not(.button):hover {
+  background: var(--raised);
+}
+.banner .button {
+  background: none;
+  border-color: currentcolor;
+}
+.banner.quiet {
+  color: var(--ink);
+  background: var(--clay);
+  border-color: var(--edge);
+}
+.message {
+  max-width: 620px;
+  margin: 120px auto 0;
+  padding: 34px 38px 32px;
+}
+/* What is known already stands below it. */
+.message:not(:last-child) {
+  margin-block: 24px;
+}
+.message h2 {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 34px;
+  letter-spacing: -0.035em;
+}
+.message p {
+  margin-top: 10px;
+  color: var(--mute);
+}
+.message .button {
+  padding: 7px 16px;
+  font-size: 15px;
+}
+
+/* Boxes: size says how much it matters. */
+.boxes {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.boxes > .panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 104px;
+  padding: 18px 16px 14px;
+}
+@media (width >= 1000px) {
+  .boxes > .trouble {
+    grid-column: span 2;
+  }
+  .boxes.no-trouble:not(.no-next, .alone) > :first-child {
+    grid-column: 1 / -1;
+  }
+  .boxes:is(.no-next, .alone):not(.no-trouble) > :first-child {
+    grid-row: span 2;
+  }
+}
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 36px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+}
+.heading h2 {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+}
+.heading span {
+  color: var(--mute);
+  font-weight: 600;
+}
+.trouble h3 {
+  padding: 8px 10px 2px;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+}
+.more {
+  align-self: flex-start;
+  margin: 4px 0 0 10px;
+}
+.more:has(+ ul) {
+  margin-bottom: 6px;
+}
+
+/* Manage units */
+.units {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.units > .panel {
+  min-width: 0;
+  padding: 18px 16px 14px;
+}
+.units li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  padding: 7px 10px;
+}
+.units li > span {
+  overflow-wrap: anywhere;
+}
+.units b {
+  margin-right: 6px;
+  font-weight: 800;
+}
+.units small {
+  display: block;
+  color: var(--mute);
+}
+
+/* Student support: links in groups, as many side by side as there is room. */
+.support {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 26px 10px;
+  padding: 18px 16px;
+}
+.support h2 {
+  padding: 2px 10px 4px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.support p {
+  padding: 6px 10px;
+  color: var(--mute);
+}
+.help {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.help:disabled {
+  color: var(--mute);
+  cursor: default;
+}
+a.help:hover {
+  background: var(--raised);
+}
+
+/* One unit: its weeks on the left, the chosen one on the right. */
+h1 span {
+  margin-left: 6px;
+  font-weight: 500;
+}
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.about .actions {
+  margin-top: 0;
+}
+.progress {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.progress small {
+  font-weight: 600;
+}
+progress {
+  appearance: none;
+  width: 220px;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+progress::-webkit-progress-bar {
+  background: var(--clay);
+}
+progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.parts a {
+  padding: 7px 16px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.parts a:hover {
+  background: var(--raised);
+}
+.parts a[aria-current] {
+  font-weight: 800;
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.weeks > div {
+  min-width: 0;
+}
+.weeks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr);
+  gap: 20px;
+  align-items: start;
+}
+.week-list,
+.week-items,
+.nearest > .panel {
+  min-width: 0;
+  padding: 14px 16px;
+}
+.week-list ol {
+  list-style: none;
+}
+.week-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.week-list button:hover {
+  background: var(--raised);
+}
+.week-list [aria-current="true"] {
+  font-weight: 800;
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.week-list small {
+  color: var(--mute);
+  font-weight: 600;
+}
+.week-items .heading h2 {
+  font-size: 22px;
+  line-height: 27px;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.week-items .note {
+  padding-bottom: 8px;
+}
+.week-items h3 {
+  padding: 14px 0 4px 7px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+/* A text between the items, and one that belongs to the item above it. */
+.week-items .between {
+  padding: 8px 7px;
+}
+.week-items .described {
+  padding: 2px 4px 8px 38px;
+}
+.week-items .text {
+  font-size: 15px;
+}
+.week-items .text > :last-child {
+  margin-bottom: 0;
+}
+.row[aria-expanded="true"] {
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.files {
+  padding: 8px 4px 12px 38px;
+}
+.files .button {
+  display: inline-block;
+  margin-top: 6px;
+}
+.instead {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 6px 0;
+}
+.viewer {
+  padding: 16px 20px 20px;
+}
+.viewer .actions {
+  justify-content: space-between;
+  margin: 0 0 14px;
+}
+.viewer .instead .actions {
+  justify-content: start;
+  margin: 0;
+}
+.viewer .instead:not(:has(> .actions, > .bars)) {
+  padding: 0;
+}
+/* As much of the window as is left below the title. */
+.viewer iframe {
+  display: block;
+  width: 100%;
+  height: max(420px, calc(100dvh - 270px));
+  margin-top: 8px;
+  border: 0;
+  border-radius: 10px;
+}
+.viewer h2 {
+  margin: 0 -6px 6px;
+  padding: 2px 6px;
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+:is(.viewer, .files) .posted {
+  margin-bottom: 12px;
+  color: var(--mute);
+  font-weight: 600;
+}
+/* The videos of a unit, and one of them (P-36). */
+.videos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
+  gap: 16px;
+  padding: 8px 0 6px;
+  list-style: none;
+}
+.videos :is(a, .still) {
+  display: block;
+  padding: 6px;
+  border-radius: 20px;
+}
+.videos a:hover {
+  background: var(--raised);
+}
+.videos :is(b, small) {
+  display: block;
+  padding: 0 4px;
+  overflow-wrap: anywhere;
+}
+.videos b {
+  margin-top: 8px;
+  font-weight: 600;
+}
+.videos small {
+  color: var(--mute);
+}
+.screen {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: var(--clay);
+  border-radius: 14px;
+  box-shadow: var(--pressed-in);
+}
+.screen .ink {
+  width: 32px;
+  height: 32px;
+}
+.videos .still .screen {
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.video .screen {
+  /* So that the way to the original is in sight under it. */
+  max-height: calc(100dvh - 330px);
+  min-height: 200px;
+  width: 100%;
+  overflow: hidden;
+}
+.video .screen .instead {
+  justify-items: center;
+  padding: 20px;
+  font-weight: 600;
+  text-align: center;
+}
+.video .screen .instead .actions {
+  justify-content: center;
+}
+.video .play {
+  display: grid;
+  gap: 10px;
+  place-content: center;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.video .play:focus-visible {
+  outline-offset: -3px;
+}
+.video iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.video figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 2px 0;
+}
+/* Between the parts of a text. */
+.text .video {
+  margin: 4px 0 16px;
+}
+.text .video .screen p {
+  margin: 0;
+}
+.video .skip {
+  margin-bottom: 8px;
+}
+.video .skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* A lesson of Ed: its slides, and the open one beside them. */
+.lesson {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.lesson > .panel {
+  min-width: 0;
+}
+.slides {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 20px);
+  padding: 14px 10px;
+  overflow: auto;
+}
+.slides h2 {
+  padding: 2px 8px 8px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.slides h2 button {
+  display: none;
+}
+.slides ol {
+  list-style: none;
+}
+.slides li button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.slides li button:hover {
+  background: var(--raised);
+}
+.slides li [aria-current="true"] {
+  font-weight: 800;
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.slides button:focus-visible {
+  outline-offset: -3px;
+}
+.slides li i {
+  color: var(--mute);
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
+}
+.slides li svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+/* The videos of the open slide. */
+.slides ul {
+  margin: 2px 0 6px 20px;
+  list-style: none;
+}
+.slides ul button {
+  font-size: 14px;
+  line-height: 18px;
+}
+.slides ul small {
+  display: block;
+  color: var(--mute);
+}
+.on-ed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  font-weight: 600;
+}
+.questions {
+  display: grid;
+  gap: 26px;
+  margin: 4px 0 20px;
+  padding-left: 26px;
+}
+.questions > li::marker {
+  font-weight: 800;
+}
+.choices {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 10px;
+  list-style: none;
+}
+.choices li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border: 1px solid var(--spine);
+  border-radius: 10px;
+}
+.choices li > div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.choices .text > :last-child {
+  margin-bottom: 0;
+}
+/* Not by colour alone: it also says "Your answer". */
+.choices .mine {
+  border: 2px solid var(--accent);
+  padding: 7px 11px;
+}
+.choices small,
+.result {
+  color: var(--mute);
+  font-weight: 700;
+}
+.submission {
+  margin: 4px 0 20px;
+}
+.submission h3 {
+  margin: 18px 0 6px;
+}
+.submission p {
+  margin: 4px 0;
+}
+.result.right {
+  color: var(--good);
+}
+.result.wrong {
+  color: var(--red);
+}
+.viewer .turn {
+  justify-content: start;
+  margin: 18px 0 0;
+}
+.row.still:hover {
+  background: none;
+}
+/* A piece of material, and beside it what only the student can say of it. */
+.markable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding-right: 10px;
+}
+.notice.alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+.notice.off b {
+  color: var(--mute);
+}
+.row:disabled {
+  cursor: default;
+}
+.nearest {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+.button[aria-disabled="true"] {
+  color: var(--mute);
+  cursor: default;
+}
+
+/* Every mark of a unit, its number at the right. */
+.grades {
+  max-width: 860px;
+  padding: 18px 16px 14px;
+}
+.grades form > ul,
+.grades > ul {
+  display: grid;
+  gap: 4px;
+}
+.grades .actions {
+  margin: 12px 10px 6px;
+}
+.grades .note {
+  padding-bottom: 10px;
+}
+.grades .note .button {
+  margin-left: 6px;
+}
+.total {
+  padding: 2px 10px 12px;
+}
+.total h3 {
+  color: var(--mute);
+  font-size: 14px;
+  font-weight: 600;
+}
+.total .big {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 46px;
+  letter-spacing: -0.045em;
+}
+.total .big small {
+  color: var(--mute);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.grade {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, max-content);
+  gap: 2px 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 10px;
+  border-radius: 12px;
+}
+.worth .grade {
+  grid-template-columns: 30px minmax(0, 1fr) 64px 130px 64px;
+}
+.grade.head {
+  min-height: 0;
+  padding-block: 0;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+}
+.grade.head span {
+  text-align: right;
+}
+.grade.head span:first-child {
+  grid-column: 3;
+}
+/* The column says it, until there is no room for columns. */
+.grade :is(.share, .brings) i {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  font-style: normal;
+  white-space: nowrap;
+}
+.grade :is(.share, .brings) {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.grade .share {
+  font-size: 14px;
+  font-weight: 600;
+}
+.grade .brings {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.grades li li .share {
+  font-weight: 500;
+}
+.grades li li .brings {
+  font-size: 15px;
+  font-weight: 700;
+}
+/* What a part is worth, typed beside it. */
+.grades form > ul > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px;
+}
+.grades form > ul > li > ul {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+.percent {
+  grid-row: 1;
+  grid-column: 2;
+  padding: 7px 10px 7px 0;
+  text-align: right;
+}
+.percent label {
+  font-weight: 600;
+}
+.percent small {
+  display: block;
+  margin-top: 5px;
+  color: var(--mute);
+}
+.percent input {
+  width: 72px;
+  height: 34px;
+  margin-right: 6px;
+  padding: 4px 8px;
+  color: var(--ink);
+  background: var(--base);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  text-align: right;
+}
+.percent input[aria-invalid="true"] {
+  border: 2px solid var(--red);
+}
+button.grade:hover {
+  background: var(--raised);
+}
+.grade b {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.grade small {
+  color: var(--mute);
+  font-weight: 500;
+}
+.grade span > small {
+  line-height: 18px;
+}
+.grade span > b + small {
+  display: block;
+}
+.grade[aria-expanded="true"] .sign {
+  rotate: 180deg;
+}
+.grade .score {
+  max-width: 200px;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.grade .score small {
+  letter-spacing: 0;
+}
+.grade .text {
+  grid-column: 2 / -1;
+  padding-bottom: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.grade .text > :last-child {
+  margin-bottom: 0;
+}
+.grade .text > :first-child {
+  margin-top: 0;
+}
+.grade .text :is(h1, h2, h3, h4, h5, h6) {
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+.grade .text a {
+  border-radius: 6px;
+  font-weight: 700;
+}
+.grades li li .grade {
+  min-height: 38px;
+  padding-left: 24px;
+}
+.grades li li .grade b {
+  font-weight: 500;
+}
+.grades li li .score {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* Settings: one sheet, each part with its name on the left. */
+.settings {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 18px 16px 14px;
+}
+.settings .part {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 20px;
+  padding: 16px 0;
+}
+.settings h2 {
+  padding: 8px 0 0 10px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+}
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+
+/* A choice with a word on what it means, as large as its row. */
+.option {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 7px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.option:hover {
+  background: var(--raised);
+}
+.option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+}
+.option b {
+  font-weight: 600;
+}
+.option em {
+  margin-left: 10px;
+  color: var(--good);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+.option small {
+  display: block;
+  color: var(--mute);
+}
+.settings select {
+  max-width: calc(100% - 50px);
+  margin: 4px 0 10px 40px;
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--clay);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.settings p {
+  max-width: 62ch;
+  padding: 2px 10px 8px;
+  line-height: 1.55;
+}
+
+/* Today: what is due, and beside it what is new. */
+.today {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.dues {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.today .panel {
+  min-width: 0;
+  padding: 18px 16px 14px;
+}
+.today .heading {
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.today .due h2 {
+  font-size: 26px;
+  line-height: 31px;
+  letter-spacing: -0.035em;
+}
+.today .due .heading span {
+  color: var(--ink);
+}
+.today .timeline {
+  --columns: 72px 84px 30px;
+  --line: 202px;
+}
+.today .timeline.zones {
+  --columns: 72px 104px 30px;
+  --line: 222px;
+}
+.today .now {
+  margin: 12px 0;
+}
+.today .now:first-child {
+  margin-top: 0;
+}
+.today .timeline .clock {
+  color: var(--ink);
+  font-weight: 600;
+}
+.today .timeline .more {
+  margin: 4px 0 4px calc(var(--line) + 27px);
+}
+.moment .doubt {
+  flex-basis: 100%;
+  font-size: 13px;
+  font-weight: 600;
+}
+.today .notice {
+  min-height: 38px;
+}
+.today .notice:not(.unread) > .icon {
+  color: inherit;
+}
+.notice.graded {
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+}
+.notice .score {
+  max-width: 130px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.notice .score small {
+  display: inline;
+  font-weight: 500;
+}
+.piece:has(> :popover-open) > .notice {
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.note {
+  padding: 8px 10px 4px;
+  color: var(--mute);
+  font-size: 13px;
+}
+.card.letter {
+  width: 400px;
+}
+.letter .words {
+  max-height: min(42vh, 380px);
+  margin: 0 -8px 14px;
+  padding: 0 8px;
+  overflow: auto;
+  border-radius: 10px;
+}
+
+/* Announcements */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.filters > [aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  font-weight: 800;
+}
+/* One of a few, side by side. */
+.choice {
+  display: flex;
+  padding: 2px;
+  background: var(--clay);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.choice button {
+  padding: 4px 11px;
+  color: var(--mute);
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.choice [aria-pressed="true"] {
+  color: var(--base);
+  background: var(--ink);
+}
+.feed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 20px;
+  align-items: start;
+}
+.notices {
+  min-width: 0;
+  padding: 14px 16px;
+}
+.notices .bars {
+  padding-bottom: 14px;
+}
+.notices.empty {
+  max-width: 620px;
+}
+.notices h3 {
+  padding: 12px 10px 4px;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+}
+.notices > p {
+  padding: 4px 10px 8px;
+  color: var(--mute);
+}
+.notices li + li {
+  margin-top: 2px;
+}
+.notice {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 76px);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 10px 7px 49px;
+  border-radius: 12px;
+}
+.notice > .icon {
+  position: absolute;
+  top: 50%;
+  left: 9px;
+  margin-top: -15px;
+  background: none;
+}
+.notice:not(.unread) > .icon {
+  color: var(--mute);
+}
+.notice:hover {
+  background: var(--raised);
+}
+.notice[aria-current="true"] {
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.notice b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.notice.unread b {
+  font-weight: 800;
+}
+.notice small {
+  display: block;
+  color: var(--mute);
+  line-height: 18px;
+}
+.notice em {
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 800;
+}
+.notice .unit {
+  color: var(--mute);
+  font-size: 13px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.reader {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+}
+.scroll {
+  max-height: calc(100vh - 72px);
+  padding: 26px 30px 28px;
+  overflow: auto;
+  border-radius: 22px;
+}
+.reader .from {
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+}
+.reader h2 {
+  margin: 6px 0 8px;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 34px;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.reader .posted {
+  margin-bottom: 16px;
+  color: var(--mute);
+  font-weight: 600;
+}
+
+mark {
+  color: var(--ink);
+  background: var(--found);
+  border-radius: 4px;
+  font-weight: 700;
+}
+main > .back {
+  display: block;
+  width: fit-content;
+  margin-bottom: 10px;
+}
+
+/* A text written by somebody else: every part of it stays in its column. */
+.text {
+  max-width: 62ch;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.text :is(p, ul, ol, dl, blockquote, pre, table, h1, h2, h3, h4, h5, h6) {
+  margin: 0 0 12px;
+}
+.text :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 20px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.text :is(ul, ol) {
+  padding-left: 26px;
+}
+.text ul {
+  list-style: disc;
+}
+.text li > :last-child {
+  margin-bottom: 4px;
+}
+/* The name of a part that is not shown here, before the way to it. */
+.text small {
+  color: var(--mute);
+}
+.text a[href] {
+  color: var(--ink);
+}
+/* Without a network it is only words. */
+.text a:not([href]) {
+  cursor: inherit;
+}
+/* The writer's own underline marks a word, not a link. */
+.text u {
+  font-style: italic;
+  text-decoration: none;
+}
+.text img {
+  max-width: 100%;
+  height: auto;
+}
+.text blockquote {
+  padding: 10px 14px;
+  background: var(--clay);
+  border-left: 4px solid var(--edge);
+  border-radius: 10px;
+}
+.text blockquote > :last-child {
+  margin-bottom: 0;
+}
+.text pre {
+  padding: 10px 14px;
+  background: var(--clay);
+  border-radius: 10px;
+  white-space: pre-wrap;
+}
+.text :is(pre, code) {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 14px;
+}
+.text table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.text :is(th, td) {
+  padding: 5px 8px;
+  border: 1px solid var(--edge);
+  text-align: left;
+}
+
+/* Rows */
+.row {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 7px 4px 7px 38px;
+  border-radius: 12px;
+}
+.row > .icon {
+  position: absolute;
+  top: 50%;
+  left: 7px;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  background: none;
+}
+.row > .icon svg {
+  width: 22px;
+  height: 22px;
+}
+.row > .icon.handedIn svg {
+  width: 16px;
+  height: 16px;
+}
+.row b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.row small {
+  display: block;
+  color: var(--mute);
+  line-height: 18px;
+}
+.row.off b {
+  color: var(--mute);
+  font-weight: 500;
+}
+.row:hover {
+  background: var(--raised);
+}
+.piece:has(> :popover-open) > .row {
+  background: var(--clay);
+  box-shadow: var(--pressed-in);
+}
+.trouble .rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 10px;
+}
+
+/* Timeline */
+.timeline {
+  --columns: 76px 44px 30px;
+  --line: 166px;
+  position: relative;
+}
+.timeline.zones {
+  --columns: 76px 104px 30px;
+  --line: 226px;
+}
+.timeline::before {
+  content: "";
+  position: absolute;
+  top: 22px;
+  bottom: 22px;
+  left: var(--line);
+  width: 2px;
+  background: var(--spine);
+  border-radius: 2px;
+}
+.now,
+.row.moment {
+  display: grid;
+  grid-template-columns: var(--columns) minmax(0, 1fr) 66px;
+  column-gap: 11px;
+  align-items: center;
+  padding: 3px 10px;
+}
+.now {
+  position: relative;
+  min-height: 30px;
+  margin: 0 0 8px;
+  padding-block: 0;
+  font-weight: 800;
+}
+.now i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: var(--plate);
+  border-radius: 50%;
+}
+.now svg {
+  width: 28px;
+  height: 28px;
+}
+.now u {
+  grid-column: 4 / -1;
+  height: 2px;
+  background: var(--ink);
+  border-radius: 2px;
+}
+.dark .now u {
+  background: var(--accent);
+}
+.row.moment {
+  min-height: 44px;
+}
+.moment > .icon {
+  position: static;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  background: var(--plate);
+}
+.moment > .icon svg {
+  width: 27px;
+  height: 27px;
+}
+.moment > .icon.handedIn svg {
+  width: 19px;
+  height: 19px;
+}
+.row.moment:hover > .icon,
+.piece:has(> :popover-open) > .moment > .icon {
+  background: none;
+}
+.timeline ul + ul {
+  margin-top: 8px;
+}
+.moment .day:not(.unseen) {
+  font-weight: 700;
+}
+.clock {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.clock small {
+  display: block;
+  color: var(--mute);
+  font-weight: 500;
+  line-height: 15px;
+}
+.moment .clock {
+  color: var(--mute);
+}
+.moment .name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.moment .word {
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+}
+.moment .unit {
+  color: var(--mute);
+  font-size: 13px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.moment.soon .clock {
+  color: var(--ink);
+  font-weight: 600;
+}
+.moment.soon .name b {
+  font-weight: 800;
+}
+
+/* The next one */
+.next {
+  display: grid;
+}
+.next:hover .fx::after {
+  display: block;
+  background: var(--raised);
+}
+button.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 236px;
+  padding: 24px 28px;
+  border-radius: 22px;
+}
+.piece:has(> :popover-open) > .hero {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.hero .kind,
+.hero .left {
+  color: var(--mute);
+}
+.hero .kind {
+  font-weight: 600;
+}
+.hero .kind b {
+  color: var(--ink);
+  font-weight: 800;
+}
+.hero .name {
+  display: -webkit-box;
+  max-width: 78%;
+  margin-top: 8px;
+  padding-bottom: 4px;
+  overflow: hidden;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 46px;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.hero .left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin-top: auto;
+}
+.hero .left b {
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.hero .icon {
+  position: absolute;
+  top: 24px;
+  right: 26px;
+  width: 92px;
+  height: 92px;
+  background: none;
+}
+.hero .icon svg {
+  width: 88px;
+  height: 88px;
+}
+
+/* A card that opens beside its row, or on the other side where that fits. */
+.card {
+  position: fixed;
+  inset: auto;
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  margin: 0 12px;
+  padding: 20px 22px;
+  color: var(--ink);
+  background: var(--clay);
+  border: 0;
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 1px var(--edge),
+    var(--card-float);
+  font-size: 15px;
+  letter-spacing: 0;
+  line-height: 1.35;
+  position-area: right span-bottom;
+  position-try-fallbacks:
+    left span-bottom,
+    right span-top,
+    left span-top,
+    bottom,
+    top;
+}
+.card .kind {
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+}
+.card h3 {
+  margin: 4px 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.card .when {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.card .button {
+  display: inline-block;
+  width: auto;
+}
+.card.menu {
+  width: 330px;
+  max-height: min(70vh, 560px);
+  margin: 8px 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 16px;
+  position-area: bottom span-left;
+  position-try-fallbacks: none;
+}
+.menu button {
+  display: grid;
+  grid-template-columns: minmax(70px, auto) minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+}
+.menu button:hover {
+  background: var(--raised);
+}
+.menu b {
+  font-weight: 700;
+}
+.menu span {
+  overflow: hidden;
+  color: var(--mute);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu [aria-pressed="true"] {
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+/* Lists that stay closed until they are asked for. */
+.fold {
+  margin-top: 18px;
+  padding: 8px 16px;
+}
+summary {
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-weight: 600;
+  list-style: none;
+}
+details {
+  interpolate-size: allow-keywords;
+}
+details .sign {
+  transition: rotate 0.24s;
+}
+details[open] .sign {
+  rotate: 180deg;
+}
+details::details-content {
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    height 0.24s cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 0.24s,
+    content-visibility 0.24s allow-discrete;
+}
+details[open]::details-content {
+  height: auto;
+  opacity: 1;
+  transition-duration: 0.28s;
+}
+.fold p {
+  max-width: 62ch;
+  padding: 4px 10px;
+  color: var(--mute);
+}
+.fold ul {
+  padding: 4px 10px 6px;
+}
+.fold li {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  position: relative;
+  gap: 12px;
+  align-items: baseline;
+  margin: 0 -10px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  color: var(--mute);
+}
+.fold li:has(a):hover {
+  background: var(--raised);
+}
+.fold a {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* The whole row is the link. */
+.fold a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+/* Large enough to be pressed beside the button below it. */
+.fold li:has(.ticked) a {
+  display: inline-block;
+  min-height: 24px;
+}
+.fold small {
+  display: block;
+  max-width: 80ch;
+}
+.fold .ticked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+/* Above the link that fills the row. */
+.ticked .button {
+  position: relative;
+  z-index: 1;
+}
+
+/* Before the first read */
+.bars i {
+  display: block;
+  width: 46%;
+  height: 14px;
+  margin: 14px 10px 0;
+  background: var(--spine);
+  border-radius: 7px;
+}
+.bars i:nth-child(odd) {
+  width: 72%;
+}
+
+.below {
+  position: fixed;
+  inset: auto 0 0 248px;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 24px;
+  background: color-mix(in srgb, var(--clay) 88%, transparent);
+  border-top: 1px solid var(--edge);
+}
+.below .button {
+  padding: 4px 14px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+@media (width < 1360px) {
+  button.hero {
+    min-height: 206px;
+  }
+  .hero .name {
+    font-size: 32px;
+    line-height: 38px;
+  }
+  .hero .icon {
+    width: 74px;
+    height: 74px;
+  }
+  .hero .icon svg {
+    width: 70px;
+    height: 70px;
+  }
+}
+/* The timeline needs its width. */
+@media (width < 1200px) {
+  .today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A narrow window, or a page zoomed to 200%: one column. */
+@media (width < 1000px) {
+  .boxes,
+  .units,
+  .feed,
+  .weeks,
+  .nearest {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A long semester does not push its weeks out of sight. */
+  .week-list ol {
+    max-height: 232px;
+    overflow: auto;
+  }
+  .week-list button:focus-visible {
+    outline-offset: -3px;
+  }
+  .reader {
+    position: relative;
+    order: -1;
+  }
+  /* What was found comes first, and the chosen one below it. */
+  .results .reader {
+    order: 0;
+  }
+  .scroll {
+    max-height: none;
+  }
+}
+/* The slides fold into one bar above the open one. */
+@media (width <= 800px) {
+  .lesson {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .slides {
+    position: relative;
+    max-height: none;
+    padding: 6px;
+  }
+  .slides h2 {
+    padding: 0;
+  }
+  .slides h2 > span {
+    display: none;
+  }
+  .slides h2 button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    min-height: 42px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    font-weight: 800;
+  }
+  .slides h2 small {
+    color: var(--mute);
+    font-weight: 600;
+  }
+  .slides.open .sign {
+    rotate: 180deg;
+  }
+  .slides:not(.open) ol {
+    display: none;
+  }
+}
+@media (width < 720px) {
+  body {
+    padding-bottom: 60px;
+  }
+  .side,
+  main {
+    position: relative;
+    inset: auto;
+  }
+  .side {
+    width: auto;
+    border-radius: 0 0 24px 24px;
+  }
+  .rail {
+    flex: 1;
+    flex-direction: row;
+    gap: 16px;
+    justify-content: flex-start;
+    padding: 12px 16px;
+  }
+  .side nav {
+    padding-top: 12px;
+  }
+  /* The units side by side, by their codes. */
+  .side nav ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .side nav li span {
+    display: none;
+  }
+  main {
+    padding: 10px 12px 24px;
+    overflow: visible;
+  }
+  .below {
+    display: none;
+  }
+  .trouble .rows,
+  .settings .part {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings .part {
+    gap: 4px;
+  }
+  .today .timeline .more {
+    margin-left: 10px;
+  }
+  .now,
+  .row.moment,
+  .timeline.zones :is(.now, .row.moment) {
+    grid-template-columns: 62px 44px 30px minmax(0, 1fr);
+    column-gap: 8px;
+  }
+  .timeline::before {
+    display: none;
+  }
+  .moment .unit {
+    grid-column: 4;
+    text-align: left;
+  }
+  .hero .icon {
+    display: none;
+  }
+  .hero .name {
+    max-width: none;
+  }
+  .grades {
+    padding: 14px 8px 10px;
+  }
+  .grade {
+    column-gap: 8px;
+    padding-inline: 8px;
+  }
+  .grades li li .grade {
+    padding-left: 14px;
+  }
+  .grade .score {
+    max-width: 96px;
+  }
+  /* What it is worth and brings stands below the name, with its words. */
+  .worth .grade {
+    grid-template-columns: 30px minmax(0, 1fr) auto minmax(0, max-content);
+  }
+  .worth .grade .score {
+    grid-row: 1;
+    grid-column: 3 / -1;
+  }
+  .worth .grade > :is(b, span:not([class])) {
+    grid-column: 2;
+  }
+  .grade.head {
+    display: none;
+  }
+  .grade .share {
+    grid-row: 2;
+    grid-column: 2;
+    text-align: left;
+  }
+  .grade .brings {
+    grid-row: 2;
+    grid-column: 3 / -1;
+  }
+  .grades li .grade .brings {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .grade :is(.share, .brings) i {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    color: var(--mute);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .grades form > ul > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .percent {
+    grid-row: auto;
+    grid-column: 1;
+    padding: 0 8px 7px;
+  }
+  .grades form > ul > li > ul {
+    grid-row: auto;
+  }
+  .message {
+    margin-top: 24px;
+    padding: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition:
+      opacity 0.2s,
+      scale 0.26s cubic-bezier(0.3, 1, 0.5, 1);
+  }
+  @starting-style {
+    .card:popover-open {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+  .spin svg {
+    animation: turn 1.2s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  details .sign,
+  details::details-content {
+    transition: none;
+  }
+  :is(button, a, summary):active {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+/* From day to night, slowly, while the page stays usable. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 1.5s;
+}
+::view-transition {
+  pointer-events: none;
+}
+
+.screen { position: relative; }
+.screen > img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.screen.has { box-shadow: 0 0 0 1px var(--edge); overflow: hidden; }
+.screen > .go { grid-area: 1 / 1; z-index: 1; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); background: var(--clay); border-radius: 99px; box-shadow: 0 0 0 1px var(--edge), 0 4px 12px rgb(0 0 0 / 28%); }
+.videos .screen > .go { align-self: end; justify-self: start; margin: 8px; padding: 6px; }
+.videos .screen > .go .ink { width: 18px; height: 18px; }
+.video .screen > .go { align-self: end; justify-self: start; margin: 16px; padding: 11px 20px 11px 16px; font-size: 17px; font-weight: 700; }
+.video .screen > .go .ink { width: 24px; height: 24px; }
+.cover { grid-area: 1 / 1; width: 100%; height: 100%; display: grid; align-content: start; gap: 2px; padding: 12px 14px; border-radius: inherit; background: radial-gradient(70% 90% at 92% 8%, var(--c1), transparent 72%), radial-gradient(70% 90% at 100% 100%, var(--c2), transparent 70%), var(--clay); }
+.cover b { margin: 0 !important; padding: 0 !important; font-size: 21px; font-weight: 800 !important; letter-spacing: -.03em; }
+.cover span { font-size: 13px; font-weight: 600; color: var(--ink); }
+.video .cover { padding: 22px 26px; } .video .cover b { font-size: 34px; } .video .cover span { font-size: 16px; }
+.day { --c1: rgb(147 197 253 / 60%); --c2: rgb(216 180 254 / 50%); } .dark { --c1: rgb(72 104 190 / 50%); --c2: rgb(120 84 180 / 42%); }
+body { margin: 0; } .half { color: var(--ink); background: var(--base); padding: 26px 30px 30px; }
+.half h1 { font-size: 24px; letter-spacing: -.03em; margin-bottom: 14px; } .half .panel { padding: 16px 18px 18px; margin-bottom: 18px; background: var(--glass); border-radius: 22px; box-shadow: var(--float); }
+.half h2 { font-size: 18px; margin-bottom: 4px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; } .two .video { margin: 6px 0 0; } .two .video .screen { max-height: none; }
+.videos { grid-template-columns: repeat(4, 1fr); }
+</style><body><section class="half day"><h1>By day</h1>
+<div class="panel"><h2>Videos</h2><ul class="videos">
+<li><a href="#"><span class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23fff%22%2F%3E%3Crect%20width%3D%22320%22%20height%3D%2234%22%20fill%3D%22%231f4e8c%22%2F%3E%3Ctext%20x%3D%2214%22%20y%3D%2224%22%20fill%3D%22%23fff%22%20font-size%3D%2217%22%20font-weight%3D%22700%22%3EGraphs%20and%20trees%3C%2Ftext%3E%3Crect%20x%3D%2218%22%20y%3D%2256%22%20width%3D%22120%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%239aa6b8%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%2269%22%20width%3D%22180%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%239aa6b8%22%2F%3E%3Crect%20x%3D%2234%22%20y%3D%2282%22%20width%3D%2290%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%239aa6b8%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2295%22%20width%3D%22150%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%239aa6b8%22%2F%3E%3Ccircle%20cx%3D%22250%22%20cy%3D%2280%22%20r%3D%2213%22%20fill%3D%22%23e9a03b%22%2F%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22124%22%20r%3D%2213%22%20fill%3D%22%233b82c4%22%2F%3E%3Ccircle%20cx%3D%22280%22%20cy%3D%22124%22%20r%3D%2213%22%20fill%3D%22%233b82c4%22%2F%3E%3Cpath%20d%3D%22M245%2092%20228%20112M256%2092%20274%20112%22%20stroke%3D%22%23445%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E"><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Lecture 8</b><small>Thu 14 May, Echo360</small></a></li><li><a href="#"><span class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23262936%22%2F%3E%3Crect%20width%3D%2270%22%20height%3D%22180%22%20fill%3D%22%23181a22%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2220%22%20width%3D%2240%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2233%22%20width%3D%2246%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%2246%22%20width%3D%2234%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2259%22%20width%3D%2240%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2272%22%20width%3D%2246%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%2285%22%20width%3D%2234%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2298%22%20width%3D%2240%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%22111%22%20width%3D%2246%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2286%22%20y%3D%2220%22%20width%3D%22120%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2294%22%20y%3D%2233%22%20width%3D%22180%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%22102%22%20y%3D%2246%22%20width%3D%2290%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2286%22%20y%3D%2259%22%20width%3D%22150%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2294%22%20y%3D%2272%22%20width%3D%22200%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%22102%22%20y%3D%2285%22%20width%3D%2270%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2286%22%20y%3D%2298%22%20width%3D%22120%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2294%22%20y%3D%22111%22%20width%3D%22180%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%22102%22%20y%3D%22124%22%20width%3D%2290%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2286%22%20y%3D%22137%22%20width%3D%22150%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2294%22%20y%3D%22150%22%20width%3D%22200%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%22150%22%20y%3D%2233%22%20width%3D%2260%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23e0a36b%22%2F%3E%3Crect%20x%3D%22158%22%20y%3D%2246%22%20width%3D%2240%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23e0a36b%22%2F%3E%3Crect%20x%3D%22166%22%20y%3D%2259%22%20width%3D%2280%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23e0a36b%22%2F%3E%3C%2Fsvg%3E"><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Lecture 7</b><small>Thu 7 May, Echo360</small></a></li><li><a href="#"><span class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23fefefe%22%2F%3E%3Ctext%20x%3D%2222%22%20y%3D%2252%22%20font-size%3D%2220%22%20fill%3D%22%23222%22%3EWeek%204%3A%20questions%20first%3C%2Ftext%3E%3Crect%20y%3D%22164%22%20width%3D%22320%22%20height%3D%2216%22%20fill%3D%22%2312386b%22%2F%3E%3C%2Fsvg%3E"><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Lecture 6</b><small>Thu 30 April, Echo360</small></a></li><li><a href="#"><span class="screen has"><span class="cover"><b>ABC1001</b><span>Thu 23 April</span></span><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Lecture 5</b><small>Thu 23 April, Echo360</small></a></li>
+<li><a href="#"><span class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%232b4fa3%22%2F%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%2244%22%20r%3D%2270%22%20fill%3D%22%23f2b84b%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22150%22%20r%3D%2260%22%20fill%3D%22%23e2725b%22%2F%3E%3Ctext%20x%3D%2220%22%20y%3D%2292%22%20font-size%3D%2225%22%20font-weight%3D%22800%22%20fill%3D%22%23fff%22%3EWhat%20is%20a%20set%3F%3C%2Ftext%3E%3Ctext%20x%3D%2220%22%20y%3D%22118%22%20font-size%3D%2213%22%20fill%3D%22%23dfe9ff%22%3EPart%201%20of%203%3C%2Ftext%3E%3C%2Fsvg%3E"><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>What is a set?</b><small>Week 3, YouTube</small></a></li><li><a href="#"><span class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%234a4038%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2218%22%20width%3D%22190%22%20height%3D%22116%22%20rx%3D%224%22%20fill%3D%22%23f6f6f2%22%2F%3E%3Crect%20x%3D%2232%22%20y%3D%2236%22%20width%3D%22110%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Crect%20x%3D%2240%22%20y%3D%2249%22%20width%3D%22150%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%2262%22%20width%3D%2290%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Crect%20x%3D%2232%22%20y%3D%2275%22%20width%3D%22110%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Crect%20x%3D%2240%22%20y%3D%2288%22%20width%3D%22150%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%22101%22%20width%3D%2290%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Ccircle%20cx%3D%22258%22%20cy%3D%2284%22%20r%3D%2220%22%20fill%3D%22%23c99b7c%22%2F%3E%3Cpath%20d%3D%22M222%20166q0-54%2036-54t36%2054z%22%20fill%3D%22%233e5f58%22%2F%3E%3C%2Fsvg%3E"><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Welcome to the unit</b><small>Week 1, Panopto</small></a></li><li><a href="#"><span class="screen has"><span class="cover"><b>ABC1001</b><span>YouTube</span></span><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Loops in practice</b><small>Week 2, YouTube</small></a></li></ul></div>
+<div class="two"><div class="panel"><h2>With its picture</h2><figure class="video"><div class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%232b4fa3%22%2F%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%2244%22%20r%3D%2270%22%20fill%3D%22%23f2b84b%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22150%22%20r%3D%2260%22%20fill%3D%22%23e2725b%22%2F%3E%3Ctext%20x%3D%2220%22%20y%3D%2292%22%20font-size%3D%2225%22%20font-weight%3D%22800%22%20fill%3D%22%23fff%22%3EWhat%20is%20a%20set%3F%3C%2Ftext%3E%3Ctext%20x%3D%2220%22%20y%3D%22118%22%20font-size%3D%2213%22%20fill%3D%22%23dfe9ff%22%3EPart%201%20of%203%3C%2Ftext%3E%3C%2Fsvg%3E"><button class="go" type="button"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg><b>Play</b></button></div><figcaption><span>What is a set?</span> <a class="button" href="#">Open on YouTube</a></figcaption></figure></div><div class="panel"><h2>Without one, here offline</h2><figure class="video"><div class="screen has"><span class="cover"><b>ABC1001</b><span>Thu 23 April</span></span><button class="go" type="button" disabled><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg><b>Needs a connection</b></button></div><figcaption><span>Lecture 5</span> <a class="button" href="#">Open on Echo360</a></figcaption></figure></div></div></section><section class="half dark"><h1>By night</h1>
+<div class="panel"><h2>Videos</h2><ul class="videos">
+<li><a href="#"><span class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23fff%22%2F%3E%3Crect%20width%3D%22320%22%20height%3D%2234%22%20fill%3D%22%231f4e8c%22%2F%3E%3Ctext%20x%3D%2214%22%20y%3D%2224%22%20fill%3D%22%23fff%22%20font-size%3D%2217%22%20font-weight%3D%22700%22%3EGraphs%20and%20trees%3C%2Ftext%3E%3Crect%20x%3D%2218%22%20y%3D%2256%22%20width%3D%22120%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%239aa6b8%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%2269%22%20width%3D%22180%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%239aa6b8%22%2F%3E%3Crect%20x%3D%2234%22%20y%3D%2282%22%20width%3D%2290%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%239aa6b8%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2295%22%20width%3D%22150%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%239aa6b8%22%2F%3E%3Ccircle%20cx%3D%22250%22%20cy%3D%2280%22%20r%3D%2213%22%20fill%3D%22%23e9a03b%22%2F%3E%3Ccircle%20cx%3D%22222%22%20cy%3D%22124%22%20r%3D%2213%22%20fill%3D%22%233b82c4%22%2F%3E%3Ccircle%20cx%3D%22280%22%20cy%3D%22124%22%20r%3D%2213%22%20fill%3D%22%233b82c4%22%2F%3E%3Cpath%20d%3D%22M245%2092%20228%20112M256%2092%20274%20112%22%20stroke%3D%22%23445%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E"><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Lecture 8</b><small>Thu 14 May, Echo360</small></a></li><li><a href="#"><span class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23262936%22%2F%3E%3Crect%20width%3D%2270%22%20height%3D%22180%22%20fill%3D%22%23181a22%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2220%22%20width%3D%2240%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2233%22%20width%3D%2246%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%2246%22%20width%3D%2234%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2259%22%20width%3D%2240%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2272%22%20width%3D%2246%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%2285%22%20width%3D%2234%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2298%22%20width%3D%2240%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%22111%22%20width%3D%2246%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%234b5066%22%2F%3E%3Crect%20x%3D%2286%22%20y%3D%2220%22%20width%3D%22120%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2294%22%20y%3D%2233%22%20width%3D%22180%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%22102%22%20y%3D%2246%22%20width%3D%2290%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2286%22%20y%3D%2259%22%20width%3D%22150%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2294%22%20y%3D%2272%22%20width%3D%22200%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%22102%22%20y%3D%2285%22%20width%3D%2270%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2286%22%20y%3D%2298%22%20width%3D%22120%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2294%22%20y%3D%22111%22%20width%3D%22180%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%22102%22%20y%3D%22124%22%20width%3D%2290%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2286%22%20y%3D%22137%22%20width%3D%22150%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%2294%22%20y%3D%22150%22%20width%3D%22200%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%237fb4e8%22%2F%3E%3Crect%20x%3D%22150%22%20y%3D%2233%22%20width%3D%2260%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23e0a36b%22%2F%3E%3Crect%20x%3D%22158%22%20y%3D%2246%22%20width%3D%2240%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23e0a36b%22%2F%3E%3Crect%20x%3D%22166%22%20y%3D%2259%22%20width%3D%2280%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23e0a36b%22%2F%3E%3C%2Fsvg%3E"><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Lecture 7</b><small>Thu 7 May, Echo360</small></a></li><li><a href="#"><span class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%23fefefe%22%2F%3E%3Ctext%20x%3D%2222%22%20y%3D%2252%22%20font-size%3D%2220%22%20fill%3D%22%23222%22%3EWeek%204%3A%20questions%20first%3C%2Ftext%3E%3Crect%20y%3D%22164%22%20width%3D%22320%22%20height%3D%2216%22%20fill%3D%22%2312386b%22%2F%3E%3C%2Fsvg%3E"><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Lecture 6</b><small>Thu 30 April, Echo360</small></a></li><li><a href="#"><span class="screen has"><span class="cover"><b>ABC1001</b><span>Thu 23 April</span></span><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Lecture 5</b><small>Thu 23 April, Echo360</small></a></li>
+<li><a href="#"><span class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%232b4fa3%22%2F%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%2244%22%20r%3D%2270%22%20fill%3D%22%23f2b84b%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22150%22%20r%3D%2260%22%20fill%3D%22%23e2725b%22%2F%3E%3Ctext%20x%3D%2220%22%20y%3D%2292%22%20font-size%3D%2225%22%20font-weight%3D%22800%22%20fill%3D%22%23fff%22%3EWhat%20is%20a%20set%3F%3C%2Ftext%3E%3Ctext%20x%3D%2220%22%20y%3D%22118%22%20font-size%3D%2213%22%20fill%3D%22%23dfe9ff%22%3EPart%201%20of%203%3C%2Ftext%3E%3C%2Fsvg%3E"><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>What is a set?</b><small>Week 3, YouTube</small></a></li><li><a href="#"><span class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%234a4038%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2218%22%20width%3D%22190%22%20height%3D%22116%22%20rx%3D%224%22%20fill%3D%22%23f6f6f2%22%2F%3E%3Crect%20x%3D%2232%22%20y%3D%2236%22%20width%3D%22110%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Crect%20x%3D%2240%22%20y%3D%2249%22%20width%3D%22150%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%2262%22%20width%3D%2290%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Crect%20x%3D%2232%22%20y%3D%2275%22%20width%3D%22110%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Crect%20x%3D%2240%22%20y%3D%2288%22%20width%3D%22150%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Crect%20x%3D%2248%22%20y%3D%22101%22%20width%3D%2290%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23a7a7a0%22%2F%3E%3Ccircle%20cx%3D%22258%22%20cy%3D%2284%22%20r%3D%2220%22%20fill%3D%22%23c99b7c%22%2F%3E%3Cpath%20d%3D%22M222%20166q0-54%2036-54t36%2054z%22%20fill%3D%22%233e5f58%22%2F%3E%3C%2Fsvg%3E"><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Welcome to the unit</b><small>Week 1, Panopto</small></a></li><li><a href="#"><span class="screen has"><span class="cover"><b>ABC1001</b><span>YouTube</span></span><span class="go"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg></span></span><b>Loops in practice</b><small>Week 2, YouTube</small></a></li></ul></div>
+<div class="two"><div class="panel"><h2>With its picture</h2><figure class="video"><div class="screen has"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20font-family%3D%22Segoe%20UI%2Csans-serif%22%3E%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%232b4fa3%22%2F%3E%3Ccircle%20cx%3D%22262%22%20cy%3D%2244%22%20r%3D%2270%22%20fill%3D%22%23f2b84b%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22150%22%20r%3D%2260%22%20fill%3D%22%23e2725b%22%2F%3E%3Ctext%20x%3D%2220%22%20y%3D%2292%22%20font-size%3D%2225%22%20font-weight%3D%22800%22%20fill%3D%22%23fff%22%3EWhat%20is%20a%20set%3F%3C%2Ftext%3E%3Ctext%20x%3D%2220%22%20y%3D%22118%22%20font-size%3D%2213%22%20fill%3D%22%23dfe9ff%22%3EPart%201%20of%203%3C%2Ftext%3E%3C%2Fsvg%3E"><button class="go" type="button"><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg><b>Play</b></button></div><figcaption><span>What is a set?</span> <a class="button" href="#">Open on YouTube</a></figcaption></figure></div><div class="panel"><h2>Without one, here offline</h2><figure class="video"><div class="screen has"><span class="cover"><b>ABC1001</b><span>Thu 23 April</span></span><button class="go" type="button" disabled><svg class="ink" viewBox="0 0 48 48" aria-hidden="true"><path d="M11.5 7.5Q11.2 9.1 11 11.4Q10.7 13.7 10.4 16.3Q10.1 18.9 10.1 21.5Q10 24 10.1 26.6Q10.3 29.2 10.8 32Q11.2 34.7 11.6 37.2Q12 39.6 12.2 41.3Q12.5 43.1 12.9 43.6Q13.4 44.1 13.6 43.5Q13.9 43 14.1 41.2Q14.3 39.5 14.5 37Q14.6 34.5 14.7 31.8Q14.7 29 14.6 26.5Q14.4 24 14.4 21.5Q14.3 19.1 14.4 16.5Q14.4 13.9 14.6 11.6Q14.7 9.3 14.6 7.7Q14.6 6.1 13.1 6Q11.7 5.9 11.5 7.5zM12.2 8.9Q13.5 9.7 15.3 10.7Q17.1 11.6 19.2 12.9Q21.2 14.1 23.1 15.4Q25 16.7 27 18Q29 19.3 31.3 20.6Q33.7 21.8 35.8 22.9Q37.9 24 39.5 24.7Q41 25.3 41.7 25.2Q42.5 25.1 42.3 24.3Q42.1 23.5 40.9 22.4Q39.6 21.3 37.6 20Q35.6 18.7 33.4 17.3Q31.1 15.9 29 14.8Q26.9 13.6 24.9 12.3Q23 11.1 21 9.8Q19.1 8.4 17.3 7.3Q15.6 6.1 14.3 5.5Q12.9 5 12 6.5Q11 8.1 12.2 8.9zM39.2 22.8Q37.6 23.3 35.8 24.5Q33.9 25.7 31.8 27.1Q29.8 28.6 27.9 30Q26 31.5 24.1 32.8Q22.1 34.1 20 35.5Q17.9 36.9 15.9 38Q14 39.2 12.7 40.1Q11.4 41 11.2 41.8Q11 42.6 11.8 42.7Q12.5 42.9 13.9 42.1Q15.2 41.3 17.3 40.3Q19.3 39.3 21.6 38.2Q23.9 37.1 26 35.9Q28.1 34.8 30.2 33.5Q32.2 32.3 34.3 30.9Q36.4 29.5 38.2 28.2Q40 26.9 41.2 25.9Q42.4 24.8 41.5 23.5Q40.7 22.2 39.2 22.8zM19.6 31.3Q19.8 30.6 19.8 29.7Q19.8 28.7 19.7 27.6Q19.6 26.5 19.5 25.5Q19.4 24.4 19.3 23.4Q19.3 22.4 19.3 21.3Q19.3 20.2 19.4 19.2Q19.4 18.3 19.2 17.6Q19.1 16.9 18.7 16.5Q18.2 16.2 17.9 16.6Q17.6 16.9 17.5 17.6Q17.3 18.3 17.2 19.3Q17.1 20.2 17 21.3Q16.9 22.4 17 23.4Q17.1 24.4 17.2 25.5Q17.2 26.5 17.2 27.6Q17.2 28.7 17 29.6Q16.9 30.6 16.9 31.3Q16.9 32 18.2 32Q19.4 32 19.6 31.3zM23 29.3Q23.2 28.8 23.3 28.1Q23.3 27.4 23.3 26.5Q23.4 25.7 23.4 24.9Q23.5 24.2 23.5 23.4Q23.6 22.6 23.4 21.8Q23.3 21 23.2 20.3Q23 19.5 22.9 19Q22.8 18.5 22.5 18.2Q22.3 17.8 21.8 18.2Q21.4 18.5 21.5 19Q21.5 19.5 21.5 20.3Q21.5 21 21.4 21.8Q21.2 22.6 21.1 23.3Q20.9 24 20.7 24.7Q20.5 25.5 20.4 26.3Q20.4 27 20.4 27.8Q20.5 28.5 20.7 29Q20.8 29.5 21.8 29.6Q22.8 29.8 23 29.3zM27.5 28.1Q27.6 27.7 27.5 27.2Q27.5 26.7 27.5 26.2Q27.5 25.6 27.5 25.1Q27.5 24.5 27.4 24Q27.4 23.4 27.2 22.9Q27 22.3 26.9 21.9Q26.7 21.4 26.6 21Q26.5 20.7 26.2 20.4Q25.9 20 25.4 20.4Q25 20.8 25 21.2Q25 21.5 25.1 22Q25.1 22.5 25.1 23Q25.1 23.6 25.1 24.1Q25 24.6 24.9 25.1Q24.7 25.6 24.7 26.2Q24.6 26.7 24.6 27.2Q24.7 27.7 25 28.1Q25.2 28.4 26.3 28.4Q27.4 28.4 27.5 28.1zM30.9 26Q31 25.9 31 25.6Q31 25.4 31 25.2Q31.1 24.9 31.2 24.6Q31.3 24.4 31.3 24.1Q31.3 23.9 31 23.6Q30.8 23.4 30.6 23.2Q30.3 23 30.2 22.8Q30 22.7 29.8 22.3Q29.6 22 29.3 22.3Q29 22.7 29 22.9Q28.9 23 28.9 23.3Q28.8 23.5 28.7 23.8Q28.5 24 28.4 24.3Q28.3 24.5 28.3 24.7Q28.2 25 28.3 25.2Q28.3 25.5 28.5 25.7Q28.6 25.9 28.9 26.1Q29.1 26.2 30 26.2Q30.8 26.2 30.9 26z"/></svg><b>Needs a connection</b></button></div><figcaption><span>Lecture 5</span> <a class="button" href="#">Open on Echo360</a></figcaption></figure></div></div></section></body></html>

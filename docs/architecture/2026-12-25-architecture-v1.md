@@ -450,6 +450,17 @@ P-05 is answered here: kept are deadlines with instructions, announcements, unit
 - Not tried: a real PDF of Monash. The owner opens one at the end of UD-19.3.
 - Owner: accepted 2026-12-30 ("只要能全部pdf都读取到，啥都可以", then "批准 D-22").
 
+### D-23 · Where the pictures of videos come from (P-37, D-13)
+
+- Adds to D-13, Lock 2 (pictures), and to the sites in D-06.
+- Guarantee: a picture can only ever be a picture, from a place that is named here.
+- Decision: pictures may also come from `i.ytimg.com`, from Panopto's preview address and the store it sends the browser on to (`s-cloudfront.cdn.au.panopto.com`), and from `content.echo360.net.au`. The address is made by Unidock from the number of the video. For Echo360 it is made from the path that its list names for each lecture; its host is never taken over.
+- Why: YouTube and Panopto give theirs without a sign-in. Echo360 gives it to a signed-in browser, and the list that holds the path is read already.
+- Rejected: saving the pictures (storage, P-19, and a copy of course content); the address that Echo360's list gives as it is (refused by its store).
+- Consequences: one more saved field for each lecture. Lectures saved before have none until their list is read again. Whether Echo360 needs its picture host among the sites in the manifest is the first thing the building tries.
+- Revisit when: pictures of one site stop coming.
+- Owner: accepted 2027-01-02 ("批准，开始写").
+
 ## Blueprint
 
 ### Invariants (each holds once its test exists)
